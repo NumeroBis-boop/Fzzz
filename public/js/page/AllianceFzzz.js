@@ -45,6 +45,9 @@ const ALLIANCE_COLONNES_FZZZ = [
   { cle: "membresFloodsEtat", titre: "État de<br/>la colonie", forum: false, ordre: "" },
 ];
 
+// « Gérer MF » : cibles choisies au plus, envoyées dans les cases de la vue Multi-flood opti
+const MF_CIBLES_MAX = 5;
+
 /**
  * Page Membres de l'alliance : vues « Standard » (tableau du jeu, à
  * l'ouverture), « Temps de trajet » et « Floods et chasses en cours ». Les
@@ -72,6 +75,14 @@ class AllianceFzzz {
           (c, i) => `<th class='o_allColFzzz o_allCol${i}'>${c.titre}</th>`,
         ).join(""),
       );
+    // « Gérer MF » mène à la vue Multi-flood opti, absente quand le groupe Attaque est décoché
+    AllianceFzzz.avecMF = !Utils.origine("Attaque");
+    if (AllianceFzzz.avecMF) {
+      $t.find("thead tr").append(
+        `<th class='o_allColMF' data-orderable='false' data-searchable='false'>MF</th>`,
+      );
+      $t.find("tbody tr").append(`<td class='o_allColMF'></td>`);
+    }
     // rang : largeur au plus juste (le libellé ne passe plus sur toute la ligne)
     $t.find("thead th:eq(2)").addClass("o_allRang");
     $t.find("tbody tr").each((i, tr) => $(tr).find("td:eq(2)").addClass("o_allRang"));
@@ -112,9 +123,11 @@ class AllianceFzzz {
       ouverture = Horloge.clic(),
       // nombre de colonnes lu dans les réglages : columns() sans sélecteur plante en 1.10.16
       n = api.settings()[0].aoColumns.length,
+      // colonne « MF » en dernier, montrée seulement pendant « Gérer MF »
+      mf = AllianceFzzz.avecMF ? n - 1 : -1,
       // colonnes de la vue « Floods et chasses en cours », sans elles si sa case est décochée
       k = AllianceFzzz.avecFloods === false ? 0 : ALLIANCE_COLONNES_FZZZ.length,
-      fzzz = [...Array(k).keys()].map((i) => n - k + i),
+      fzzz = [...Array(k).keys()].map((i) => n - (mf >= 0 ? 1 : 0) - k + i),
       trajet = avecTrajet ? [9, 10] : [],
       // colonne de numérotation du jeu (1, 2, 3…) : masquée dans toutes les vues
       numero = [0, 1].find((c) =>
@@ -142,13 +155,15 @@ class AllianceFzzz {
         reset: (i) => autres.includes(i) && i !== numero,
         floods: (i) => floods.includes(i),
       },
+      // toujours un booléen : visible(undefined) de DataTables lit au lieu de cacher
+      visible = (vue, i) => (i == mf ? !!AllianceFzzz.modeMF : !!vues[vue](i)),
       courante = "reset",
       // partages du forum (une requête par sujet de membre) : lus seulement
       // quand la vue qui les affiche est choisie
       partagesLus = false,
       appliquer = (vue) => {
         courante = vue;
-        for (let i = 0; i < n; i++) api.column(i).visible(vues[vue](i), false);
+        for (let i = 0; i < n; i++) api.column(i).visible(visible(vue, i), false);
         $("#tabMembresAlliance").toggleClass("o_allVueFloods", vue == "floods");
         api.columns.adjust().draw(false);
         AllianceFzzz.ajusterTaille();
@@ -224,7 +239,7 @@ class AllianceFzzz {
         $w.css("width", "");
         $t.addClass("o_allMesure");
         vuesAffichees.forEach((v) => {
-          for (let i = 0; i < n; i++) api.column(i).visible(vues[v](i), false);
+          for (let i = 0; i < n; i++) api.column(i).visible(visible(v, i), false);
           max = Math.max(max, $t.outerWidth());
         });
         $t.removeClass("o_allMesure");
@@ -232,7 +247,7 @@ class AllianceFzzz {
         // second passage à la largeur fixée : une vue dont le contenu déborde
         // (rang à largeur fixe, en-têtes) agrandit la largeur commune
         vuesAffichees.forEach((v) => {
-          for (let i = 0; i < n; i++) api.column(i).visible(vues[v](i), false);
+          for (let i = 0; i < n; i++) api.column(i).visible(visible(v, i), false);
           max = Math.max(max, $t.outerWidth());
         });
         // jamais plus large que le cadre de la page : les colonnes se resserrent
@@ -257,6 +272,12 @@ class AllianceFzzz {
       }
     appliquer(initiale);
     fixerLargeur();
+    // sur un écran étroit, fixerLargeur ne fait que réduire la police : la colonne est montrée avant
+    if (mf >= 0)
+      AllianceFzzz.installerMF(api, mf, tempsVers, () => {
+        appliquer(courante);
+        fixerLargeur();
+      });
   }
   /**
    * Police du tableau des membres réduite par pas de 5 %, jusqu'à
@@ -420,6 +441,7 @@ class AllianceFzzz {
   static _colonne(api, cle) {
     return (
       api.settings()[0].aoColumns.length -
+      (AllianceFzzz.avecMF ? 1 : 0) -
       ALLIANCE_COLONNES_FZZZ.length +
       ALLIANCE_COLONNES_FZZZ.findIndex((c) => c.cle == cle)
     );
@@ -567,5 +589,230 @@ class AllianceFzzz {
     api.rows().invalidate("dom").draw(false);
     // les colonnes remplies ont pu élargir la vue « Floods et chasses »
     if (AllianceFzzz._fixerLargeur) AllianceFzzz._fixerLargeur();
+  }
+  /**
+   * « Gérer MF » à droite de « Rechercher : » (demande du mainteneur,
+   * 29/11/2026) : choisir jusqu'à MF_CIBLES_MAX membres à portée, puis les
+   * envoyer dans les cases de la vue Multi-flood opti. Les membres hors de
+   * portée de mon TdC restent dans le tableau, atténués et sans bouton ; ma
+   * ligne aussi, sans bouton.
+   *
+   * @static
+   * @method installerMF
+   * @param {any} api DataTable des membres
+   * @param {Number} colonne indice de la colonne « MF »
+   * @param {Function} tempsVers pseudo → temps de trajet (s), null si inconnu
+   * @param {Function} redessiner colonnes montrées selon le mode, largeur refaite
+   */
+  static installerMF(api, colonne, tempsVers, redessiner) {
+    let mf = { api, colonne, tempsVers, choisis: [], sim: null, partages: "", exportLu: false };
+    AllianceFzzz.modeMF = false;
+    AllianceFzzz._mf = mf;
+    $("#o_allMFBoutons, #o_allMFRecap").remove();
+    let $filtre = $("#tabMembresAlliance_filter");
+    $(`<span id='o_allMFBoutons'>
+        <button type='button' class='o_button o_allMFGerer'>Gérer MF</button>
+        <button type='button' class='o_button o_allMFQuitter' style='display:none'>Quitter la gestion MF</button>
+        <button type='button' class='o_button o_allMFValider' style='display:none' disabled>Valider la sélection</button>
+      </span>`).appendTo($filtre.length ? $filtre : "#tabMembresAlliance_wrapper");
+    $(`<div id='o_allMFRecap' style='display:none'></div>`).insertBefore("#tabMembresAlliance");
+    let basculer = (actif) => {
+      AllianceFzzz.modeMF = actif;
+      if (!actif) mf.choisis = [];
+      $(".o_allMFGerer").toggle(!actif);
+      $(".o_allMFQuitter, .o_allMFValider").toggle(actif);
+      if (actif) AllianceFzzz._partagesMF();
+      AllianceFzzz.remplirMF();
+      redessiner();
+    };
+    $(".o_allMFGerer").on("click", () => basculer(true));
+    $(".o_allMFQuitter").on("click", () => basculer(false));
+    $(".o_allMFValider").on("click", () => AllianceFzzz.validerMF());
+    $("#tabMembresAlliance tbody").on("click", ".o_allMFChoix", (e) => {
+      let pseudo = String(e.currentTarget.dataset.pseudo),
+        i = mf.choisis.indexOf(pseudo);
+      if (i >= 0) mf.choisis.splice(i, 1);
+      else if (mf.choisis.length < MF_CIBLES_MAX) mf.choisis.push(pseudo);
+      AllianceFzzz.remplirMF();
+      return false;
+    });
+  }
+  /**
+   * TdC du tableau : pseudo → TdC, et le mien.
+   *
+   * @private
+   * @static
+   * @return {{tdc: Object<string, Number>, lignes: Array<{r: Number, pseudo: String}>, moi: String, monTdc: Number}}
+   */
+  static _tdcMF() {
+    let api = AllianceFzzz._mf.api,
+      monPseudo = String(monProfil.pseudo || "").toLowerCase(),
+      tdc = {},
+      lignes = [],
+      moi = "";
+    api.rows()[0].forEach((r) => {
+      let pseudo = $(api.cell(r, 3).node()).text().trim();
+      tdc[pseudo] = numeral($(api.cell(r, 5).node()).text()).value() || 0;
+      lignes.push({ r, pseudo });
+      if (pseudo.toLowerCase() == monPseudo) moi = pseudo;
+    });
+    return { tdc, lignes, moi, monTdc: (moi && tdc[moi]) || Utils.terrain };
+  }
+  /**
+   * Partages du forum pour la prise à l'impact, lus une fois au premier
+   * « Gérer MF » (clic du joueur ; gardés une minute comme les autres lectures).
+   *
+   * @private
+   * @static
+   */
+  static _partagesMF() {
+    let mf = AllianceFzzz._mf;
+    if (mf.partages) return;
+    mf.partages = "lecture";
+    PartageChasses.charger()
+      .then((d) => {
+        mf.sim = PartageChasses.simuler(d, AllianceFzzz._tdcMF().tdc);
+        mf.partages = "lus";
+      })
+      .catch((e) => {
+        mf.partages = "echec";
+        Journal.info("Membres", "Gérer MF : partages illisibles", String((e && e.message) || e));
+      })
+      .then(() => AllianceFzzz.remplirMF());
+  }
+  /**
+   * Colonne « MF », lignes atténuées et liste récapitulative, refaites à
+   * chaque choix ; sans requête.
+   *
+   * @static
+   * @method remplirMF
+   */
+  static remplirMF() {
+    let mf = AllianceFzzz._mf;
+    if (!mf) return;
+    let { tdc, lignes, moi, monTdc } = AllianceFzzz._tdcMF();
+    // un membre parti de l'alliance n'est plus une cible proposée
+    mf.choisis = mf.choisis.filter((p) => p in tdc);
+    let plein = mf.choisis.length >= MF_CIBLES_MAX;
+    lignes.forEach(({ r, pseudo }) => {
+      let $tr = $(mf.api.row(r).node()),
+        $td = $(mf.api.cell(r, mf.colonne).node()),
+        estMoi = pseudo == moi,
+        choisi = mf.choisis.includes(pseudo),
+        hors = !estMoi && !Utils.aPortee(tdc[pseudo], monTdc);
+      $tr.toggleClass("o_allMFHors", AllianceFzzz.modeMF && hors);
+      $tr.toggleClass("o_allMFChoisi", AllianceFzzz.modeMF && choisi);
+      if (!AllianceFzzz.modeMF) return $td.empty();
+      if (estMoi || hors)
+        return $td
+          .html("—")
+          .addClass("o_allVide")
+          .attr("title", estMoi ? "Toi" : "Hors de portée de ton TdC");
+      $td
+        .removeClass("o_allVide")
+        .removeAttr("title")
+        .html(
+          `<button type='button' class='o_button o_allMFChoix' data-pseudo='${Utils.echapper(pseudo)}'${!choisi && plein ? ` disabled title='${MF_CIBLES_MAX} cibles au plus'` : ""}>${choisi ? "Retirer" : "Ajouter"}</button>`,
+        );
+    });
+    $(".o_allMFValider").prop("disabled", !mf.choisis.length);
+    $("#o_allMFRecap")
+      .toggle(AllianceFzzz.modeMF)
+      .html(AllianceFzzz.modeMF ? AllianceFzzz._recapMF(tdc, moi, monTdc) : "");
+    // un trajet inconnu : coordonnées de l'export public des joueurs, une fois (au plus une lecture par heure)
+    if (
+      AllianceFzzz.modeMF &&
+      !mf.exportLu &&
+      (monProfil.niveauRecherche || [])[6] >= 0 &&
+      mf.choisis.some((p) => mf.tempsVers(p) == null)
+    ) {
+      mf.exportLu = true;
+      ExportJoueurs.base()
+        .then(() => AllianceFzzz.remplirMF())
+        .catch((e) => Journal.info("Membres", "Gérer MF : export des joueurs illisible", e));
+    }
+  }
+  /**
+   * Prise d'un multi-flood (méthode Optimisée de la vue Multi-flood opti) sur
+   * une cible seule : avec les TdC actuels, et avec ceux à l'impact d'une
+   * attaque lancée maintenant (partages du forum simulés, mon temps de trajet).
+   *
+   * @static
+   * @method priseMF
+   * @param {String} pseudo
+   * @param {Number} tdc son TdC actuel
+   * @param {String} moi mon pseudo dans le tableau
+   * @param {Number} monTdc
+   * @return {{actuelle: Number, impact: {total: Number, hors: String|null, minute: any}|null, raison: String}}
+   *   impact null : raison (trajet inconnu, partages en lecture ou illisibles)
+   */
+  static priseMF(pseudo, tdc, moi, monTdc) {
+    let mf = AllianceFzzz._mf,
+      actuelle = MultiFlood.attaquesCible(monTdc, tdc).total,
+      secondes = mf.tempsVers(pseudo);
+    if (secondes == null) return { actuelle, impact: null, raison: "trajet inconnu" };
+    if (mf.partages != "lus")
+      return {
+        actuelle,
+        impact: null,
+        raison: mf.partages == "echec" ? "partages illisibles" : "lecture…",
+      };
+    let minute = Utils.roundMinute(secondes, Horloge.clic()),
+      cle = minute.format("YYYY-MM-DD HH:mm"),
+      aLImpact = (p, base) =>
+        base +
+        (p ? PartageChasses.chronologie(mf.sim, p) : [])
+          .filter((v) => v.date <= cle)
+          .reduce((t, v) => t + v.delta, 0),
+      r = MultiFlood.attaquesCible(aLImpact(moi, monTdc), aLImpact(pseudo, tdc));
+    return { actuelle, impact: { total: r.total, hors: r.hors, minute }, raison: "" };
+  }
+  /**
+   * @private
+   * @static
+   * @return {String} HTML de la liste des cibles choisies
+   */
+  static _recapMF(tdc, moi, monTdc) {
+    let mf = AllianceFzzz._mf,
+      b = Utils.bornesPortee(monTdc),
+      entete = `<p><span class='gras'>Cibles du multi-flood (${mf.choisis.length} / ${MF_CIBLES_MAX})</span> · lignes atténuées : hors de portée de ton TdC (de ${numeral(Math.ceil(b.min)).format()} à ${numeral(Math.floor(b.max)).format()})</p>`;
+    if (!mf.choisis.length)
+      return `${entete}<p class='o_allMFAide'>Choisis tes cibles avec « Ajouter », puis « Valider la sélection » pour les mettre dans le Multi-flood opti.</p>`;
+    let lignes = mf.choisis.map((p) => {
+      let pr = AllianceFzzz.priseMF(p, tdc[p], moi, monTdc),
+        impact = pr.impact
+          ? pr.impact.hors
+            ? `<span class='o_allVide'>hors de portée</span>`
+            : numeral(pr.impact.total).format()
+          : `<span class='o_allVide'>${pr.raison == "lecture…" ? "…" : "?"}</span>`,
+        quand = pr.impact
+          ? `<br/><span class='o_allMFMinute'>${pr.impact.minute.format("DD/MM [à] HH[h]mm")}</span>`
+          : "",
+        titre = pr.impact ? "" : ` title='${pr.raison}'`;
+      return `<tr><td class='left'>${Utils.echapper(p)}</td><td>${numeral(tdc[p]).format()}</td><td>${numeral(pr.actuelle).format()}</td><td${titre}>${impact}${quand}</td></tr>`;
+    });
+    return `${entete}<div class='o_allMFDefile'><table class='o_allMFListe' cellspacing='0'><thead><tr><th class='left'>Joueur</th><th>TdC</th><th>Prise max actuelle</th><th>Prise max à l'impact</th></tr></thead><tbody>${lignes.join("")}</tbody></table></div>`;
+  }
+  /**
+   * Cibles choisies envoyées dans les cases de la vue Multi-flood opti.
+   *
+   * @static
+   * @method validerMF
+   */
+  static validerMF() {
+    let mf = AllianceFzzz._mf;
+    if (!mf || !mf.choisis.length) return;
+    try {
+      sessionStorage.setItem(CLE_MULTI_FLOOD_CIBLES, JSON.stringify(mf.choisis));
+    } catch (e) {}
+    AllianceFzzz.ouvrir("ennemie.php" + HASH_MULTI_FLOOD);
+  }
+  /**
+   * @static
+   * @method ouvrir
+   * @param {String} adresse
+   */
+  static ouvrir(adresse) {
+    location.href = adresse;
   }
 }

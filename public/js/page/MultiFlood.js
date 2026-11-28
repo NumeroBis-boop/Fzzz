@@ -30,6 +30,10 @@ const MS_ENTRE_ATTAQUES = 1000;
 // numéros des attaques de ce multi-flood dans la simulation des partages : elles
 // partent après celles du jeu, plus anciennes, et passent donc après elles à minute égale
 const NUMERO_ATTAQUES_MULTI_FLOOD = 1e15;
+// méthode Dégressive : attaques par cible au plus (le joueur en ajoute ou en retire)
+const DEGRESSIF_MAX_MULTI_FLOOD = 20;
+// cibles choisies sur la page Membres (« Gérer MF »), à mettre dans les cases à l'ouverture de la vue
+const CLE_MULTI_FLOOD_CIBLES = "fzzz_multiFloodCibles";
 // abréviations de la ligne « À l'impact … » sous le titre de chaque cible
 const ORIGINES_MULTI_FLOOD =
   "chasse, flood : chasses et floods en cours ; MF : attaques cochées de ce multi-flood sur les cibles plus proches";
@@ -87,9 +91,34 @@ class MultiFlood {
       .addClass("o_mfoCache");
     $("#o_multiFlood").show();
     if (!etatMultiFlood.lecture) etatMultiFlood.lecture = MultiFlood.lire();
+    MultiFlood.preremplir();
     if (!etatMultiFlood.suivi)
       etatMultiFlood.suivi = setInterval(() => MultiFlood._suivre(), MS_SUIVI_MULTI_FLOOD);
     return etatMultiFlood.lecture;
+  }
+  /**
+   * Cibles choisies avec « Gérer MF » sur la page Membres : mises dans les
+   * cases, une à une (une lecture de page de membre chacune, comme une saisie).
+   *
+   * @static
+   * @method preremplir
+   * @return {Promise<void>}
+   */
+  static preremplir() {
+    /** @type {Array<String>} */
+    let pseudos = [];
+    try {
+      pseudos = JSON.parse(sessionStorage.getItem(CLE_MULTI_FLOOD_CIBLES) || "[]");
+      sessionStorage.removeItem(CLE_MULTI_FLOOD_CIBLES);
+    } catch (e) {}
+    if (!Array.isArray(pseudos) || !pseudos.length) return Promise.resolve();
+    etatMultiFlood.preremplissage = pseudos
+      .map((p) => String(p))
+      .reduce(
+        (/** @type {Promise<void>} */ suite, p) => suite.then(() => MultiFlood.ajouter(p)),
+        Promise.resolve(),
+      );
+    return etatMultiFlood.preremplissage;
   }
   /**
    * @private
@@ -150,6 +179,8 @@ class MultiFlood {
       minutes: "",
       resultats: [],
       lance: false,
+      // Optimisée à chaque ouverture (choix du mainteneur, 29/11/2026)
+      methode: "optimisee",
       // pages de membre en cours de lecture, par pseudo en minuscules
       enLecture: {},
       gardees: new UnitesGardees("o_mfoGardees", () => MultiFlood.rendre(), {
@@ -165,7 +196,7 @@ class MultiFlood {
         <p class='left'>Optimise tes attaques pour prendre un maximum de terrain… <span class='cliquable2 o_mfoAide'>En savoir plus ?</span></p>
         <div class='o_mfoExplication left' style='display:none'>${MultiFlood._explication()}</div>
         <div class='o_mfoTableau'><table id='o_mfoForm' cellspacing='0'></table></div>
-        <p class='o_mfoChoixImpact'><label title='Floods et chasses partagés dans le forum de l&#39;alliance, tes chasses et tes attaques en cours ; décochée : les TdC actuels, comme la page du Compte+'><input type='checkbox' id='o_mfoImpact'${MultiFlood.avecImpact() ? " checked" : ""}/> Calculer avec le TdC de chacun à l'impact</label></p>
+        <p class='o_mfoChoixImpact'><label class='o_mfoChoixMethode' title='Optimisée : la série d&#39;attaques du Flood TdC du Compte+ ; Dégressive : celle du Lanceur de Flood, réglée dans Préférences → Attaque'>Méthode : <select id='o_mfoMethode'><option value='optimisee'>Optimisée</option><option value='degressive'>Dégressive</option></select></label> <label title='Floods et chasses partagés dans le forum de l&#39;alliance, tes chasses et tes attaques en cours ; décochée : les TdC actuels, comme la page du Compte+'><input type='checkbox' id='o_mfoImpact'${MultiFlood.avecImpact() ? " checked" : ""}/> Calculer avec le TdC de chacun à l'impact</label></p>
         <p id='o_mfoEtat' class='reduce'></p>
         <div id='o_mfoResultats'></div>
         <p id='o_mfoAvertissement' class='red'></p>
@@ -202,6 +233,21 @@ class MultiFlood {
       let champ = /** @type {HTMLInputElement} */ (e.currentTarget);
       MultiFlood.choisirCible(Number(champ.dataset.i), champ.value);
     });
+    $("#o_mfoMethode").on("change", (e) => {
+      etatMultiFlood.methode = String($(e.currentTarget).val());
+      MultiFlood.rendre();
+    });
+    // Dégressive : une attaque de plus ou de moins sur une cible
+    $vue.on("click", ".o_mfoPlus, .o_mfoMoins", (e) => {
+      let el = /** @type {HTMLElement} */ (e.currentTarget),
+        cible = MultiFlood._cible(String(el.dataset.pseudo));
+      if (!cible) return;
+      let faites = Number(el.dataset.faites) || 0;
+      cible.nbDegressif = $(el).hasClass("o_mfoPlus")
+        ? Math.min(DEGRESSIF_MAX_MULTI_FLOOD, faites + 1)
+        : Math.max(1, faites - 1);
+      MultiFlood.rendre();
+    });
     $("#o_mfoImpact").on("change", (e) => {
       let coche = /** @type {HTMLInputElement} */ (e.currentTarget).checked;
       try {
@@ -229,6 +275,7 @@ class MultiFlood {
     return `<p><span class='gras'>À quoi ça sert ?</span><br/>Une attaque ne peut pas prendre plus de 20 % du terrain de chasse de sa cible. Cet outil cherche la meilleure série d'attaques pour prendre un maximum de terrain, comme le « Flood TdC » du Compte+, sur autant de cibles que tu veux.</p>
       <p><span class='gras'>TdC à l'impact</span><br/>Case « Calculer avec le TdC de chacun à l'impact » cochée, chaque attaque est calculée avec le TdC de chacun à son arrivée (minute du RC) : celui que donnent les floods et chasses partagés dans le forum de l'alliance, tes chasses (page Ressources), tes attaques en cours, et les attaques cochées de ce multi-flood sur les cibles plus proches (elles changent aussi ce que prennent les floods qui dépendent de ton TdC : portée, 20 %). La ligne sous le nom de chaque cible donne ces TdC et d'où vient leur écart avec les TdC actuels (chasse et flood : les chasses et floods en cours ; MF : les attaques cochées de ce multi-flood sur les cibles plus proches). Un avertissement en rouge, au-dessus du bouton, signale chacun de tes floods déjà lancés que les attaques cochées font sortir de portée : il ne prendrait plus rien. Décochée, avec les TdC actuels, comme la page du Compte+.</p>
       <p><span class='gras'>Comment ça marche ?</span><br/>Écris le pseudo d'une cible dans une case « Pseudo » et choisis-le dans la liste ; %% propose les membres de ton alliance à portée. Une case vidée retire sa cible ; une case vide de plus apparaît quand toutes sont prises. Les attaques commencent par la cible la plus proche. Coche ou décoche des attaques, dans la limite de tes attaques disponibles (Vitesse d'attaque + 1) et de ton armée sans les unités gardées (en bas de la page). « Lancer + partager » les envoie une à une par la page d'attaque de chaque cible, les publie dans le forum de l'alliance, puis ouvre la page Armée (replacement de l'armée).</p>
+      <p><span class='gras'>Méthode</span><br/>Optimisée (choisie à chaque ouverture) : la série d'attaques du « Flood TdC » du Compte+, dont le nombre dépend des TdC. Dégressive : celle du Lanceur de Flood, réglée dans Préférences → Attaque (1re attaque en % du TdC de la cible, puis même part de son TdC restant ou écart fixe de 5 points) ; le nombre d'attaques par cible part de « Nombre d'attaques proposées au flood » et se change avec « Ajouter une attaque » et « Supprimer une attaque ». Une attaque ne prend jamais plus de 20 % du TdC de sa cible, ni rien une fois la cible hors de portée.</p>
       <p><span class='gras'>Options</span><br/>- Terrain : ton TdC et celui de chaque cible, si tu en connais un plus récent.<br/>- Terrain final : celui que tu veux atteindre, ou laisser à ta cible.<br/>- Prise max : par cible, ou pour tout le multi-flood dans ta colonne.<br/>- Arrondir : une prise trop précise se repère si tes ennemis te surveillent.</p>`;
   }
   /**
@@ -834,6 +881,8 @@ class MultiFlood {
         arrondi: c.arrondi,
         attaquable: !c.mv,
         choix: c.choix,
+        nbDegressif:
+          e.methode == "degressive" ? (c.nbDegressif ?? MultiFlood.attaquesParDefaut()) : null,
       })),
       (/** @type {any} */ x, /** @type {Array<any>} */ precedentes) =>
         precedentes.length
@@ -1006,6 +1055,100 @@ class MultiFlood {
     return { ...r, total, moiFin: moi, cibleFin: cible };
   }
   /**
+   * Méthode Dégressive du Lanceur de Flood, réglée dans Préférences → Attaque.
+   *
+   * @static
+   * @method reglageDegressif
+   * @return {{base: Number, regle: String, ecart: Number}} base : 1re attaque en % du
+   *   TdC de la cible ; regle « restant » (même part du TdC restant) ou « ecart »
+   *   (`ecart` points de % du TdC de départ en moins à chaque attaque)
+   */
+  static reglageDegressif() {
+    let p = monProfil.parametre;
+    return {
+      base: p["degressifBase"].valeur > 0 ? Number(p["degressifBase"].valeur) : 20,
+      regle: p["degressifRegle"].valeur == 1 ? "ecart" : "restant",
+      ecart: 5,
+    };
+  }
+  /**
+   * @static
+   * @method attaquesParDefaut
+   * @return {Number} attaques par cible en Dégressive avant que le joueur en change le nombre
+   */
+  static attaquesParDefaut() {
+    return Math.min(
+      DEGRESSIF_MAX_MULTI_FLOOD,
+      Math.max(1, parseInt(monProfil.parametre["floodAttaques"].valeur) || 3),
+    );
+  }
+  /**
+   * Attaques dégressives sur une cible : la 1re à `base` % de son TdC, les
+   * suivantes à la même part de son TdC restant, ou à `ecart` points de moins
+   * du TdC de départ. Chaque attaque envoie ce qu'elle prend : jamais plus de
+   * 20 % du TdC de la cible (le jeu ne prend pas plus), ni rien une fois la
+   * cible hors de portée ; Prise max et Terrain final plafonnent le total,
+   * Arrondir arrondit chaque attaque vers le bas.
+   *
+   * @static
+   * @method attaquesDegressives
+   * @param {Number} t0 mon TdC au départ des attaques
+   * @param {Number} ti TdC de la cible au départ des attaques
+   * @param {Number} n attaques voulues
+   * @param {{priseMax?: Number|null, terrainFinal?: Number|null, arrondi?: Number, priseGlobale?: Number|null, terrainFinalMoi?: Number|null}} [o]
+   * @param {{base: Number, regle: String, ecart: Number}} [reglage]
+   * @return {{hors: String|null, priseMax: Number, attaques: Array<{prise: Number, pct: Number, moi: Number, cible: Number}>, total: Number, moiFin: Number, cibleFin: Number, limite: Boolean}}
+   *   limite : moins de `n` attaques possibles (portée, plafonds, prise nulle)
+   */
+  static attaquesDegressives(t0, ti, n, o = {}, reglage = MultiFlood.reglageDegressif()) {
+    /** @type {Array<{prise: Number, pct: Number, moi: Number, cible: Number}>} */
+    let attaques = [],
+      r = {
+        hors: /** @type {String|null} */ (null),
+        priseMax: 0,
+        attaques,
+        total: 0,
+        moiFin: t0,
+        cibleFin: ti,
+        limite: true,
+      };
+    if (!(t0 > 0) || !(ti > 0)) return { ...r, hors: "inconnu" };
+    if (!Utils.aPortee(ti, t0)) return { ...r, hors: ti > t0 ? "haut" : "bas" };
+    let plafonds = [Infinity];
+    if (o.priseMax != null && o.priseMax > 0) plafonds.push(o.priseMax);
+    if (o.priseGlobale != null) plafonds.push(o.priseGlobale);
+    if (o.terrainFinal != null && o.terrainFinal > 0) plafonds.push(ti - o.terrainFinal);
+    if (o.terrainFinalMoi != null && o.terrainFinalMoi > 0) plafonds.push(o.terrainFinalMoi - t0);
+    let reste = Math.max(0, Math.min(...plafonds)),
+      premiere = Math.floor((ti * reglage.base) / 100),
+      pas = (ti * reglage.ecart) / 100,
+      moi = t0,
+      cible = ti,
+      total = 0;
+    for (let i = 0; i < n; i++) {
+      if (!Utils.aPortee(cible, moi)) break;
+      let voulu =
+          reglage.regle == "ecart"
+            ? Math.floor(premiere - i * pas)
+            : Math.floor((cible * reglage.base) / 100),
+        a = Math.min(voulu, Math.floor(0.2 * cible), reste - total);
+      if ([1, 2, 3].includes(Number(o.arrondi))) a = MultiFlood.arrondir(a, Number(o.arrondi));
+      if (!(a > 0)) break;
+      attaques.push({ prise: a, pct: Math.round((100 * a) / cible), moi, cible });
+      total += a;
+      moi += a;
+      cible -= a;
+    }
+    return {
+      ...r,
+      priseMax: total,
+      total,
+      moiFin: moi,
+      cibleFin: cible,
+      limite: attaques.length < n,
+    };
+  }
+  /**
    * Plan du multi-flood : cibles de la plus proche à la plus lointaine, mon TdC
    * à l'impact de chacune avec les attaques cochées sur les plus proches.
    * Cochées d'office tant que l'armée et les créneaux suffisent, comme la page
@@ -1037,13 +1180,17 @@ class MultiFlood {
           simule = !!(im && im.partages),
           t0 = simule ? im.moi : c.tdcMoi + gain,
           ti = simule ? im.cible : c.tdc,
-          r = MultiFlood.attaquesCible(t0, ti, {
+          options = {
             priseMax: c.priseMax,
             terrainFinal: c.terrainFinal,
             arrondi: c.arrondi,
             priseGlobale,
             terrainFinalMoi: a.terrainFinal,
-          }),
+          },
+          r =
+            c.nbDegressif != null
+              ? MultiFlood.attaquesDegressives(t0, ti, c.nbDegressif, options)
+              : MultiFlood.attaquesCible(t0, ti, options),
           lance = 0;
         r.attaques.forEach((/** @type {any} */ att, /** @type {Number} */ i) => {
           let choix = c.choix ? c.choix[i] : undefined,
@@ -1134,13 +1281,38 @@ class MultiFlood {
                         )
                         .join(""),
           resultat = `<tr class='gras ligne_paire'><td>Résultat</td><td>${numeral(r.moiFin).format()}</td><td>${numeral(r.cibleFin).format()}</td><td>${numeral(r.total).format()}</td></tr>`;
-        return `<tbody class='o_mfoCible' data-pseudo='${pseudo}'>${tete}${note}${corps}${resultat}</tbody>`;
+        return `<tbody class='o_mfoCible' data-pseudo='${pseudo}'>${tete}${note}${corps}${MultiFlood._ligneNombre(r)}${resultat}</tbody>`;
       });
     $("#o_mfoResultats").html(
       html.length
         ? `<div class='o_mfoTableau'><table id='o_mfoCibles' cellspacing='0'>${html.join("<tbody class='o_mfoEspace'><tr><td colspan='4'></td></tr></tbody>")}</table></div>`
         : "",
     );
+  }
+  /**
+   * Dégressive : « Ajouter une attaque » (tant qu'une de plus est possible) et
+   * « Supprimer une attaque » (dès deux) sous les attaques d'une cible.
+   *
+   * @private
+   * @static
+   * @param {any} r résultat d'une cible du plan
+   * @return {String} HTML, vide en Optimisée ou hors de portée
+   */
+  static _ligneNombre(r) {
+    if (r.nbDegressif == null || r.hors) return "";
+    let faites = r.attaques.length,
+      attributs = `data-pseudo='${Utils.echapper(r.cible.pseudo)}' data-faites='${faites}'`,
+      liens = [
+        !r.limite && faites < DEGRESSIF_MAX_MULTI_FLOOD
+          ? `<span class='cliquable2 o_mfoPlus' ${attributs}>Ajouter une attaque</span>`
+          : "",
+        faites > 1
+          ? `<span class='cliquable2 o_mfoMoins' ${attributs}>Supprimer une attaque</span>`
+          : "",
+      ].filter(Boolean);
+    return liens.length
+      ? `<tr><td colspan='4' class='left o_mfoNombre'>${liens.join(" · ")}</td></tr>`
+      : "";
   }
   /**
    * Récapitulatif de la page du jeu : attaques et fourmis demandées, part des

@@ -153,11 +153,11 @@ function infobulle(pseudo: string) {
 }
 
 describe("page Membres, vue « Floods et chasses en cours »", () => {
-  test("en-têtes des colonnes ajoutées, dans l'ordre de la liste du mainteneur", async () => {
+  test("en-têtes des colonnes ajoutées, dans l'ordre de la liste du mainteneur ; « MF » (Gérer MF) en dernier", async () => {
     await ouvrir();
     expect(
       page.lire(
-        `$($("#tabMembresAlliance").DataTable().columns().header()).slice(-8).map((i, th) => $(th).html().replace(/<br\\s*\\/?>/g, " ")).get()`,
+        `$($("#tabMembresAlliance").DataTable().columns().header()).slice(-9).map((i, th) => $(th).html().replace(/<br\\s*\\/?>/g, " ")).get()`,
       ),
     ).toEqual([
       "Date dernier mouvement",
@@ -168,6 +168,7 @@ describe("page Membres, vue « Floods et chasses en cours »", () => {
       "Temps de trajet",
       "Retour",
       "État de la colonie",
+      "MF",
     ]);
   });
 

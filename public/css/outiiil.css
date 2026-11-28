@@ -2887,6 +2887,78 @@ html:not(.o_desactivee):not(.o_originePage) #tabMembresAlliance tbody tr.o_allMo
     inset 0 1px #8b7440,
     inset 0 -1px #8b7440;
 }
+/* « Gérer MF » : boutons à droite de « Rechercher : », membres hors de portée
+   atténués, cibles choisies encadrées en vert (ombres : la largeur ne bouge pas) */
+#o_allMFBoutons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: 10px;
+  vertical-align: middle;
+}
+#o_allMFRecap {
+  clear: both;
+  margin: 6px 0;
+  text-align: left;
+}
+#o_allMFRecap p {
+  margin: 4px 0;
+}
+.o_allMFDefile {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.o_allMFListe th,
+.o_allMFListe td {
+  padding: 2px 8px;
+  text-align: right;
+  white-space: nowrap;
+}
+.o_allMFListe .left {
+  text-align: left;
+}
+/* en-têtes sur deux lignes : la liste tient dans la largeur d'un téléphone */
+.o_allMFListe th {
+  white-space: normal;
+  vertical-align: bottom;
+}
+.o_allMFMinute {
+  font-size: var(--fzzz-petit);
+  opacity: 0.8;
+}
+#tabMembresAlliance .o_allMFChoix {
+  padding: 1px 6px;
+  font-size: inherit;
+}
+html:not(.o_desactivee):not(.o_originePage) #tabMembresAlliance tbody tr.o_allMFHors > td {
+  opacity: 0.4;
+}
+html:not(.o_desactivee):not(.o_originePage) #tabMembresAlliance tbody tr.o_allMFChoisi > td {
+  background: #e4f1d2;
+  box-shadow:
+    inset 0 2px var(--fzzz-succes),
+    inset 0 -2px var(--fzzz-succes);
+}
+html:not(.o_desactivee):not(.o_originePage)
+  #tabMembresAlliance
+  tbody
+  tr.o_allMFChoisi
+  > td:first-child {
+  box-shadow:
+    inset 2px 0 var(--fzzz-succes),
+    inset 0 2px var(--fzzz-succes),
+    inset 0 -2px var(--fzzz-succes);
+}
+html:not(.o_desactivee):not(.o_originePage)
+  #tabMembresAlliance
+  tbody
+  tr.o_allMFChoisi
+  > td:last-child {
+  box-shadow:
+    inset -2px 0 var(--fzzz-succes),
+    inset 0 2px var(--fzzz-succes),
+    inset 0 -2px var(--fzzz-succes);
+}
 #o_allInfobulle tr.o_ligneArrivee > td,
 #o_chassesPartagees tr.o_ligneArrivee > td {
   font-weight: bold;
@@ -3944,6 +4016,14 @@ html:not(.o_desactivee):not(.o_originePage) #tabMembresAlliance tbody tr.o_allMo
 #o_multiFlood .o_mfoExplication {
   max-width: 700px;
   margin: 0 auto;
+}
+#o_multiFlood .o_mfoChoixMethode {
+  display: inline-block;
+  margin-right: 1em;
+  white-space: nowrap;
+}
+#o_multiFlood .o_mfoCible td.o_mfoNombre {
+  white-space: normal;
 }
 
 /* Construction et Laboratoire : heure où les ressources suffiront, au survol du coût */

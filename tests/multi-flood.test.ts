@@ -263,6 +263,69 @@ const membre = (pseudo: string, id: number, x: number, tdc: number) =>
 const ATTAQUE = (pseudo: string) =>
   `<form><input type='hidden' name='pseudoCible' value='${pseudo}'/><input type='hidden' id='t' name='t' value='jeton'/><table id='tabChoixArmee'></table></form>`;
 
+describe("méthode Dégressive (demande du mainteneur, 29/11/2026)", () => {
+  const RESTANT = { base: 20, regle: "restant", ecart: 5 };
+  const ECART = { base: 20, regle: "ecart", ecart: 5 };
+  const deg = (t0: number, ti: number, n: number, o: object = {}, reglage: object = RESTANT) =>
+    lire<any>(
+      `MultiFlood.attaquesDegressives(${t0}, ${ti}, ${n}, ${JSON.stringify(o)}, ${JSON.stringify(reglage)})`,
+    );
+  const montants = (r: any) => r.attaques.map((a: any) => a.prise);
+
+  test("même part du TdC restant, ou écart fixe de 5 points du TdC de départ", () => {
+    // 20 % de 200 000, puis de 160 000, puis de 128 000
+    const r = deg(100000, 200000, 3);
+    expect(prises(r)).toEqual([
+      [40000, 20, 100000, 200000],
+      [32000, 20, 140000, 160000],
+      [25600, 20, 172000, 128000],
+    ]);
+    expect([r.total, r.moiFin, r.cibleFin, r.limite]).toEqual([97600, 197600, 102400, false]);
+    // 20 %, 15 %, 10 %, 5 % de 200 000 ; puis 0 % : plus d'attaque
+    expect(montants(deg(100000, 200000, 3, {}, ECART))).toEqual([40000, 30000, 20000]);
+    const fin = deg(100000, 200000, 6, {}, ECART);
+    expect([montants(fin), fin.limite]).toEqual([[40000, 30000, 20000, 10000], true]);
+  });
+
+  test("jamais plus de 20 % du TdC de la cible ; arrêt quand elle sort de portée", () => {
+    expect(montants(deg(100000, 200000, 2, {}, { ...RESTANT, base: 30 }))).toEqual([40000, 32000]);
+    // après 15 050, Cocop (60 203) est encore à portée de 88 304 ; après 12 040, plus (48 163 < 50 172)
+    const r = deg(73254, 75253, 3);
+    expect([montants(r), r.limite]).toEqual([[15050, 12040], true]);
+    expect(deg(100000, 300001, 3).hors).toBe("haut");
+    expect(deg(100000, 49999, 3).hors).toBe("bas");
+    expect(deg(0, 50000, 3).hors).toBe("inconnu");
+  });
+
+  test("Prise max et Terrain final plafonnent le total ; Arrondir arrondit chaque attaque vers le bas", () => {
+    expect(montants(deg(100000, 200000, 3, { priseMax: 50000 }))).toEqual([40000, 10000]);
+    expect(montants(deg(100000, 200000, 3, { terrainFinal: 150000 }))).toEqual([40000, 10000]);
+    expect(montants(deg(100000, 200000, 3, { terrainFinalMoi: 120000 }))).toEqual([20000]);
+    expect(montants(deg(100000, 200000, 3, { priseGlobale: 60000 }))).toEqual([40000, 20000]);
+    expect(montants(deg(100000, 200000, 3, { arrondi: 2 }))).toEqual([40000, 30000, 25000]);
+  });
+
+  test("dans le plan : le nombre d'attaques de chaque cible, coché comme en Optimisée", () => {
+    // réglages par défaut de Préférences → Attaque : 20 %, même part du TdC restant
+    lire(`window.monProfil = new Joueur({ pseudo: "Moi" }).getParametre()`);
+    expect(lire(`[MultiFlood.reglageDegressif(), MultiFlood.attaquesParDefaut()]`)).toEqual([
+      RESTANT,
+      3,
+    ]);
+    const r = lire<any[]>(`MultiFlood.plan({ armee: 1e9, attaquesDispo: 10 }, [
+      { pseudo: "X", trajet: 100, tdcMoi: 100000, tdc: 200000, attaquable: true, choix: {}, nbDegressif: 2 },
+      { pseudo: "Y", trajet: 200, tdcMoi: 100000, tdc: 150000, attaquable: true, choix: {} },
+    ])`);
+    expect(
+      r.map((x) => [x.pseudo, x.attaques.length, x.attaques.every((a: any) => a.coche)]),
+    ).toEqual([
+      ["X", 2, true],
+      // sans nombre : Optimisée, depuis mon TdC après les 72 000 pris sur X
+      ["Y", lire(`MultiFlood.attaquesCible(172000, 150000).attaques.length`), true],
+    ]);
+  });
+});
+
 describe("vue de la page Ennemies", () => {
   beforeEach(() => {
     lire(`(() => {
@@ -362,6 +425,57 @@ describe("vue de la page Ennemies", () => {
       "Ce flood demande 3 attaques et 35 650 fourmis,soit 30 % de tes attaques disponibles et 54 % de ton armée sans les unités gardées.",
     );
     expect(lire(`$("#o_mfoLancerPartager").prop("disabled")`)).toBe(false);
+  });
+
+  test("cibles choisies avec « Gérer MF » (page Membres) : mises dans les cases à l'ouverture, une fois", async () => {
+    lire(`sessionStorage.setItem("fzzz_multiFloodCibles", JSON.stringify(["Grim", "Cocop"]))`);
+    await ouvrir();
+    await lire(`etatMultiFlood.preremplissage`);
+    expect(lire(`$("#o_mfoForm .o_mfoCiblePseudo").map((i, el) => el.value).get()`)).toEqual([
+      "Grim",
+      "Cocop",
+      "",
+    ]);
+    expect(lire(`$(".o_mfoCible").map((i, t) => t.dataset.pseudo).get()`)).toEqual([
+      "Cocop",
+      "Grim",
+    ]);
+    expect(lire(`sessionStorage.getItem("fzzz_multiFloodCibles")`)).toBeNull();
+  });
+
+  test("méthode : Optimisée à l'ouverture ; Dégressive, attaques ajoutées ou supprimées par cible", async () => {
+    await ouvrir();
+    await ajouter("Grim");
+    await ajouter("Cocop");
+    expect(lire(`$("#o_mfoMethode").val()`)).toBe("optimisee");
+    expect(lire(`$(".o_mfoNombre").length`)).toBe(0);
+    lire(`$("#o_mfoMethode").val("degressive").trigger("change")`);
+    const attaques = (pseudo: string) =>
+      lire<string[]>(
+        `$(".o_mfoCible[data-pseudo='${pseudo}'] .o_mfoCoche").map((i, c) => $(c).closest("tr").find("td:last").text()).get()`,
+      );
+    const liens = (pseudo: string) =>
+      lire<string[]>(
+        `$(".o_mfoCible[data-pseudo='${pseudo}'] .o_mfoNombre .cliquable2").map((i, l) => l.textContent).get()`,
+      );
+    // Cocop : 20 % de 75 253, puis de 60 203 ; ensuite hors de portée de 100 344
+    expect(attaques("Cocop")).toEqual(["15 050", "12 040"]);
+    expect(liens("Cocop")).toEqual(["Supprimer une attaque"]);
+    // Grim, depuis mon TdC après Cocop (73 254 + 27 090) : 3 attaques, une de plus possible
+    expect(attaques("Grim")).toEqual(["34 334", "27 467", "21 974"]);
+    expect(liens("Grim")).toEqual(["Ajouter une attaque", "Supprimer une attaque"]);
+    lire(`$(".o_mfoCible[data-pseudo='Grim'] .o_mfoPlus").trigger("click")`);
+    // une 4e arriverait hors de portée : pas ajoutée, plus de lien « Ajouter »
+    expect(attaques("Grim")).toEqual(["34 334", "27 467", "21 974"]);
+    expect(liens("Grim")).toEqual(["Supprimer une attaque"]);
+    lire(`$(".o_mfoCible[data-pseudo='Grim'] .o_mfoMoins").trigger("click")`);
+    expect(attaques("Grim")).toEqual(["34 334", "27 467"]);
+    lire(`$(".o_mfoCible[data-pseudo='Cocop'] .o_mfoMoins").trigger("click")`);
+    expect(attaques("Cocop")).toEqual(["15 050"]);
+    expect(liens("Cocop")).toEqual(["Ajouter une attaque"]);
+    // retour en Optimisée : le calcul du Compte+
+    lire(`$("#o_mfoMethode").val("optimisee").trigger("change")`);
+    expect(attaques("Cocop")).toEqual(["15 050", "10 700", "9 900"]);
   });
 
   test("lancer : armée relue, page d'attaque de chaque cible, attaques postées dans l'ordre, puis page Armée", async () => {

@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.162.0",
+    notes: [
+      "Multi-flood opti : choix de la méthode, Optimisée ou Dégressive (réglée dans Préférences → Attaque), avec des attaques à ajouter ou supprimer par cible. Page Membres : « Gérer MF » à côté de « Rechercher » pour choisir jusqu'à 5 cibles à portée, voir la prise possible maintenant et à l'impact, puis les envoyer dans le Multi-flood opti.",
+    ],
+  },
+  {
     version: "1.161.1",
     notes: [
       "Laboratoire : les conseils sous « Bouclier Thoracique » et « Armes » prennent la forme du dépliant de rentabilité de l'étable, sur toute la largeur sous la recherche.",

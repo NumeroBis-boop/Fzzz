@@ -441,6 +441,16 @@ describe("vue de la page Ennemies", () => {
       "Grim",
     ]);
     expect(lire(`sessionStorage.getItem("fzzz_multiFloodCibles")`)).toBeNull();
+    // toutes les attaques cochées (demande du mainteneur, 29/11/2026), même au-delà de
+    // l'armée (65 136) : « Lancer » bloqué, le récapitulatif le dit en rouge
+    expect(lire(`[$(".o_mfoCoche").length, $(".o_mfoCoche:checked").length]`)).toEqual([7, 7]);
+    expect(lire(`$("#o_mfoLancerPartager").prop("disabled")`)).toBe(true);
+    expect(lire<string>(`$("#o_mfoRecap strong.red").text()`)).toMatch(/^\d+ %$/);
+    // une case décochée par le joueur le reste
+    lire(
+      `$(".o_mfoCible[data-pseudo='Grim'] .o_mfoCoche").last().prop("checked", false).trigger("change")`,
+    );
+    expect(lire(`$(".o_mfoCoche:checked").length`)).toBe(6);
   });
 
   test("méthode : Optimisée à l'ouverture ; Dégressive, attaques ajoutées ou supprimées par cible", async () => {

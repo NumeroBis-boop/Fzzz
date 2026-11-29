@@ -609,11 +609,12 @@ class AllianceFzzz {
     AllianceFzzz.modeMF = false;
     AllianceFzzz._mf = mf;
     $("#o_allMFBoutons, #o_allMFRecap").remove();
-    let $filtre = $("#tabMembresAlliance_filter");
+    // classe de l'extension : Firefox Android ne grossit plus le texte de la ligne (text-size-adjust)
+    let $filtre = $("#tabMembresAlliance_filter").addClass("o_allFiltre");
     $(`<span id='o_allMFBoutons'>
-        <button type='button' class='o_button o_allMFGerer'>Gérer MF</button>
-        <button type='button' class='o_button o_allMFQuitter' style='display:none'>Quitter la gestion MF</button>
-        <button type='button' class='o_button o_allMFValider' style='display:none' disabled>Valider la sélection</button>
+        <button type='button' class='dt-button o_lieu1 o_allMFGerer'>Gérer MF</button>
+        <button type='button' class='dt-button o_lieu1 o_allMFQuitter' style='display:none'>Quitter la gestion MF</button>
+        <button type='button' class='dt-button o_lieu1 o_allMFValider' style='display:none' disabled>Valider la sélection</button>
       </span>`).appendTo($filtre.length ? $filtre : "#tabMembresAlliance_wrapper");
     $(`<div id='o_allMFRecap' style='display:none'></div>`).insertBefore("#tabMembresAlliance");
     let basculer = (actif) => {
@@ -712,7 +713,7 @@ class AllianceFzzz {
         .removeClass("o_allVide")
         .removeAttr("title")
         .html(
-          `<button type='button' class='o_button o_allMFChoix' data-pseudo='${Utils.echapper(pseudo)}'${!choisi && plein ? ` disabled title='${MF_CIBLES_MAX} cibles au plus'` : ""}>${choisi ? "Retirer" : "Ajouter"}</button>`,
+          `<button type='button' class='dt-button o_lieu1 o_allMFChoix' data-pseudo='${Utils.echapper(pseudo)}'${!choisi && plein ? ` disabled title='${MF_CIBLES_MAX} cibles au plus'` : ""}>${choisi ? "Retirer" : "Ajouter"}</button>`,
         );
     });
     $(".o_allMFValider").prop("disabled", !mf.choisis.length);

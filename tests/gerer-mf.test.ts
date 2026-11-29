@@ -127,6 +127,13 @@ describe("« Gérer MF » sur la page Membres", () => {
     expect(colonneVisible()).toBe(false);
     expect(lire(`$("#o_allMFRecap").css("display")`)).toBe("none");
     expect(lire(`LECTURES`)).toBe(0);
+    // boutons de vue de DataTables, au vert du flood sur le terrain ; ligne non grossie par Firefox Android
+    expect(
+      lire(`$("#o_allMFBoutons button").map((i, b) => b.className).get()`).every(
+        (c: string) => c.includes("dt-button") && c.includes("o_lieu1"),
+      ),
+    ).toBe(true);
+    expect(lire(`$("#tabMembresAlliance_filter").hasClass("o_allFiltre")`)).toBe(true);
   });
 
   test("au clic : colonne « Ajouter », hors de portée atténués sans bouton, ma ligne sans bouton", async () => {
@@ -136,6 +143,7 @@ describe("« Gérer MF » sur la page Membres", () => {
     expect(visibles()).toEqual(["Quitter la gestion MF", "Valider la sélection"]);
     expect(lire(`$(".o_allMFValider").prop("disabled")`)).toBe(true);
     expect(colonneVisible()).toBe(true);
+    expect(lire(`$(".o_allMFChoix").first().is(".dt-button.o_lieu1")`)).toBe(true);
     expect(lignes()).toEqual({
       Moi: "—",
       Alpha: "Ajouter",

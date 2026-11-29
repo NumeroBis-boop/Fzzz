@@ -2892,9 +2892,17 @@ html:not(.o_desactivee):not(.o_originePage) #tabMembresAlliance tbody tr.o_allMo
 #o_allMFBoutons {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
   margin-left: 10px;
   vertical-align: middle;
+}
+/* boutons de vue de DataTables (« Standard »…), au vert du flood sur le terrain (o_lieu1) */
+#o_allMFBoutons .dt-button {
+  margin: 0;
+}
+#o_allMFBoutons .dt-button,
+#tabMembresAlliance .o_allMFChoix {
+  font-weight: bold;
 }
 #o_allMFRecap {
   clear: both;
@@ -2926,8 +2934,10 @@ html:not(.o_desactivee):not(.o_originePage) #tabMembresAlliance tbody tr.o_allMo
   font-size: var(--fzzz-petit);
   opacity: 0.8;
 }
+/* taille du tableau (déjà réduite sur un téléphone) : pas les 0,88 em des boutons de DataTables */
 #tabMembresAlliance .o_allMFChoix {
-  padding: 1px 6px;
+  margin: 0;
+  padding: 0.3em 0.8em;
   font-size: inherit;
 }
 html:not(.o_desactivee):not(.o_originePage) #tabMembresAlliance tbody tr.o_allMFHors > td {

@@ -896,6 +896,24 @@ class Entrepots {
     return i >= 0 && fin > maintenant ? { i, fin, niveau: connu(i) } : null;
   }
   /**
+   * TdC qu'aucune ouvrière n'exploite alors que des ouvrières présentes le
+   * pourraient : la ligne « Terrain » de l'info-bulle du jeu compte les
+   * ouvrières affectées (× 48 par jour, calculProduction du jeu), le jeu ne
+   * récolte rien sur le reste.
+   *
+   * @static
+   * @method terrainInexploite
+   * @param {{terrain: Array<Number>}} production par jour (info-bulle de la page)
+   * @param {Number} ouvrieres présentes (#nb_ouvrieres)
+   * @param {Number} tdc (#quantite_tdc)
+   * @return {Number} cm², 0 sans écart ou sans donnée
+   */
+  static terrainInexploite(production, ouvrieres, tdc) {
+    if (!(ouvrieres > 0) || !(tdc > 0)) return 0;
+    let affectees = Math.round((production.terrain[0] + production.terrain[1]) / RECOLTES_PAR_JOUR);
+    return Math.max(0, Math.min(ouvrieres, tdc) - affectees);
+  }
+  /**
    * Ce que le calcul sait de la page ouverte et de la dernière lecture de la
    * page Ressources : production nette du jour de chaque ressource (pillage
    * subi déduit, sauf si le total de l'info-bulle le compte déjà), prochaine
@@ -907,7 +925,7 @@ class Entrepots {
    * @static
    * @method etat
    * @param {Number} maintenant
-   * @return {{maintenant: Number, parJour: Array<Number>, production: {terrain: Array<Number>, champignon: Array<Number>, armee: Array<Number>}, autres: Array<Number>, libelleAutres: String, prochaine: Number|null, pillage: Boolean, lecture: any, entrepots: Array<{stock: Number, capacite: Number|null, agrandissement: {t: Number, capacite: Number}|null, convois: Array<{t: Number, q: Number}>}>}|null}
+   * @return {{maintenant: Number, parJour: Array<Number>, inexploite: Number, production: {terrain: Array<Number>, champignon: Array<Number>, armee: Array<Number>}, autres: Array<Number>, libelleAutres: String, prochaine: Number|null, pillage: Boolean, lecture: any, entrepots: Array<{stock: Number, capacite: Number|null, agrandissement: {t: Number, capacite: Number}|null, convois: Array<{t: Number, q: Number}>}>}|null}
    *   parJour = terrain + champignonnière + armée + autres, [nourriture,
    *   matériaux] ; autres : pillage subi (négatif), ou les autres lignes du
    *   total du jeu quand il le compte déjà ; null : production inconnue
@@ -942,6 +960,8 @@ class Entrepots {
     return {
       maintenant,
       parJour,
+      // seulement d'après l'info-bulle de la page : une lecture gardée peut dater d'avant une chasse
+      inexploite: info ? Entrepots.terrainInexploite(info, Utils.ouvrieres, Utils.terrain) : 0,
       production: {
         terrain: production.terrain,
         champignon: production.champignon,
@@ -985,7 +1005,7 @@ class Entrepots {
    *
    * @static
    * @method prevision
-   * @return {{maintenant: Number, entrepots: Array<{stock: Number, capacite: Number|null, debit: Number, convois: Number, instant: Number|null, famine: Number|null, agrandissement: {t: Number, capacite: Number}|null}>, pillage: Boolean, lecture: any}|null}
+   * @return {{maintenant: Number, inexploite: Number, entrepots: Array<{stock: Number, capacite: Number|null, debit: Number, convois: Number, instant: Number|null, famine: Number|null, agrandissement: {t: Number, capacite: Number}|null}>, pillage: Boolean, lecture: any}|null}
    *   null : production inconnue
    */
   static prevision() {
@@ -995,6 +1015,7 @@ class Entrepots {
       maintenant: e.maintenant,
       pillage: e.pillage,
       lecture: e.lecture,
+      inexploite: e.inexploite,
       entrepots: e.entrepots.map((x, i) => {
         let r = Entrepots.simuler({
           stock: x.stock,
@@ -1115,12 +1136,22 @@ class Entrepots {
           `Entrepôt ${e.instant == null ? "ne se remplit pas" : e.instant <= maintenant ? "plein" : `plein ${date(e.instant)}`}`,
         );
     }
+    if (p.inexploite > 0) lignes.push(Entrepots.phraseInexploite(p.inexploite));
     let c = p.lecture && p.lecture.colonies;
     if (c && c.vassaux && c.vassaux.length && c.total && c.total[i] > 0)
       lignes.push(
         `Pillage de vos colonies : +${numeral(c.total[i]).format()} par jour (non compté)`,
       );
     return lignes.map((l) => `<br/>${l}`).join("");
+  }
+  /**
+   * @static
+   * @method phraseInexploite
+   * @param {Number} cm2 Entrepots.terrainInexploite
+   * @return {String}
+   */
+  static phraseInexploite(cm2) {
+    return `${numeral(cm2).format()} cm² de TdC sans ouvrière : affecte-les sur la page Ressources.`;
   }
   /**
    * Lignes « Plein dans … » sous la nourriture et les matériaux de l'encart

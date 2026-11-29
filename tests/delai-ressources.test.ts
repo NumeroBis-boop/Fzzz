@@ -266,6 +266,7 @@ describe("heure où les ressources suffisent", () => {
       "Armée : −42 173 pommes/jour",
       "Matériaux suffisants",
       "Heure des récoltes inconnue : ouvre la page Ressources.",
+      "19 095 cm² de TdC sans ouvrière : affecte-les sur la page Ressources.",
     ]);
   });
 
@@ -617,5 +618,61 @@ describe("toucher (téléphone)", () => {
         `$("<div class='ui-tooltip o_delaiInfobulle'>")[0].matches(${JSON.stringify(selecteur)})`,
       ),
     ).toBe(true);
+  });
+});
+
+describe("TdC sans ouvrière (cas rapporté par un joueur le 28/11/2026, nombres inventés)", () => {
+  // ligne « Terrain » de l'info-bulle du jeu : ouvrières affectées × 48 par jour
+  const page2 = (affectees: number, ouvrieres = 7700000, tdc = 6800000) => {
+    const jour = lire<string>(`numeral(${affectees * 48}).format()`).replace(/[  ]/g, " ");
+    return (
+      encart([1000000, 152000000])
+        .replace(`<div id="nb_ouvrieres">68031</div>`, `<div id="nb_ouvrieres">${ouvrieres}</div>`)
+        .replace(`<div id="quantite_tdc">19095</div>`, `<div id="quantite_tdc">${tdc}</div>`) +
+      infobulle(["0", jour], ["0", jour], "0", "0") +
+      tableau(batiment("Entrepôt de Matériaux", "157 286 400"))
+    );
+  };
+  beforeEach(() => {
+    lire(`monProfil.niveauConstruction = [-1, 20, 17]`);
+    noterRecolte({ recolte: HEURE + 20 * MIN, taux: 0.2 });
+  });
+
+  test("200 000 cm² sans ouvrière : le calcul compte ce que le jeu récolte, une ligne le dit", async () => {
+    await ouvrir(page2(6600000));
+    // 152 000 000 + 0,8 × 6 600 000 = 157 280 000 : 6 400 de moins que le coût, 2 récoltes
+    expect(lignes(0)).toEqual([
+      "Matériaux dispo dans 50m (Le 18/11 à 10h50)",
+      "2 cycles : les 2 récoltes du jeu (une toutes les 30 min) de 10h20 à 10h50",
+      "Prod TdC : +13 200 000 bois en 2 cycles",
+      "Pillage : −2 640 000 bois en 2 cycles",
+      "200 000 cm² de TdC sans ouvrière : affecte-les sur la page Ressources.",
+    ]);
+    expect(lire<string>(`(Entrepots.afficher(), Entrepots.ligneInfobulle(1))`)).toContain(
+      "<br/>200 000 cm² de TdC sans ouvrière : affecte-les sur la page Ressources.",
+    );
+  });
+
+  test("tout le TdC exploité : pas de ligne, une récolte suffit", async () => {
+    await ouvrir(page2(6800000));
+    expect(lignes(0)).toEqual([
+      "Matériaux dispo dans 20m (Le 18/11 à 10h20)",
+      "1 cycle : la récolte du jeu de 10h20",
+      "Prod TdC : +6 800 000 bois en 1 cycle",
+      "Pillage : −1 360 000 bois en 1 cycle",
+    ]);
+  });
+
+  test("moins d'ouvrières présentes que de TdC : seules celles qui restent sans travail comptent", () => {
+    const inexploite = (affectees: number, ouvrieres: number, tdc: number) =>
+      lire<number>(
+        `Entrepots.terrainInexploite({ terrain: [0, ${affectees * 48}] }, ${ouvrieres}, ${tdc})`,
+      );
+    expect(inexploite(6600000, 7700000, 6800000)).toBe(200000);
+    expect(inexploite(500000, 600000, 6800000)).toBe(100000);
+    expect(inexploite(600000, 600000, 6800000)).toBe(0);
+    expect(inexploite(6800000, 7700000, 6800000)).toBe(0);
+    // page sans ces nombres : rien
+    expect(inexploite(0, NaN, 6800000)).toBe(0);
   });
 });

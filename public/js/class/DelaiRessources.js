@@ -307,7 +307,7 @@ class DelaiRessources {
   }
   /**
    * Ce qui rend le calcul moins sûr, seulement quand une ressource manque :
-   * page Convois pas relue, heure des récoltes inconnue.
+   * page Convois pas relue, heure des récoltes inconnue, TdC sans ouvrière.
    *
    * @private
    * @static
@@ -333,6 +333,7 @@ class DelaiRessources {
       notes.push("Un convoi qui arrive n'a pas pu être lu sur la page Convois : pas compté.");
     if (etat.prochaine == null)
       notes.push("Heure des récoltes inconnue : ouvre la page Ressources.");
+    if (etat.inexploite > 0) notes.push(Entrepots.phraseInexploite(etat.inexploite));
     return notes;
   }
   /**

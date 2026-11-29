@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.162.1",
+    notes: [
+      "« Gérer MF » : boutons au style de la page Membres, en vert, et les cibles validées arrivent dans le Multi-flood avec toutes leurs attaques cochées. Les info-bulles des entrepôts et des coûts signalent le TdC sans ouvrière, qui ne produit rien.",
+    ],
+  },
+  {
     version: "1.162.0",
     notes: [
       "Multi-flood opti : choix de la méthode, Optimisée ou Dégressive (réglée dans Préférences → Attaque), avec des attaques à ajouter ou supprimer par cible. Page Membres : « Gérer MF » à côté de « Rechercher » pour choisir jusqu'à 5 cibles à portée, voir la prise possible maintenant et à l'impact, puis les envoyer dans le Multi-flood opti.",

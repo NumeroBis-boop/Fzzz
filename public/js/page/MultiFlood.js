@@ -98,7 +98,8 @@ class MultiFlood {
   }
   /**
    * Cibles choisies avec « Gérer MF » sur la page Membres : mises dans les
-   * cases, une à une (une lecture de page de membre chacune, comme une saisie).
+   * cases, une à une (une lecture de page de membre chacune, comme une saisie),
+   * toutes leurs attaques cochées (demande du mainteneur, 29/11/2026).
    *
    * @static
    * @method preremplir
@@ -115,7 +116,8 @@ class MultiFlood {
     etatMultiFlood.preremplissage = pseudos
       .map((p) => String(p))
       .reduce(
-        (/** @type {Promise<void>} */ suite, p) => suite.then(() => MultiFlood.ajouter(p)),
+        (/** @type {Promise<void>} */ suite, p) =>
+          suite.then(() => MultiFlood.ajouter(p, null, true)),
         Promise.resolve(),
       );
     return etatMultiFlood.preremplissage;
@@ -593,9 +595,11 @@ class MultiFlood {
    * @method ajouter
    * @param {String} pseudo
    * @param {any} [ancienne] cible remplacée (case dont le pseudo a changé)
+   * @param {Boolean} [toutCoche] toutes ses attaques cochées, même au-delà de
+   *   l'armée ou des créneaux libres (le bouton « Lancer » le dit)
    * @return {Promise<void>}
    */
-  static ajouter(pseudo, ancienne = null) {
+  static ajouter(pseudo, ancienne = null, toutCoche = false) {
     let e = etatMultiFlood,
       p = String(pseudo || "").trim(),
       k = p.toLowerCase(),
@@ -643,6 +647,7 @@ class MultiFlood {
             priseMax: null,
             arrondi: 4,
             choix: {},
+            toutCoche,
           },
           rang = ancienne ? e.cibles.indexOf(ancienne) : -1;
         if (moi > 0) e.moi.tdcLu = moi;
@@ -881,6 +886,7 @@ class MultiFlood {
         arrondi: c.arrondi,
         attaquable: !c.mv,
         choix: c.choix,
+        toutCoche: !!c.toutCoche,
         nbDegressif:
           e.methode == "degressive" ? (c.nbDegressif ?? MultiFlood.attaquesParDefaut()) : null,
       })),
@@ -1202,7 +1208,7 @@ class MultiFlood {
               dispo--;
             } else armee = 0;
           }
-          att.coche = !!c.attaquable && (choix === undefined ? tient : !!choix);
+          att.coche = !!c.attaquable && (choix === undefined ? tient || !!c.toutCoche : !!choix);
           if (att.coche) {
             lance += att.prise;
             precedentes.push({ c, prise: att.prise });

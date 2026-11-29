@@ -343,7 +343,8 @@ describe("encart « S5 Pseudo » : lignes sous la nourriture et les matériaux",
     // 197 540 ÷ 42 173 par jour = 4 j 16 h ; matériaux : rien ne rentre
     expect(lignes()).toEqual(["Famine dans 4 j 16 h", "Ne se remplit pas"]);
     expect(lire<string>(`Entrepots.ligneInfobulle(0)`)).toBe(
-      "<br/>Production : -42 173 par jour<br/>Famine le 21/11 à 02h25",
+      // terrain sans ouvrière affectée dans cette info-bulle : la ligne le dit
+      "<br/>Production : -42 173 par jour<br/>Famine le 21/11 à 02h25<br/>19 095 cm² de TdC sans ouvrière : affecte-les sur la page Ressources.",
     );
     ouvrir(encart([10000, 3460273]) + famine);
     lire(`Entrepots.afficher()`);

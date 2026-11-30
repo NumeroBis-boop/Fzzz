@@ -986,7 +986,7 @@ class Utils {
    * @static
    * @method analyserReine
    * @param {Object} $page page Reine (jQuery)
-   * @return {Object} {ouvrieres, brut: [{nombre, unite}], reine: true}
+   * @return {Object} {ouvrieres, brut: [{nombre, unite, libelle si unité non reconnue}], reine: true}
    */
   static analyserReine($page) {
     let nombre = (id) =>
@@ -1004,17 +1004,93 @@ class Utils {
     // numéro ne désigne donc pas une unité fixe : on garde les valeurs dans
     // l'ordre, et le nom de l'unité quand la ligne le donne.
     let brut = [];
-    for (let i = 1; $page.find("#armee_initial" + i).length; i++)
+    for (let i = 1; $page.find("#armee_initial" + i).length; i++) {
+      let libelle = Utils.libelleLigne($page.find("#armee_initial" + i).closest("tr")),
+        unite = Utils.uniteDepuisLibelle(libelle);
+      // texte gardé pour la note du journal quand l'unité n'est pas reconnue
       brut.push({
         nombre: nombre("armee_initial" + i) || 0,
-        unite: Utils.uniteDepuisLibelle(
-          $page
-            .find("#armee_initial" + i)
-            .closest("tr")
-            .text(),
-        ),
+        unite,
+        ...(unite > 0 ? {} : { libelle }),
       });
+    }
     return { ouvrieres: ouvrieres, brut: brut, reine: true };
+  }
+  /**
+   * Texte d'une ligne du jeu où chercher un nom d'unité : son texte, puis le
+   * texte des images (alt, title), au cas où le nom n'y serait qu'en image.
+   *
+   * @static
+   * @method libelleLigne
+   * @param {Object} $ligne ligne (jQuery)
+   * @return {String}
+   */
+  static libelleLigne($ligne) {
+    let images = $ligne
+      .find("img")
+      .map((i, img) => [img.getAttribute("alt") || "", img.getAttribute("title") || ""])
+      .get()
+      .filter(Boolean);
+    return [$ligne.text(), ...images].join(" ");
+  }
+  /**
+   * Note du journal quand les unités de la page Reine ne sont pas reconnues :
+   * nombre de champs, texte des lignes non reconnues (sans les nombres : pas
+   * d'armée dans le journal) avec le code de leurs caractères spéciaux, et ce
+   * que donne la page Armée.
+   *
+   * @static
+   * @method diagnosticReine
+   * @param {Array} brut voir analyserReine
+   * @param {String} [armeeHtml] Armee.php
+   * @return {String}
+   */
+  static diagnosticReine(brut, armeeHtml = "") {
+    let court = (/** @type {String} */ t) => {
+        let c = String(t)
+          .replace(/[\d.,]+/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        return c.length > 90 ? c.slice(0, 89) + "…" : c;
+      },
+      inconnue = (/** @type {String} */ t) => {
+        let c = court(t),
+          codes = Utils.codesSpeciaux(c);
+        return `« ${c} »${codes ? ` (${codes})` : ""}`;
+      },
+      lignes = brut
+        .map((b, i) => (b.unite > 0 ? null : `n°${i + 1} ${inconnue(b.libelle || "")}`))
+        .filter(Boolean),
+      $armee = armeeHtml ? Utils.parseHtml(armeeHtml) : $(),
+      noms = $armee
+        .find(".simulateur tr[align='center']")
+        .map((i, tr) => $(tr).find(".pas_sur_telephone").first().text())
+        .get(),
+      reconnus = noms.filter((n) => Utils.uniteDepuisLibelle(n) > 0).length,
+      autres = noms.filter((n) => Utils.uniteDepuisLibelle(n) <= 0).map(inconnue);
+    return [
+      `page Reine : ${brut.length} champs, noms lus ${brut.map((b) => (b.unite > 0 ? b.unite : "?")).join(" ")}`,
+      lignes.length ? `non reconnus : ${lignes.join(" ; ")}` : "",
+      armeeHtml
+        ? `page Armée : ${noms.length} lignes, ${reconnus} unités reconnues${autres.length ? `, autres lignes : ${autres.join(" ; ")}` : ""}`
+        : "page Armée non lue",
+    ]
+      .filter(Boolean)
+      .join(" | ");
+  }
+  /**
+   * « ’ U+2019, É U+00C9 » : les caractères non ASCII d'un texte et leur code
+   * (une autre apostrophe ou un autre accent ne se voit pas).
+   *
+   * @static
+   * @method codesSpeciaux
+   * @param {String} texte
+   * @return {String}
+   */
+  static codesSpeciaux(texte) {
+    return [...new Set([...String(texte)].filter((c) => c > "~"))]
+      .map((c) => `${c} U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`)
+      .join(", ");
   }
   /**
    * Clé d'un nom d'unité : minuscules, sans accents, apostrophe droite, mots
@@ -1080,14 +1156,7 @@ class Utils {
     let u = Utils.indexUnite(nom),
       texte = String(nom).trim();
     if (u < 0 && texte && typeof Journal != "undefined")
-      Journal.erreur(
-        source,
-        `unité non reconnue : « ${texte} »`,
-        [...texte]
-          .filter((c) => c > "~")
-          .map((c) => `${c} U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`)
-          .join(", "),
-      );
+      Journal.erreur(source, `unité non reconnue : « ${texte} »`, Utils.codesSpeciaux(texte));
     return u;
   }
   /**

@@ -552,7 +552,15 @@ class SuiviMembres {
       // lignes de la page Reine sans nom d'unité : rangs des unités débloquées, page Armée
       return Promise.resolve($.get(location.origin + "/Armee.php")).then((html) => {
         let parRang = Utils.armeeReine(reine.brut, Armee.debloquees(html));
-        if (!parRang) throw new Error("unités de la page Reine non reconnues");
+        if (!parRang) {
+          // ce qu'il faut pour reconnaître une écriture inconnue (envoyé avec le journal)
+          Journal.erreur(
+            JOURNAL_SUIVI,
+            "unités de la page Reine non reconnues",
+            Utils.diagnosticReine(reine.brut, String(html)),
+          );
+          throw new Error("unités de la page Reine non reconnues");
+        }
         return parRang;
       });
     });

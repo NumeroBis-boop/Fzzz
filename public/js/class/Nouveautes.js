@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.162.2",
+    notes: [
+      "Relevé des stats membres : le nom des unités de la page Reine est aussi cherché dans ses images. Quand elles ne sont toujours pas reconnues, le journal de débug note ce qui a été lu, sans les effectifs de l'armée.",
+    ],
+  },
+  {
     version: "1.162.1",
     notes: [
       "« Gérer MF » : boutons au style de la page Membres, en vert, et les cibles validées arrivent dans le Multi-flood avec toutes leurs attaques cochées. Les info-bulles des entrepôts et des coûts signalent le TdC sans ouvrière, qui ne produit rien.",

@@ -299,6 +299,36 @@ describe("première page du jour", () => {
     expect(lues()).toEqual(["/construction.php", "/laboratoire.php", "/Reine.php", "/Armee.php"]);
     expect(recus()[0].corps.suivi.donnees).toMatchObject({ cdf: CDF, fdfHB: FDF_HB });
   });
+
+  test("nom d'unité seulement dans le texte d'une image de la ligne : reconnu sans lire la page Armée", async () => {
+    annonceVue();
+    const page = `<table><tr class="ligneAmelioration"><td><h2>Ouvrière</h2><span id="armee_initial">70 481</span></td></tr>${ARMEE.map(
+      ([nom, n], i) =>
+        `<tr class="ligneAmelioration"><td><img src="u${i}.png" alt="${nom}"><span id="armee_initial${i + 1}">${n}</span></td></tr>`,
+    ).join("")}</table>`;
+    lire(`JEU.pages["/Reine.php"] = ${JSON.stringify(page)}`);
+    await ouvrirPage();
+    expect(lues()).toEqual(["/construction.php", "/laboratoire.php", "/Reine.php"]);
+    expect(recus()[0].corps.suivi.donnees).toMatchObject({ cdf: CDF, fdfHB: FDF_HB });
+  });
+
+  test("unité reconnue nulle part, ni sur la page Reine ni sur la page Armée : rien d'envoyé, note du journal sans l'armée", async () => {
+    annonceVue();
+    const inconnue = (h: string) => h.replace("Jeune Soldate Naine", "Fourmi Mystérieuse");
+    lire(`JEU.pages["/Reine.php"] = ${JSON.stringify(inconnue(reine()))}`);
+    lire(`JEU.pages["/Armee.php"] = ${JSON.stringify(inconnue(PAGE_ARMEE))}`);
+    await ouvrirPage();
+    expect(recus()).toEqual([]);
+    expect(etat().raison).toBe("unités de la page Reine non reconnues");
+    const note = lire<[string, string][]>(`NOTES.slice()`).find(
+      ([m]) => m == "unités de la page Reine non reconnues",
+    );
+    expect(note?.[1]).toBe(
+      "page Reine : 12 champs, noms lus ? 2 3 4 5 6 8 9 10 11 13 14 | non reconnus : n°1 « Fourmi Mystérieuse » (é U+00E9) | page Armée : 12 lignes, 11 unités reconnues, autres lignes : « Fourmi Mystérieuse » (é U+00E9)",
+    );
+    // aucun effectif de l'armée dans le journal
+    expect(note?.[1]).not.toMatch(/1000|500|200|300/);
+  });
 });
 
 describe("annonce avant le premier envoi", () => {

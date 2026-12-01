@@ -1005,8 +1005,14 @@ class Utils {
     // l'ordre, et le nom de l'unité quand la ligne le donne.
     let brut = [];
     for (let i = 1; $page.find("#armee_initial" + i).length; i++) {
-      let libelle = Utils.libelleLigne($page.find("#armee_initial" + i).closest("tr")),
+      let $champ = $page.find("#armee_initial" + i),
+        // le titre de la ligne : sa description cite d'autres unités (« L'Elite des soldates Naines »)
+        unite = Utils.uniteDepuisLibelle($champ.closest("td").find("h2").first().text()),
+        libelle = "";
+      if (unite <= 0) {
+        libelle = Utils.libelleLigne($champ.closest("tr"));
         unite = Utils.uniteDepuisLibelle(libelle);
+      }
       // texte gardé pour la note du journal quand l'unité n'est pas reconnue
       brut.push({
         nombre: nombre("armee_initial" + i) || 0,
@@ -1066,13 +1072,13 @@ class Utils {
         .find(".simulateur tr[align='center']")
         .map((i, tr) => $(tr).find(".pas_sur_telephone").first().text())
         .get(),
-      reconnus = noms.filter((n) => Utils.uniteDepuisLibelle(n) > 0).length,
+      lus = noms.map((n) => Utils.uniteDepuisLibelle(n)).filter((u) => u > 0),
       autres = noms.filter((n) => Utils.uniteDepuisLibelle(n) <= 0).map(inconnue);
     return [
       `page Reine : ${brut.length} champs, noms lus ${brut.map((b) => (b.unite > 0 ? b.unite : "?")).join(" ")}`,
       lignes.length ? `non reconnus : ${lignes.join(" ; ")}` : "",
       armeeHtml
-        ? `page Armée : ${noms.length} lignes, ${reconnus} unités reconnues${autres.length ? `, autres lignes : ${autres.join(" ; ")}` : ""}`
+        ? `page Armée : ${noms.length} lignes, ${lus.length} unités reconnues (${lus.join(" ")})${autres.length ? `, autres lignes : ${autres.join(" ; ")}` : ""}`
         : "page Armée non lue",
     ]
       .filter(Boolean)
@@ -1170,20 +1176,26 @@ class Utils {
    */
   static uniteDepuisLibelle(texte) {
     let t = Utils.texteUnite(texte),
-      noms = CLES_UNITES.slice(1),
-      meilleur = -1;
-    noms.forEach((nom, i) => {
+      meilleur = -1,
+      longueur = 0,
+      position = Infinity;
+    CLES_UNITES.slice(1).forEach((nom, i) => {
       // pluriel accepté (« Tanks d'élites »), mots entiers
-      let motif = new RegExp(
-        "(^|[^a-z])" +
-          nom
-            .split(" ")
-            .map((m) => m + "s?")
-            .join(" ") +
-          "($|[^a-z])",
-      );
-      if (motif.test(t) && (meilleur < 0 || nom.length > noms[meilleur - 1].length))
+      let m = new RegExp(
+          "(^|[^a-z])" +
+            nom
+              .split(" ")
+              .map((mot) => mot + "s?")
+              .join(" ") +
+            "($|[^a-z])",
+        ).exec(t),
+        debut = m ? m.index + m[1].length : Infinity;
+      // à longueur égale (« soldate naine » et « naine d'elite »), le nom venu en premier
+      if (m && (nom.length > longueur || (nom.length == longueur && debut < position))) {
         meilleur = i + 1;
+        longueur = nom.length;
+        position = debut;
+      }
     });
     return meilleur;
   }

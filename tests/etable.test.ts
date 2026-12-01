@@ -137,6 +137,13 @@ describe("Utils.lireReine : armée complète", () => {
       ["Tueuse", 13],
       ["Tueuse d’élite", 14],
       ["Consommation Journalière", -1],
+      // deux noms de même longueur dans le texte : le premier venu (titre avant description)
+      ["Avec Bonus Naine d’Elite L'Elite des soldates Naines", 3],
+      ["Soldate Naine, plus faible qu'une Naine d’Elite", 2],
+      ["Jeune Soldate puis Soldate Naine", 4],
+      ["Soldate Naine puis Jeune Soldate", 2],
+      // un nom plus long l'emporte toujours, où qu'il soit
+      ["Soldate puis Jeune Soldate Naine", 1],
     ];
     for (const [texte, n] of cas)
       expect(page.lire(`Utils.uniteDepuisLibelle(${JSON.stringify(texte)})`)).toBe(n);

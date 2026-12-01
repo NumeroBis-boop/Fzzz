@@ -488,6 +488,49 @@ class OuafSuivi {
     return restes;
   }
   /**
+   * « Mes convois » d'un joueur qui reçoit (le site n'a alors rien à lui faire
+   * envoyer, `mode` « receptions ») : reste à recevoir de chaque expéditeur,
+   * demande − envoyé, jamais négatif.
+   *
+   * @static
+   * @method receptions
+   * @param {Array} lignes champ `receptions` de /api/mes
+   * @return {Map<string, number>} pseudo de l'expéditeur en minuscules → reste à recevoir
+   */
+  static receptions(lignes) {
+    let restes = new Map();
+    (lignes || []).forEach((l) => {
+      if (!l || !l.de) return;
+      let cle = String(l.de).toLowerCase(),
+        reste = Math.max(0, (Number(l.demande) || 0) - (Number(l.envoye) || 0));
+      restes.set(cle, (restes.get(cle) || 0) + reste);
+    });
+    return restes;
+  }
+  /**
+   * Total de « Mes convois » tel que le site le donne (`totaux.restant`, tous
+   * les membres) : ce qui reste à livrer, ou à recevoir en négatif ; sans ce
+   * champ, la somme des lignes. Un joueur reçoit ou envoie, jamais les deux.
+   *
+   * @static
+   * @method totalSite
+   * @param {any} mes réponse de /api/mes
+   * @return {number}
+   */
+  static totalSite(mes) {
+    let recoit =
+        mes.mode == "receptions" ||
+        (!(mes.lignes || []).length && (mes.receptions || []).length > 0),
+      t = mes.totaux && mes.totaux.restant != null ? Number(mes.totaux.restant) : NaN;
+    if (!Number.isFinite(t)) {
+      t = 0;
+      (recoit ? OuafSuivi.receptions(mes.receptions) : OuafSuivi.restants(mes.lignes)).forEach(
+        (r) => (t += r),
+      );
+    }
+    return recoit && t ? -Math.abs(t) : t;
+  }
+  /**
    * Choix des destinataires de « Mes convois » : chaque ligne du site porte
    * `sans_reception`, la case « Je ne souhaite pas recevoir de convois » de
    * son destinataire. Un destinataire sans ligne n'y a pas de choix connu.
@@ -580,16 +623,19 @@ class OuafSuivi {
   }
   /**
    * Lecture de « Mes convois » sur le site : reste à livrer par destinataire,
-   * membres connus du site et destinataires qui ne veulent pas de convois.
+   * reste à recevoir par expéditeur, total du site, membres connus du site et
+   * destinataires qui ne veulent pas de convois.
    *
    * @static
    * @method mesConvois
-   * @return {Promise<{restes: Map<string, number>, membres: Array<string>, sansReception: Map<string, boolean>}>}
+   * @return {Promise<{restes: Map<string, number>, receptions: Map<string, number>, total: number, membres: Array<string>, sansReception: Map<string, boolean>}>}
    */
   static mesConvois() {
     return OuafSuivi.connecter().then(() =>
       OuafSuivi.requete("GET", "/api/mes").then((mes) => ({
         restes: OuafSuivi.restants(mes.lignes),
+        receptions: OuafSuivi.receptions(mes.receptions),
+        total: OuafSuivi.totalSite(mes),
         membres: mes.membres || [],
         sansReception: OuafSuivi.sansReception(mes.lignes),
       })),

@@ -3224,8 +3224,9 @@ html:not(.o_desactivee):not(.o_originePage)
   font-weight: bold;
   border-top: 1px solid rgba(0, 0, 0, 0.25);
 }
-.o_convoisTotalHors {
-  font-weight: normal;
+.o_convoisARecevoir {
+  color: var(--fzzz-secondaire);
+  white-space: nowrap;
 }
 /* liens du pied : à la ligne plutôt qu'élargir le tableau (téléphone) */
 .o_convoisMembres tfoot td[colspan] {

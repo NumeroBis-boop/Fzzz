@@ -1054,7 +1054,15 @@ class CommerceFzzz {
           localStorage.setItem(CLE_CONVOIS_MEMBRES, JSON.stringify(suivis));
         } catch (e) {}
       },
-      ouaf = { restes: null, etat: "attente", membres: [], sansReception: null, avances: null },
+      ouaf = {
+        restes: null,
+        receptions: null,
+        total: null,
+        etat: "attente",
+        membres: [],
+        sansReception: null,
+        avances: null,
+      },
       barree = Utils.affichage("convoisSansReceptionBarree"),
       rouge = Utils.affichage("convoisSansReceptionRouge"),
       colonneStatut = Utils.affichage("convoisSansReceptionColonne"),
@@ -1095,46 +1103,47 @@ class CommerceFzzz {
       avance = (p) => (ouaf.avances ? ouaf.avances.get(p.toLowerCase()) || 0 : 0),
       // convoi à faire (null : aucun convoi prévu vers lui)
       aFaire = (p) => (provisoire() ? null : ouaf.restes.get(p.toLowerCase())),
+      // ce que p doit encore me livrer (null : aucun convoi prévu de lui vers moi)
+      aRecevoir = (p) =>
+        provisoire() || !ouaf.receptions ? null : ouaf.receptions.get(p.toLowerCase()),
+      // à livrer moins à recevoir (tri de la colonne)
+      net = (p) => {
+        let r = aFaire(p),
+          e = aRecevoir(p);
+        return r == null && e == null ? null : (r || 0) - (e || 0);
+      },
       reste = (p, a) => {
         if (provisoire()) return provisoire();
         let r = aFaire(p),
+          e = aRecevoir(p),
           enAvance = a
             ? `<span class='o_convoisAvance' title='Avance demandée par ${Utils.echapper(p)} sur le site de suivi (page Avances) : ${numeral(a).format()}'>(+${numeral(a).format()})</span>`
             : "";
         // sans convoi prévu, l'avance demandée prend la place du « — »
-        if (r == null)
+        if (r == null && e == null)
           return (
             enAvance ||
-            "<span class='small' title='Aucun convoi prévu vers ce joueur sur le site de suivi'>—</span>"
+            "<span class='small' title='Aucun convoi prévu avec ce joueur sur le site de suivi'>—</span>"
           );
-        let montant =
-          r > 0
-            ? `<a href='#' class='o_convoisMembreMontant' data-montant='${Math.round(r)}' title='Clic : ${Utils.echapper(p)} en destinataire et ce montant en matériaux (au plus ton stock)'>${numeral(r).format()}</a>`
-            : numeral(r).format();
+        let montant = [
+          r == null
+            ? ""
+            : r > 0
+              ? `<a href='#' class='o_convoisMembreMontant' data-montant='${Math.round(r)}' title='Clic : ${Utils.echapper(p)} en destinataire et ce montant en matériaux (au plus ton stock)'>${numeral(r).format()}</a>`
+              : numeral(r).format(),
+          // en négatif : ce qu'il doit encore me livrer (« Tes convois à recevoir » du site)
+          e > 0
+            ? `<span class='o_convoisARecevoir' title='${Utils.echapper(p)} doit encore te livrer ${numeral(e).format()}'>${numeral(-e).format()}</span>`
+            : e === 0 && r == null
+              ? numeral(0).format()
+              : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
         return enAvance ? `<span class='o_convoisReste'>${montant}</span> ${enAvance}` : montant;
       },
-      // somme des « Convoi à faire » du tableau ; ce que le site prévoit vers des
-      // membres non suivis est donné à part
-      total = () => {
-        if (provisoire()) return provisoire();
-        let suivisMin = new Set(suivis.map((p) => p.toLowerCase())),
-          dans = 0,
-          hors = 0,
-          horsNb = 0;
-        ouaf.restes.forEach((r, cle) => {
-          if (suivisMin.has(cle)) dans += r;
-          else if (r > 0) {
-            hors += r;
-            horsNb++;
-          }
-        });
-        return (
-          numeral(dans).format() +
-          (hors > 0
-            ? ` <span class='small o_convoisTotalHors' title='Convois prévus sur le site vers ${horsNb} membre(s) que ce tableau ne suit pas'>(+ ${numeral(hors).format()} non suivis)</span>`
-            : "")
-        );
-      },
+      // total de « Mes convois » donné par le site, quels que soient les membres du tableau
+      total = () => provisoire() || numeral(ouaf.total || 0).format(),
       erreurSite = (/** @type {any} */ e) =>
         e.name == "permission"
           ? "Accès au site de suivi non accordé (bouton « Autoriser l'accès » en envoyant un convoi au suivi)"
@@ -1157,7 +1166,7 @@ class CommerceFzzz {
         let t = trajet(p),
           a = avance(p),
           // convoi à faire et avance : la cellule peut passer à la ligne entre les deux
-          deuxMontants = a > 0 && aFaire(p) != null,
+          deuxMontants = a > 0 && (aFaire(p) != null || aRecevoir(p) != null),
           marques =
             refuse(p) === true
               ? [barree && "o_convoisBarree", rouge && "o_convoisRouge"].filter(Boolean)
@@ -1175,9 +1184,9 @@ class CommerceFzzz {
           <p class='o_convoisMoi'><label title='Case « Je ne souhaite pas recevoir de convois » de ton profil sur le site de suivi : les autres membres la voient'><input type='checkbox' id='o_convoisSansReceptionMoi' disabled> Je ne souhaite pas recevoir de convois</label> <span class='small o_convoisMoiEtat'>…</span></p>
           <p class='o_convoisDemande'><span title='Comme « Demander une avance » de la page Avances du site de suivi : une indication pour les livreurs, sans effet sur les soldes ni sur les convois calculés'>Demande d&#39;avance :</span> <input type='text' inputmode='numeric' class='o_convoisDemandeMontant' placeholder='montant' size='11' disabled> <input type='button' class='o_convoisDemander' value='Demander' disabled> <input type='button' class='o_convoisRetirerDemande' value='Retirer ma demande' disabled> <span class='small o_convoisDemandeEtat'>…</span></p>
           <div class='o_convoisMembresDefile'><table class='o_convoisMembres o_maxWidth centre' cellspacing='0'>
-            <thead><tr><th data-tri='joueur'>Joueur&nbsp;<span class='o_triIcone'></span></th><th data-tri='reste' title='Convoi restant à livrer (site de suivi)'>Convoi à faire&nbsp;<span class='o_triIcone'></span></th>${colonneStatut ? "<th title='⚠️ Plein ⚠️ : ne veut pas de convois (case du site de suivi) ; ✅ : en accepte ; (+avance) : a demandé une avance sur le site ; — : le site ne le dit pas'>Statut des stocks</th>" : ""}<th data-tri='trajet'>Temps de trajet&nbsp;<span class='o_triIcone'></span></th><th data-tri='retour' title='Horaire de retour d&#39;un convoi lancé maintenant'>Horaire de retour&nbsp;<span class='o_triIcone'></span></th><th></th></tr></thead>
+            <thead><tr><th data-tri='joueur'>Joueur&nbsp;<span class='o_triIcone'></span></th><th data-tri='reste' title='Convoi restant à livrer (site de suivi) ; en négatif, ce que ce joueur doit encore te livrer'>Convoi à faire&nbsp;<span class='o_triIcone'></span></th>${colonneStatut ? "<th title='⚠️ Plein ⚠️ : ne veut pas de convois (case du site de suivi) ; ✅ : en accepte ; (+avance) : a demandé une avance sur le site ; — : le site ne le dit pas'>Statut des stocks</th>" : ""}<th data-tri='trajet'>Temps de trajet&nbsp;<span class='o_triIcone'></span></th><th data-tri='retour' title='Horaire de retour d&#39;un convoi lancé maintenant'>Horaire de retour&nbsp;<span class='o_triIcone'></span></th><th></th></tr></thead>
             <tbody></tbody>
-            <tfoot><tr class='o_convoisTotal'><td title='Total des convois restant à livrer aux membres du tableau (site de suivi), avances demandées non comprises'>Total</td><td class='o_convoisTotalMontant'></td>${colonneStatut ? "<td></td>" : ""}<td></td><td></td><td></td></tr>
+            <tfoot><tr class='o_convoisTotal'><td title='Total de « Mes convois » sur le site de suivi, tous les membres : ce qui te reste à livrer, ou à recevoir en négatif ; avances non comprises'>Total</td><td class='o_convoisTotalMontant'></td>${colonneStatut ? "<td></td>" : ""}<td></td><td></td><td></td></tr>
             <tr><td colspan='${colonneStatut ? 6 : 5}'><a href='#' id='o_convoisMembreAjouter'>+ Ajouter un membre à suivre</a><a href='#' id='o_convoisMembresTous' title='Ajoute d&#39;un coup tous les membres de l&#39;alliance (page Membres du jeu, lue au clic)'>+ Ajouter tous les membres</a><a href='#' id='o_convoisMembresRetirer' title='Ne plus suivre aucun membre (après confirmation)'>− Retirer tous les membres</a><a href='#' class='o_convoisPositions' title='Relit les positions des membres de l&#39;alliance, comme « Charger / Actualiser » de la Carte (un nouveau membre, une fourmilière déplacée)'>Actualiser les positions</a></td></tr></tfoot>
           </table></div>
           ${Object.keys(connus).length ? "" : "<p class='small o_convoisPositionsInconnues'>Positions des membres inconnues : « Actualiser les positions » en bas de ce tableau.</p>"}
@@ -1196,13 +1205,7 @@ class CommerceFzzz {
           : { col: null, sens: 1 };
       })(),
       valeurTri = (p) =>
-        tri.col == "joueur"
-          ? p.toLowerCase()
-          : tri.col == "reste"
-            ? ouaf.restes
-              ? (ouaf.restes.get(p.toLowerCase()) ?? null)
-              : null
-            : trajet(p),
+        tri.col == "joueur" ? p.toLowerCase() : tri.col == "reste" ? net(p) : trajet(p),
       ordonnes = () =>
         !tri.col
           ? suivis
@@ -1581,6 +1584,8 @@ class CommerceFzzz {
               Object.assign(ouaf, {
                 etat: "ok",
                 restes: r.restes,
+                receptions: r.receptions,
+                total: r.total,
                 membres: r.membres,
                 sansReception: r.sansReception,
               });

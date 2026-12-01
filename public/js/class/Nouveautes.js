@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.162.4",
+    notes: [
+      "Relevé des stats membres : la Naine d'Élite de la page Reine n'est plus confondue avec la Soldate Naine, ce qui bloquait le relevé de certains joueurs.",
+    ],
+  },
+  {
     version: "1.162.3",
     notes: [
       "Tes floods partagés ne sont plus retirés du forum quand le jeu affiche un avertissement à la place de la liste des attaques (cible sortie de portée…). Si c'est déjà arrivé, repartage-les depuis la page Armée avec « Partager tous ».",

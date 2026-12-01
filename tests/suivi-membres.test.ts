@@ -300,6 +300,42 @@ describe("première page du jour", () => {
     expect(recus()[0].corps.suivi.donnees).toMatchObject({ cdf: CDF, fdfHB: FDF_HB });
   });
 
+  // ligne de la page Reine comme le jeu l'écrit (relevé sur une page enregistrée, nombres inventés) :
+  // statistiques, puis le titre et la description, qui cite d'autres unités
+  const ligneReine = (i: number, titre: string, description: string, n: number) =>
+    `<tr class="ligneAmelioration"><td><table><tr><td>Avec Bonus</td></tr></table></td><td class="desciption_amelioration"><h2>${titre}</h2><span id="armee_initial${i}" style="display:none">${n}</span> ${description}</td></tr>`;
+  const DESCRIPTIONS: Record<string, string> = {
+    "Naine d'Elite":
+      "L'Elite des soldates Naines, leur dur entraînement en fait d'excellentes combattantes.",
+    Soldate: "La Soldate est la base de toute armée.",
+  };
+
+  test("description qui cite une autre unité (« L'Elite des soldates Naines ») : le titre fait foi, sans lire la page Armée", async () => {
+    // 01/12/2026 : la ligne de la Naine d'Elite était lue « Soldate Naine » (même longueur,
+    // première dans la liste), deux champs pour la même unité ; la page Armée de ce joueur,
+    // avec une ligne d'unité de plus, ne pouvait pas rattraper
+    annonceVue();
+    const page = `<table><tr class="ligneAmelioration"><td><h2>Ouvrière</h2><span id="armee_initial">70 481</span></td></tr>${ARMEE.map(
+      ([nom, n], i) => ligneReine(i + 1, nom, DESCRIPTIONS[nom] || "", n),
+    ).join("")}</table>`;
+    lire(`JEU.pages["/Reine.php"] = ${JSON.stringify(page)}`);
+    lire(
+      `JEU.pages["/Armee.php"] = ${JSON.stringify(PAGE_ARMEE.replace("</table>", '<tr align="center"><td><span class="pas_sur_telephone">Tank d’élite</span></td></tr></table>'))}`,
+    );
+    await ouvrirPage();
+    expect(lues()).toEqual(["/construction.php", "/laboratoire.php", "/Reine.php"]);
+    expect(recus()[0].corps.suivi.donnees).toMatchObject({ cdf: CDF, fdfHB: FDF_HB });
+  });
+
+  test("titre de ligne prioritaire sur une description qui cite un nom plus long", () => {
+    const page = `<table><tr class="ligneAmelioration"><td><h2>Ouvrière</h2><span id="armee_initial">100</span></td></tr>${ligneReine(1, "Soldate Naine", "Plus robuste que les Jeunes Soldates Naines.", 5)}</table>`;
+    expect(
+      lire(
+        `Utils.analyserReine(Utils.parseHtml(${JSON.stringify(page)})).brut.map((b) => b.unite)`,
+      ),
+    ).toEqual([2]);
+  });
+
   test("nom d'unité seulement dans le texte d'une image de la ligne : reconnu sans lire la page Armée", async () => {
     annonceVue();
     const page = `<table><tr class="ligneAmelioration"><td><h2>Ouvrière</h2><span id="armee_initial">70 481</span></td></tr>${ARMEE.map(
@@ -324,7 +360,7 @@ describe("première page du jour", () => {
       ([m]) => m == "unités de la page Reine non reconnues",
     );
     expect(note?.[1]).toBe(
-      "page Reine : 12 champs, noms lus ? 2 3 4 5 6 8 9 10 11 13 14 | non reconnus : n°1 « Fourmi Mystérieuse » (é U+00E9) | page Armée : 12 lignes, 11 unités reconnues, autres lignes : « Fourmi Mystérieuse » (é U+00E9)",
+      "page Reine : 12 champs, noms lus ? 2 3 4 5 6 8 9 10 11 13 14 | non reconnus : n°1 « Fourmi Mystérieuse » (é U+00E9) | page Armée : 12 lignes, 11 unités reconnues (2 3 4 5 6 8 9 10 11 13 14), autres lignes : « Fourmi Mystérieuse » (é U+00E9)",
     );
     // aucun effectif de l'armée dans le journal
     expect(note?.[1]).not.toMatch(/1000|500|200|300/);

@@ -18,6 +18,7 @@ const page = creerPage(
     "js/class/Joueur.js",
     "js/class/ExportJoueurs.js",
     "js/class/OuafSuivi.js",
+    "js/class/ProfilConvois.js",
     "js/page/Alliance.js",
     "js/page/CommerceFzzz.js",
   ],
@@ -141,7 +142,12 @@ describe("demandes d'avance lues dans /api/avances", () => {
 describe("Récapitulatif : « (+montant) » en vert après le convoi à faire", () => {
   test("convoi à faire puis l'avance demandée ; sans demande, rien ; sans convoi prévu, l'avance à la place du « — »", async () => {
     await ouvrir();
-    expect(lire(`lectures.slice().sort()`)).toEqual(["GET /api/avances", "GET /api/mes"]);
+    // la case « Je ne souhaite pas recevoir de convois » : mon profil, lu une fois
+    expect(lire(`lectures.slice().sort()`)).toEqual([
+      "GET /api/avances",
+      "GET /api/mes",
+      "GET /api/profil",
+    ]);
     expect(cellule("Alpha")).toBe(`${nombre(6452503)} (+${nombre(31000000)})`);
     expect(avance("Alpha")).toBe(`(+${lire<string>(`numeral(31000000).format()`)})`);
     expect(cellule("Bravo")).toBe(nombre(1231594));

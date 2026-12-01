@@ -1,0 +1,254 @@
+import { describe, expect, test } from "bun:test";
+import { creerPage } from "./harnais";
+
+/**
+ * Récapitulatif de la page Convois (demandes du mainteneur, 01/12/2026) :
+ * - case « Je ne souhaite pas recevoir de convois », celle de « Mon profil » sur
+ *   le site de suivi, lue à l'ouverture et écrite au clic (PUT /api/profil avec
+ *   les autres champs du profil renvoyés tels quels) ;
+ * - ligne « Total » de la colonne « Convoi à faire » (ce que je dois encore livrer) ;
+ * - « + Ajouter tous les membres » : les membres de l'alliance lus au clic sur
+ *   la page Membres du jeu.
+ * Site simulé d'après ses réponses connues (tests/profil-convois.test.ts).
+ * Joueurs et montants inventés.
+ */
+const page = creerPage(
+  [
+    "js/class/Utils.js",
+    "js/class/Parametre.js",
+    "js/class/Joueur.js",
+    "js/class/ExportJoueurs.js",
+    "js/class/OuafSuivi.js",
+    "js/class/ProfilConvois.js",
+    "js/page/Alliance.js",
+    "js/page/CommerceFzzz.js",
+  ],
+  `var TOAST_SUCCESS = {}, TOAST_ERROR = {}, TOAST_INFO = {}, TOAST_WARNING = {};
+   var METHODE_FLOOD = ["Standard", "Optimisée", "Uniforme", "Dégressive"], AFFECTATION_RESSOURCE = [], RATIO_RECOLTE = {};
+   var NOM_UNITE = ["Ouvrière", "Jeune Soldate Naine"];
+   var NOW = moment("2026-12-01T09:00:00").valueOf();
+   var Horloge = { serveur: () => moment(NOW), maintenant: () => NOW, clic: () => moment(NOW) };
+   var PartageChasses = {};`,
+);
+const lire = <T = any>(e: string) => page.lire<T>(e);
+const attendre = async () => {
+  for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 5));
+};
+
+const MES = {
+  lignes: [
+    { de: "Moi", vers: "Alpha", demande: 6000, envoye: 1000, sans_reception: false },
+    { de: "Moi", vers: "Bravo", demande: 2500, envoye: 0, sans_reception: false },
+    // Echo n'est pas suivi
+    { de: "Moi", vers: "Echo", demande: 700, envoye: 0, sans_reception: false },
+  ],
+  membres: ["Alpha", "Bravo", "Charlie", "Echo", "Moi"],
+  pseudo: "Moi",
+};
+const PROFIL = {
+  pseudo: "Moi",
+  etable_puceron: 10,
+  champi: 22,
+  ouvriere: 341578,
+  champi_max: 22,
+  ouvrieres_actives: false,
+  sans_reception: false,
+};
+
+/**
+ * Page Convois ouverte, Alpha, Bravo et Charlie suivis. `garde` : le site garde
+ * la case envoyée (sinon il la laisse comme elle était).
+ */
+async function ouvrir({
+  profil = PROFIL as object,
+  code = true,
+  garde = true,
+  membres = { Alpha: 1, bravo: 1, Moi: 1, Echo: 1, Delta: 1 } as object,
+} = {}) {
+  lire(`(() => {
+    localStorage.clear();
+    localStorage.setItem("fzzz_convoisMembres", JSON.stringify(["Alpha", "Bravo", "Charlie"]));
+    localStorage.setItem("fzzz_reglagesAlliance", JSON.stringify({ lu: 0, section: true, sujet: true, reglages: { siteConvois: "http://convois.invalid" } }));
+    window.toasts = [];
+    $.toast = (t) => toasts.push(t.text);
+    $(document).off(EVENEMENT_CONVOI_ENREGISTRE);
+    window.requetes = [];
+    window.envois = [];
+    window.notes = [];
+    Journal.info = (source, message) => notes.push("info " + message);
+    Journal.erreur = (source, message) => notes.push("erreur " + message);
+    window.monProfil = new Joueur({ pseudo: "Moi", x: 10, y: 10, niveauRecherche: [0, 0, 0, 0, 0, 0, 5, 0, 0, 0] });
+    window.SITE_PROFIL = ${JSON.stringify(profil)};
+    OuafSuivi.lireCode = () => Promise.resolve(${code} ? "secret" : "");
+    OuafSuivi.connecter = () => Promise.resolve();
+    OuafSuivi.requete = (methode, chemin, corps) => {
+      requetes.push(methode + " " + chemin);
+      if (chemin == "/api/mes") return Promise.resolve(${JSON.stringify(MES)});
+      if (chemin == "/api/avances") return Promise.resolve({ demandes: [] });
+      if (chemin == "/api/profil" && methode == "GET") return Promise.resolve({ ...SITE_PROFIL });
+      if (chemin == "/api/profil" && methode == "PUT") {
+        envois.push(corps);
+        if (${garde}) SITE_PROFIL = { ...SITE_PROFIL, sans_reception: corps.sans_reception };
+        return Promise.resolve({ ...SITE_PROFIL });
+      }
+      return Promise.resolve({});
+    };
+    window.LECTURES_MEMBRES = [];
+    PartageChasses.tdcMembres = (frais) => {
+      LECTURES_MEMBRES.push(frais);
+      return Promise.resolve(${JSON.stringify(membres)});
+    };
+    document.body.innerHTML = '<div id="data"><div id="pseudo">Moi</div><div id="tag_alliance">TAG</div></div><div id="centre"><h3>Convois en cours:</h3><p>Aucun convoi</p></div>';
+    CommerceFzzz.membresSuivis();
+  })()`);
+  await attendre();
+}
+const caseMoi = () =>
+  lire<{ coche: boolean; inactive: boolean; etat: string; titre: string }>(`({
+    coche: $("#o_convoisSansReceptionMoi").prop("checked"),
+    inactive: $("#o_convoisSansReceptionMoi").prop("disabled"),
+    etat: $(".o_convoisMoiEtat").text(),
+    titre: $(".o_convoisMoiEtat").attr("title") || "",
+  })`);
+const cliquerCase = async () => {
+  lire(
+    `$("#o_convoisSansReceptionMoi").prop("checked", !$("#o_convoisSansReceptionMoi").prop("checked")).trigger("change")`,
+  );
+  await attendre();
+};
+const nombre = (n: number) => lire<string>(`numeral(${n}).format()`);
+const texte = (selecteur: string) =>
+  lire<string>(`$(${JSON.stringify(selecteur)}).text().replace(/\\s+/g, " ").trim()`);
+const suivis = () => lire<string[]>(`JSON.parse(localStorage.getItem("fzzz_convoisMembres"))`);
+
+describe("case « Je ne souhaite pas recevoir de convois »", () => {
+  test("ouverture : la case reflète mon profil du site, une seule lecture", async () => {
+    await ouvrir({ profil: { ...PROFIL, sans_reception: true } });
+    expect(caseMoi()).toMatchObject({ coche: true, inactive: false, etat: "" });
+    expect(lire<string[]>(`requetes.filter((r) => r.endsWith("/api/profil"))`)).toEqual([
+      "GET /api/profil",
+    ]);
+  });
+
+  test("cochée : le profil relu est renvoyé tel quel, seule la case change", async () => {
+    await ouvrir();
+    expect(caseMoi()).toMatchObject({ coche: false, inactive: false });
+    await cliquerCase();
+    expect(lire(`envois`)).toEqual([
+      { etable_puceron: "10", champi: "22", ouvriere: "341578", sans_reception: true },
+    ]);
+    expect(caseMoi()).toMatchObject({
+      coche: true,
+      inactive: false,
+      etat: "enregistré sur le site",
+    });
+    expect(lire(`notes`)).toEqual([
+      "info « Je ne souhaite pas recevoir de convois » cochée sur le site",
+    ]);
+  });
+
+  test("décochée : le site est remis à jour", async () => {
+    await ouvrir({ profil: { ...PROFIL, sans_reception: true } });
+    await cliquerCase();
+    expect(lire(`envois.map((e) => e.sans_reception)`)).toEqual([false]);
+    expect(caseMoi().coche).toBe(false);
+    expect(lire(`SITE_PROFIL.sans_reception`)).toBe(false);
+  });
+
+  test("le site ne garde pas le choix : la case revient, l'erreur est dite et notée", async () => {
+    await ouvrir({ garde: false });
+    await cliquerCase();
+    expect(caseMoi()).toMatchObject({
+      coche: false,
+      inactive: false,
+      etat: "non enregistré : Site de suivi des convois : le site n'a pas gardé ce choix",
+    });
+    expect(lire(`notes`)).toEqual([
+      "erreur « Je ne souhaite pas recevoir de convois » non enregistrée sur le site",
+    ]);
+  });
+
+  test("déjà dans cet état sur le site (changé ailleurs entre-temps) : rien n'est écrit", async () => {
+    await ouvrir();
+    lire(`SITE_PROFIL.sans_reception = true`);
+    await cliquerCase();
+    expect(lire(`envois`)).toEqual([]);
+    expect(caseMoi()).toMatchObject({ coche: true, etat: "enregistré sur le site" });
+  });
+
+  test("sans mot de passe : case inactive, profil non lu", async () => {
+    await ouvrir({ code: false });
+    expect(caseMoi()).toMatchObject({
+      inactive: true,
+      etat: "—",
+      titre: "Mot de passe du site de suivi à renseigner dans Préférences → Convois",
+    });
+    expect(lire<string[]>(`requetes`)).toEqual([]);
+  });
+
+  test("mot de passe d'un autre joueur : case inactive, rien n'est écrit", async () => {
+    await ouvrir({ profil: { ...PROFIL, pseudo: "Autre" } });
+    const c = caseMoi();
+    expect([c.inactive, c.etat]).toEqual([true, "?"]);
+    expect(c.titre).toContain("celui de Autre sur le site");
+  });
+});
+
+describe("ligne « Total » de la colonne « Convoi à faire »", () => {
+  test("somme des membres suivis ; ce que le site prévoit vers d'autres membres, à part", async () => {
+    await ouvrir();
+    // Alpha 5 000 + Bravo 2 500 (Charlie : aucun convoi prévu) ; Echo 700, non suivi
+    expect(texte("#o_convoisMembres .o_convoisTotalMontant")).toBe(
+      `${nombre(7500)} (+ ${nombre(700)} non suivis)`,
+    );
+  });
+
+  test("tous suivis : la somme seule ; suit chaque ajout ou retrait", async () => {
+    await ouvrir();
+    lire(`$("#o_convoisMembres tr[data-pseudo='Bravo'] .o_convoisMembreRetirer").trigger("click")`);
+    expect(texte("#o_convoisMembres .o_convoisTotalMontant")).toBe(
+      `${nombre(5000)} (+ ${nombre(3200)} non suivis)`,
+    );
+  });
+
+  test("site pas lu (sans mot de passe) : le même « — » que la colonne", async () => {
+    await ouvrir({ code: false });
+    expect(texte("#o_convoisMembres .o_convoisTotalMontant")).toBe("—");
+  });
+});
+
+describe("« + Ajouter tous les membres »", () => {
+  test("membres de l'alliance lus au clic, moi et ceux déjà suivis exceptés (casse ignorée)", async () => {
+    await ouvrir();
+    expect(lire(`LECTURES_MEMBRES`)).toEqual([]);
+    lire(`$("#o_convoisMembresTous").trigger("click")`);
+    await attendre();
+    expect(lire(`LECTURES_MEMBRES`)).toEqual([true]);
+    expect(suivis()).toEqual(["Alpha", "Bravo", "Charlie", "Delta", "Echo"]);
+    expect(
+      lire<string[]>(
+        `$("#o_convoisMembres tbody tr[data-pseudo]").map((i, tr) => $(tr).data("pseudo")).get()`,
+      ),
+    ).toEqual(["Alpha", "Bravo", "Charlie", "Delta", "Echo"]);
+    // Echo suivi : son convoi rejoint le total
+    expect(texte("#o_convoisMembres .o_convoisTotalMontant")).toBe(nombre(8200));
+    expect(lire(`toasts`)).toEqual([]);
+  });
+
+  test("liste des membres illisible : rien n'est ajouté, l'erreur est dite", async () => {
+    await ouvrir({ membres: {} });
+    lire(`$("#o_convoisMembresTous").trigger("click")`);
+    await attendre();
+    expect(suivis()).toEqual(["Alpha", "Bravo", "Charlie"]);
+    expect(lire(`toasts`)).toEqual(["Membres non ajoutés : liste des membres illisible"]);
+    expect(texte("#o_convoisMembresTous")).toBe("+ Ajouter tous les membres");
+  });
+
+  test("tous déjà suivis : rien ne change", async () => {
+    await ouvrir({ membres: { Alpha: 1, Bravo: 1, Charlie: 1, Moi: 1 } });
+    lire(`$("#o_convoisMembresTous").trigger("click")`);
+    await attendre();
+    expect(suivis()).toEqual(["Alpha", "Bravo", "Charlie"]);
+    expect(lire(`toasts`)).toEqual([]);
+  });
+});

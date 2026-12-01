@@ -20,6 +20,7 @@ const page = creerPage(
     "js/class/Joueur.js",
     "js/class/ExportJoueurs.js",
     "js/class/OuafSuivi.js",
+    "js/class/ProfilConvois.js",
     "js/page/Alliance.js",
     "js/page/CommerceFzzz.js",
   ],
@@ -181,7 +182,8 @@ describe("Récapitulatif : marques d'un joueur qui ne veut pas de convois, cumul
     // ligne vide (+ Ajouter un membre à suivre) et pied du tableau à la même largeur
     lire(`$("#o_convoisMembreAjouter").trigger("click")`);
     expect(lire(`$("#o_convoisMembres .o_convoisMembreVide td").length`)).toBe(6);
-    expect(lire(`$("#o_convoisMembres tfoot td").attr("colspan")`)).toBe("6");
+    expect(lire(`$("#o_convoisMembres tfoot td[colspan]").attr("colspan")`)).toBe("6");
+    expect(lire(`$("#o_convoisMembres tfoot .o_convoisTotal td").length`)).toBe(6);
   });
 
   test("aucune case : rien n'est signalé", async () => {

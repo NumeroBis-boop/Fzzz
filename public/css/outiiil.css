@@ -3219,6 +3219,27 @@ html:not(.o_desactivee):not(.o_originePage)
   text-align: left;
   padding-top: 4px;
 }
+.o_convoisMembres tfoot tr.o_convoisTotal td {
+  text-align: inherit;
+  font-weight: bold;
+  border-top: 1px solid rgba(0, 0, 0, 0.25);
+}
+.o_convoisTotalHors {
+  font-weight: normal;
+}
+#o_convoisMembresTous {
+  margin-left: 12px;
+}
+.o_convoisMoi {
+  margin: 0 0 6px;
+  text-align: left;
+}
+.o_convoisMoiOk {
+  color: var(--fzzz-succes);
+}
+.o_convoisMoiErreur {
+  color: var(--fzzz-erreur);
+}
 /* lien discret, à droite sous le tableau : positions des membres relues au clic */
 .o_convoisPositions,
 .o_convoisPositions:visited {

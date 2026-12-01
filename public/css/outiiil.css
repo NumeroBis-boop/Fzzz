@@ -3243,6 +3243,14 @@ html:not(.o_desactivee):not(.o_originePage)
   margin: 0 0 6px;
   text-align: left;
 }
+.o_convoisDemande {
+  margin: 0 0 6px;
+  text-align: left;
+  line-height: 1.8;
+}
+.o_convoisDemandeMontant {
+  max-width: 7.5em;
+}
 .o_convoisMoiOk {
   color: var(--fzzz-succes);
 }

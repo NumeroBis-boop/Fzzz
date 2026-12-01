@@ -11,7 +11,7 @@ const NOUVEAUTES = [
   {
     version: "1.163.0",
     notes: [
-      "Convois, Récapitulatif : coche « Je ne souhaite pas recevoir de convois » pour mettre à jour ton profil du site de suivi, et ajoute tous les membres de l'alliance d'un clic. Une ligne « Total » donne ce qu'il te reste à livrer.",
+      "Convois, Récapitulatif : coche « Je ne souhaite pas recevoir de convois » et publie ou retire ta demande d'avance, directement sur le site de suivi. Une ligne « Total » donne ce qu'il te reste à livrer, et un bouton ajoute tous les membres de l'alliance d'un clic.",
     ],
   },
   {

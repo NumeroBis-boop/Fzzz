@@ -64,6 +64,8 @@ async function ouvrir({
   code = true,
   garde = true,
   membres = { Alpha: 1, bravo: 1, Moi: 1, Echo: 1, Delta: 1 } as object,
+  demande = null as number | null,
+  gardeDemande = true,
 } = {}) {
   lire(`(() => {
     localStorage.clear();
@@ -79,12 +81,26 @@ async function ouvrir({
     Journal.erreur = (source, message) => notes.push("erreur " + message);
     window.monProfil = new Joueur({ pseudo: "Moi", x: 10, y: 10, niveauRecherche: [0, 0, 0, 0, 0, 0, 5, 0, 0, 0] });
     window.SITE_PROFIL = ${JSON.stringify(profil)};
+    // page Avances du site, de la forme relevée le 01/12/2026 (réponse de GET
+    // /api/avances comme de PUT /api/avances/demande)
+    window.SITE_DEMANDE = ${JSON.stringify(demande)};
+    window.envoisDemande = [];
+    window.avancesSite = () => ({
+      demandes: [{ pseudo: "Bravo", montant: 500 }, ...(SITE_DEMANDE == null ? [] : [{ pseudo: "Moi", montant: SITE_DEMANDE }])],
+      ma_demande: SITE_DEMANDE == null ? null : { pseudo: "Moi", montant: SITE_DEMANDE },
+      pseudo: "Moi",
+    });
     OuafSuivi.lireCode = () => Promise.resolve(${code} ? "secret" : "");
     OuafSuivi.connecter = () => Promise.resolve();
     OuafSuivi.requete = (methode, chemin, corps) => {
       requetes.push(methode + " " + chemin);
       if (chemin == "/api/mes") return Promise.resolve(${JSON.stringify(MES)});
-      if (chemin == "/api/avances") return Promise.resolve({ demandes: [] });
+      if (chemin == "/api/avances") return Promise.resolve(avancesSite());
+      if (chemin == "/api/avances/demande" && methode == "PUT") {
+        envoisDemande.push(corps);
+        if (${gardeDemande}) SITE_DEMANDE = corps.actif ? corps.montant : null;
+        return Promise.resolve(avancesSite());
+      }
       if (chemin == "/api/profil" && methode == "GET") return Promise.resolve({ ...SITE_PROFIL });
       if (chemin == "/api/profil" && methode == "PUT") {
         envois.push(corps);
@@ -250,5 +266,104 @@ describe("« + Ajouter tous les membres »", () => {
     await attendre();
     expect(suivis()).toEqual(["Alpha", "Bravo", "Charlie"]);
     expect(lire(`toasts`)).toEqual([]);
+  });
+});
+
+describe("demande d'avance", () => {
+  const ligne = () =>
+    lire<{ champ: string; etat: string; demander: boolean; retirer: boolean; titre: string }>(`({
+      champ: $(".o_convoisDemandeMontant").val(),
+      etat: $(".o_convoisDemandeEtat").text(),
+      demander: $(".o_convoisDemander").prop("disabled"),
+      retirer: $(".o_convoisRetirerDemande").prop("disabled"),
+      titre: $(".o_convoisDemandeEtat").attr("title") || "",
+    })`);
+  const demander = async (montant: string) => {
+    lire(
+      `$(".o_convoisDemandeMontant").val(${JSON.stringify(montant)}); $(".o_convoisDemander").trigger("click")`,
+    );
+    await attendre();
+  };
+
+  test("ouverture : ma demande en cours, lue avec les autres demandes", async () => {
+    await ouvrir({ demande: 1000 });
+    expect(ligne()).toMatchObject({
+      etat: `en cours : ${nombre(1000)}`,
+      demander: false,
+      retirer: false,
+    });
+    expect(ligne().champ).toBe(nombre(1000));
+    expect(lire<string[]>(`requetes.filter((r) => r.includes("/api/avances"))`)).toEqual([
+      "GET /api/avances",
+    ]);
+  });
+
+  test("sans demande : « Retirer ma demande » inactif", async () => {
+    await ouvrir();
+    expect(ligne()).toMatchObject({
+      etat: "aucune demande en cours",
+      demander: false,
+      retirer: true,
+    });
+  });
+
+  test("« Demander » : la requête du site, montant écrit à la française accepté", async () => {
+    await ouvrir();
+    await demander("12 500");
+    expect(lire(`envoisDemande`)).toEqual([{ actif: true, montant: 12500 }]);
+    expect(ligne()).toMatchObject({
+      etat: `demande de ${nombre(12500)} publiée sur le site`,
+      retirer: false,
+    });
+    expect(lire(`notes`)).toContain("info demande d'avance de 12500 publiée");
+  });
+
+  test("« Retirer ma demande » : la même requête, inactive", async () => {
+    await ouvrir({ demande: 1000 });
+    lire(`$(".o_convoisRetirerDemande").trigger("click")`);
+    await attendre();
+    expect(lire(`envoisDemande`)).toEqual([{ actif: false, montant: 0 }]);
+    expect(ligne()).toMatchObject({ etat: "demande retirée du site", retirer: true });
+    expect(lire(`SITE_DEMANDE`)).toBe(null);
+  });
+
+  test("montant vide, nul ou pas entier : rien n'est envoyé", async () => {
+    await ouvrir();
+    for (const m of ["", "0", "12,5", "abc", "-3"]) {
+      await demander(m);
+      expect(ligne().etat).toBe("montant à indiquer (nombre entier)");
+    }
+    expect(lire(`envoisDemande`)).toEqual([]);
+  });
+
+  test("le site ne garde pas la demande : l'erreur est dite, l'état d'avant reste", async () => {
+    await ouvrir({ gardeDemande: false });
+    await demander("800");
+    expect(ligne()).toMatchObject({
+      etat: "non enregistrée : Site de suivi des convois : le site n'a pas gardé la demande",
+      retirer: true,
+      demander: false,
+    });
+    expect(lire(`notes`)).toContain("erreur demande d'avance non publiée");
+  });
+
+  test("les demandes des autres suivent la réponse du site", async () => {
+    await ouvrir();
+    lire(
+      `SITE_DEMANDE = null; window.avancesSiteAvant = avancesSite; avancesSite = () => ({ ...avancesSiteAvant(), demandes: [{ pseudo: "Alpha", montant: 900 }, ...avancesSiteAvant().demandes.filter((d) => d.pseudo != "Bravo")] })`,
+    );
+    await demander("100");
+    expect(texte("#o_convoisMembres tr[data-pseudo='Alpha'] .o_convoisAvance")).toBe(
+      `(+${nombre(900)})`,
+    );
+    expect(texte("#o_convoisMembres tr[data-pseudo='Bravo'] .o_convoisAvance")).toBe("");
+  });
+
+  test("sans mot de passe : ligne inactive, rien n'est lu", async () => {
+    await ouvrir({ code: false });
+    expect(ligne()).toMatchObject({ etat: "—", demander: true, retirer: true });
+    expect(ligne().titre).toBe(
+      "Mot de passe du site de suivi à renseigner dans Préférences → Convois",
+    );
   });
 });

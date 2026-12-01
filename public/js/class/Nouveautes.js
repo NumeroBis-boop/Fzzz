@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.163.1",
+    notes: [
+      "Convois : les boutons de la demande d'avance ont le style de « Lancer le convoi », et le résultat s'affiche sur sa propre ligne.",
+    ],
+  },
+  {
     version: "1.163.0",
     notes: [
       "Convois, Récapitulatif : coche « Je ne souhaite pas recevoir de convois » et publie ou retire ta demande d'avance, directement sur le site de suivi. Une ligne « Total » donne ce qu'il te reste à livrer, et un bouton ajoute tous les membres de l'alliance d'un clic.",

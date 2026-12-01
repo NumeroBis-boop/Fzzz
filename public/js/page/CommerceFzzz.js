@@ -1171,7 +1171,7 @@ class CommerceFzzz {
       $bloc = $(`<div id='o_convoisMembres' class='boite_amelioration simulateur centre'>
           <div class='o_convoisMembresTitre'><span class='titre'>Récapitulatif</span></div>
           <p class='o_convoisMoi'><label title='Case « Je ne souhaite pas recevoir de convois » de ton profil sur le site de suivi : les autres membres la voient'><input type='checkbox' id='o_convoisSansReceptionMoi' disabled> Je ne souhaite pas recevoir de convois</label> <span class='small o_convoisMoiEtat'>…</span></p>
-          <p class='o_convoisDemande'><span title='Comme « Demander une avance » de la page Avances du site de suivi : une indication pour les livreurs, sans effet sur les soldes ni sur les convois calculés'>Demande d&#39;avance :</span> <input type='text' inputmode='numeric' class='o_convoisDemandeMontant' placeholder='montant' size='11' disabled> <button type='button' class='o_button o_convoisDemander' disabled>Demander</button> <button type='button' class='o_button o_convoisRetirerDemande' disabled>Retirer ma demande</button> <span class='small o_convoisDemandeEtat'>…</span></p>
+          <p class='o_convoisDemande'><span title='Comme « Demander une avance » de la page Avances du site de suivi : une indication pour les livreurs, sans effet sur les soldes ni sur les convois calculés'>Demande d&#39;avance :</span> <input type='text' inputmode='numeric' class='o_convoisDemandeMontant' placeholder='montant' size='11' disabled> <input type='button' class='o_convoisDemander' value='Demander' disabled> <input type='button' class='o_convoisRetirerDemande' value='Retirer ma demande' disabled> <span class='small o_convoisDemandeEtat'>…</span></p>
           <div class='o_convoisMembresDefile'><table class='o_convoisMembres o_maxWidth centre' cellspacing='0'>
             <thead><tr><th data-tri='joueur'>Joueur&nbsp;<span class='o_triIcone'></span></th><th data-tri='reste' title='Convoi restant à livrer (site de suivi)'>Convoi à faire&nbsp;<span class='o_triIcone'></span></th>${colonneStatut ? "<th title='⚠️ Plein ⚠️ : ne veut pas de convois (case du site de suivi) ; ✅ : en accepte ; (+avance) : a demandé une avance sur le site ; — : le site ne le dit pas'>Statut des stocks</th>" : ""}<th data-tri='trajet'>Temps de trajet&nbsp;<span class='o_triIcone'></span></th><th data-tri='retour' title='Horaire de retour d&#39;un convoi lancé maintenant'>Horaire de retour&nbsp;<span class='o_triIcone'></span></th><th></th></tr></thead>
             <tbody></tbody>
@@ -1402,7 +1402,7 @@ class CommerceFzzz {
           .addClass(classe),
       majDemande = (/** @type {Number|null} */ montant, message = "", classe = "") => {
         maDemande = montant;
-        $demande.find("input, button").prop("disabled", false);
+        $demande.find("input").prop("disabled", false);
         $demande.find(".o_convoisRetirerDemande").prop("disabled", montant == null);
         if (montant) $demande.find(".o_convoisDemandeMontant").val(numeral(montant).format());
         etatDemande(
@@ -1414,7 +1414,7 @@ class CommerceFzzz {
         );
       },
       envoyerDemande = (/** @type {Number|null} */ montant) => {
-        $demande.find("input, button").prop("disabled", true);
+        $demande.find("input").prop("disabled", true);
         etatDemande("envoi…");
         OuafSuivi.demanderAvance(montant).then(
           (r) => {

@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.162.3",
+    notes: [
+      "Tes floods partagés ne sont plus retirés du forum quand le jeu affiche un avertissement à la place de la liste des attaques (cible sortie de portée…). Si c'est déjà arrivé, repartage-les depuis la page Armée avec « Partager tous ».",
+    ],
+  },
+  {
     version: "1.162.2",
     notes: [
       "Relevé des stats membres : le nom des unités de la page Reine est aussi cherché dans ses images. Quand elles ne sont toujours pas reconnues, le journal de débug note ce qui a été lu, sans les effectifs de l'armée.",

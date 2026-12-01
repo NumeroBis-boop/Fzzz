@@ -335,16 +335,45 @@ class AttaqueLancee {
     return modifie;
   }
   /**
+   * La page montre-t-elle la liste des attaques en cours du jeu ? Une page qui
+   * l'affiche la donne entière ; une page sans elle (avertissement « pas à
+   * votre portée » à la place du formulaire d'attaque, page de connexion…) ne
+   * dit rien des attaques, et une attaque absente n'y est pas une attaque annulée.
+   *
+   * @static
+   * @method listeComplete
+   * @param {any} racine document ou page lue (jQuery)
+   * @param {Array} lignes ses lignes, extraireLignes
+   * @return {Boolean}
+   */
+  static listeComplete(racine, lignes) {
+    if (lignes.length) return true;
+    // lignes du jeu présentes mais illisibles (écriture changée) : la liste n'est pas vide
+    if (/- Vous allez attaquer|- Des renforts arrivent/.test(racine.text())) return false;
+    // page Armée : la liste suit la garnison, même vide
+    return racine.find("h3").is((i, h) => /Troupes en Garnison/i.test(h.textContent));
+  }
+  /**
    * Met les captures en phase avec les lignes affichées : liaison des
    * orphelines, purge de celles dont l'attaque a été annulée, recalcul des
    * terrains estimés.
    *
    * @param {Array} lignes lignes extraites de la page
-   * @param {Boolean} retirer retirer du forum les floods partagés annulés
-   *   (faux si la page lue n'est peut-être pas celle du jeu : session expirée)
+   * @param {Boolean} complete la page montre la liste des attaques du jeu
+   *   (listeComplete) ; sinon rien n'est touché : ni le forum, ni les
+   *   captures, ni les troupes parties
    * @return {Array} captures à jour
    */
-  static synchroniser(lignes, retirer = true) {
+  static synchroniser(lignes, complete = true) {
+    if (!complete) {
+      let gardes = AttaqueLancee.partagesAbsents(lignes).length;
+      if (gardes)
+        Journal.info(
+          "Partage des floods",
+          `liste des attaques absente de la page : ${gardes} flood(s) partagé(s) gardé(s)`,
+        );
+      return AttaqueLancee.charger();
+    }
     let liste = AttaqueLancee.charger(),
       modifie = AttaqueLancee.lier(liste, lignes),
       // les pages qui listent les attaques en cours les listent toutes : une
@@ -353,9 +382,7 @@ class AttaqueLancee {
       // envoi refusé par le jeu (troupes insuffisantes…) : aucune ligne ne l'a
       // lié sur une page chargée après lui ; la marge couvre une page d'un
       // autre onglet servie avant que le jeu n'enregistre l'envoi
-      refusees = retirer
-        ? liste.filter((a) => !a.id && a.lancee < Horloge.maintenant() - MARGE_REFUS * 1000)
-        : [];
+      refusees = liste.filter((a) => !a.id && a.lancee < Horloge.maintenant() - MARGE_REFUS * 1000);
     let partagesPerdus = refusees.filter((a) => a.partager);
     if (partagesPerdus.length)
       Journal.info(
@@ -392,12 +419,21 @@ class AttaqueLancee {
     if (modifie) AttaqueLancee.sauvegarder(liste);
     // flood partagé dont la ligne a disparu (annulé, ou arrivé) : retiré du
     // forum, qu'il ait été capturé ou partagé à la main ou depuis un autre appareil
-    let affiches = new Set(lignes.map((l) => l.id)),
-      aRetirer = Object.keys(PartageChasses.floodsPartages())
-        .map(Number)
-        .filter((id) => id && !affiches.has(id));
-    if (retirer && aRetirer.length) PartageChasses.retirerFloods(aRetirer);
+    let aRetirer = AttaqueLancee.partagesAbsents(lignes);
+    if (aRetirer.length) PartageChasses.retirerFloods(aRetirer);
     return liste;
+  }
+  /**
+   * @private
+   * @static
+   * @param {Array} lignes
+   * @return {Array<Number>} numéros des floods partagés que ces lignes n'ont pas
+   */
+  static partagesAbsents(lignes) {
+    let affiches = new Set(lignes.map((l) => l.id));
+    return Object.keys(PartageChasses.floodsPartages())
+      .map(Number)
+      .filter((id) => id && !affiches.has(id));
   }
   /**
    * Attaques lancées avec un bouton « + partager » et déjà liées à leur ligne
@@ -1022,7 +1058,7 @@ class AttaqueLancee {
       });
     }
     let lignes = AttaqueLancee.extraireLignes(),
-      liste = AttaqueLancee.synchroniser(lignes),
+      liste = AttaqueLancee.synchroniser(lignes, AttaqueLancee.listeComplete($(document), lignes)),
       attaques = lignes
         .filter((l) => l.cible)
         .map((l) => ({

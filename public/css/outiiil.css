@@ -3251,6 +3251,11 @@ html:not(.o_desactivee):not(.o_originePage)
 .o_convoisDemandeMontant {
   max-width: 7.5em;
 }
+/* résultat de la demande sous les boutons, aligné à gauche */
+.o_convoisDemandeEtat {
+  display: block;
+  line-height: 1.3;
+}
 .o_convoisMoiOk {
   color: var(--fzzz-succes);
 }

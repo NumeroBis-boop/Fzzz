@@ -3232,12 +3232,18 @@ html:not(.o_desactivee):not(.o_originePage)
   white-space: normal;
 }
 #o_convoisMembreAjouter,
-#o_convoisMembresTous {
+#o_convoisMembresTous,
+#o_convoisMembresRetirer {
   display: inline-block;
   white-space: nowrap;
 }
-#o_convoisMembreAjouter {
+#o_convoisMembreAjouter,
+#o_convoisMembresTous {
   margin-right: 12px;
+}
+#o_convoisMembresRetirer.o_convoisLienInactif {
+  pointer-events: none;
+  opacity: 0.45;
 }
 .o_convoisMoi {
   margin: 0 0 6px;

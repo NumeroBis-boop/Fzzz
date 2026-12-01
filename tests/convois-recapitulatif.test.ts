@@ -8,7 +8,8 @@ import { creerPage } from "./harnais";
  *   les autres champs du profil renvoyés tels quels) ;
  * - ligne « Total » de la colonne « Convoi à faire » (ce que je dois encore livrer) ;
  * - « + Ajouter tous les membres » : les membres de l'alliance lus au clic sur
- *   la page Membres du jeu.
+ *   la page Membres du jeu, caché quand cette liste est toute suivie ;
+ *   « − Retirer tous les membres », toujours là (02/12/2026).
  * Site simulé d'après ses réponses connues (tests/profil-convois.test.ts).
  * Joueurs et montants inventés.
  */
@@ -66,10 +67,16 @@ async function ouvrir({
   membres = { Alpha: 1, bravo: 1, Moi: 1, Echo: 1, Delta: 1 } as object,
   demande = null as number | null,
   gardeDemande = true,
+  suivis = ["Alpha", "Bravo", "Charlie"],
+  liste = null as object | null,
+  confirme = true,
 } = {}) {
   lire(`(() => {
     localStorage.clear();
-    localStorage.setItem("fzzz_convoisMembres", JSON.stringify(["Alpha", "Bravo", "Charlie"]));
+    localStorage.setItem("fzzz_convoisMembres", JSON.stringify(${JSON.stringify(suivis)}));
+    if (${JSON.stringify(liste)}) localStorage.setItem("fzzz_convoisMembresAlliance", JSON.stringify(${JSON.stringify(liste)}));
+    window.confirmations = [];
+    window.confirm = (texte) => { confirmations.push(texte); return ${confirme}; };
     localStorage.setItem("fzzz_reglagesAlliance", JSON.stringify({ lu: 0, section: true, sujet: true, reglages: { siteConvois: "http://convois.invalid" } }));
     window.toasts = [];
     $.toast = (t) => toasts.push(t.text);
@@ -266,6 +273,96 @@ describe("« + Ajouter tous les membres »", () => {
     await attendre();
     expect(suivis()).toEqual(["Alpha", "Bravo", "Charlie"]);
     expect(lire(`toasts`)).toEqual([]);
+  });
+});
+
+describe("« + Ajouter tous les membres » caché quand tous sont suivis ; « − Retirer tous les membres » toujours là", () => {
+  const affiche = (selecteur: string) =>
+    lire<boolean>(
+      `$(${JSON.stringify(selecteur)}).length > 0 && $(${JSON.stringify(selecteur)})[0].style.display != "none"`,
+    );
+  const actif = () =>
+    !lire<boolean>(`$("#o_convoisMembresRetirer").hasClass("o_convoisLienInactif")`);
+  const LISTE = { alliance: "TAG", membres: ["Alpha", "bravo", "Charlie", "Moi"] };
+
+  test("jamais cliqué : les deux liens, rien n'est lu", async () => {
+    await ouvrir();
+    expect([
+      affiche("#o_convoisMembresTous"),
+      affiche("#o_convoisMembresRetirer"),
+      actif(),
+    ]).toEqual([true, true, true]);
+    expect(lire(`LECTURES_MEMBRES`)).toEqual([]);
+  });
+
+  test("après le clic qui ajoute tout le monde : « Ajouter tous » disparaît, la liste lue est gardée", async () => {
+    await ouvrir();
+    lire(`$("#o_convoisMembresTous").trigger("click")`);
+    await attendre();
+    expect(affiche("#o_convoisMembresTous")).toBe(false);
+    expect(affiche("#o_convoisMembresRetirer")).toBe(true);
+    expect(lire(`JSON.parse(localStorage.getItem("fzzz_convoisMembresAlliance"))`)).toEqual({
+      alliance: "TAG",
+      membres: ["Alpha", "bravo", "Moi", "Echo", "Delta"],
+    });
+  });
+
+  test("clic quand tous sont déjà suivis : rien d'ajouté, le lien disparaît aussi", async () => {
+    await ouvrir({ membres: { Alpha: 1, Bravo: 1, Charlie: 1, Moi: 1 } });
+    lire(`$("#o_convoisMembresTous").trigger("click")`);
+    await attendre();
+    expect(suivis()).toEqual(["Alpha", "Bravo", "Charlie"]);
+    expect(affiche("#o_convoisMembresTous")).toBe(false);
+  });
+
+  test("ouverture : liste du dernier clic toute suivie (casse ignorée, moi excepté) : caché, sans requête", async () => {
+    await ouvrir({ liste: LISTE });
+    expect(affiche("#o_convoisMembresTous")).toBe(false);
+    expect(lire(`LECTURES_MEMBRES`)).toEqual([]);
+  });
+
+  test("un membre de cette liste retiré (✕) : « Ajouter tous » revient", async () => {
+    await ouvrir({ liste: LISTE });
+    lire(`$("#o_convoisMembres tr[data-pseudo='Bravo'] .o_convoisMembreRetirer").trigger("click")`);
+    expect(affiche("#o_convoisMembresTous")).toBe(true);
+  });
+
+  test("liste d'une autre alliance, ou membre non suivi : « Ajouter tous » reste", async () => {
+    await ouvrir({ liste: { ...LISTE, alliance: "AUTRE" } });
+    expect(affiche("#o_convoisMembresTous")).toBe(true);
+    await ouvrir({ liste: { ...LISTE, membres: [...LISTE.membres, "Delta"] } });
+    expect(affiche("#o_convoisMembresTous")).toBe(true);
+  });
+
+  test("« Retirer tous » : après confirmation, plus aucun membre suivi ; le lien reste, inactif", async () => {
+    await ouvrir({ liste: LISTE });
+    lire(`$("#o_convoisMembresRetirer").trigger("click")`);
+    expect(lire(`confirmations`)).toEqual(["Ne plus suivre les 3 membre(s) du tableau ?"]);
+    expect(suivis()).toEqual([]);
+    expect(lire<number>(`$("#o_convoisMembres tbody tr[data-pseudo]").length`)).toBe(0);
+    expect(lire<number>(`$("#o_convoisMembres .o_convoisMembreVide").length`)).toBe(1);
+    expect([
+      affiche("#o_convoisMembresTous"),
+      affiche("#o_convoisMembresRetirer"),
+      actif(),
+    ]).toEqual([true, true, false]);
+    // ce que le site prévoit passe en « non suivis »
+    expect(texte("#o_convoisMembres .o_convoisTotalMontant")).toBe(
+      `0 (+ ${nombre(8200)} non suivis)`,
+    );
+  });
+
+  test("« Retirer tous » refusé à la confirmation : rien ne change", async () => {
+    await ouvrir({ confirme: false });
+    lire(`$("#o_convoisMembresRetirer").trigger("click")`);
+    expect(suivis()).toEqual(["Alpha", "Bravo", "Charlie"]);
+  });
+
+  test("aucun membre suivi à l'ouverture : « Retirer tous » affiché mais inactif, sans confirmation", async () => {
+    await ouvrir({ suivis: [] });
+    expect([affiche("#o_convoisMembresRetirer"), actif()]).toEqual([true, false]);
+    lire(`$("#o_convoisMembresRetirer").trigger("click")`);
+    expect(lire(`confirmations`)).toEqual([]);
   });
 });
 

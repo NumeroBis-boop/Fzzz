@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.163.3",
+    notes: [
+      "Convois, Récapitulatif : « − Retirer tous les membres » vide le tableau d'un coup, et « + Ajouter tous les membres » disparaît quand tous les membres lus à son dernier clic sont déjà suivis.",
+    ],
+  },
+  {
     version: "1.163.2",
     notes: [
       "Replacer l'armée : des unités pondues vers le TdC ou le dôme pendant le replacement n'arrêtent plus les déplacements, le TdC reçoit toujours son antisonde. Elles sont signalées dans le message de réussite au lieu d'un avertissement.",

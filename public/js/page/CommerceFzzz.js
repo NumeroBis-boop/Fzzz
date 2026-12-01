@@ -5,6 +5,8 @@
 
 // pseudos suivis dans le bloc « Récapitulatif », dans l'ordre d'ajout
 const CLE_CONVOIS_MEMBRES = "fzzz_convoisMembres";
+// membres de l'alliance lus au dernier clic sur « + Ajouter tous les membres » : {alliance, membres}
+const CLE_MEMBRES_ALLIANCE_CONVOIS = "fzzz_convoisMembresAlliance";
 // tri du « Récapitulatif » choisi par le joueur, gardé jusqu'à ce qu'il le
 // change (demande du mainteneur) ; sans tri choisi : ordre d'ajout
 const CLE_TRI_CONVOIS = "fzzz_triConvoisMembres";
@@ -1176,7 +1178,7 @@ class CommerceFzzz {
             <thead><tr><th data-tri='joueur'>Joueur&nbsp;<span class='o_triIcone'></span></th><th data-tri='reste' title='Convoi restant à livrer (site de suivi)'>Convoi à faire&nbsp;<span class='o_triIcone'></span></th>${colonneStatut ? "<th title='⚠️ Plein ⚠️ : ne veut pas de convois (case du site de suivi) ; ✅ : en accepte ; (+avance) : a demandé une avance sur le site ; — : le site ne le dit pas'>Statut des stocks</th>" : ""}<th data-tri='trajet'>Temps de trajet&nbsp;<span class='o_triIcone'></span></th><th data-tri='retour' title='Horaire de retour d&#39;un convoi lancé maintenant'>Horaire de retour&nbsp;<span class='o_triIcone'></span></th><th></th></tr></thead>
             <tbody></tbody>
             <tfoot><tr class='o_convoisTotal'><td title='Total des convois restant à livrer aux membres du tableau (site de suivi), avances demandées non comprises'>Total</td><td class='o_convoisTotalMontant'></td>${colonneStatut ? "<td></td>" : ""}<td></td><td></td><td></td></tr>
-            <tr><td colspan='${colonneStatut ? 6 : 5}'><a href='#' id='o_convoisMembreAjouter'>+ Ajouter un membre à suivre</a><a href='#' id='o_convoisMembresTous' title='Ajoute d&#39;un coup tous les membres de l&#39;alliance (page Membres du jeu, lue au clic)'>+ Ajouter tous les membres</a><a href='#' class='o_convoisPositions' title='Relit les positions des membres de l&#39;alliance, comme « Charger / Actualiser » de la Carte (un nouveau membre, une fourmilière déplacée)'>Actualiser les positions</a></td></tr></tfoot>
+            <tr><td colspan='${colonneStatut ? 6 : 5}'><a href='#' id='o_convoisMembreAjouter'>+ Ajouter un membre à suivre</a><a href='#' id='o_convoisMembresTous' title='Ajoute d&#39;un coup tous les membres de l&#39;alliance (page Membres du jeu, lue au clic)'>+ Ajouter tous les membres</a><a href='#' id='o_convoisMembresRetirer' title='Ne plus suivre aucun membre (après confirmation)'>− Retirer tous les membres</a><a href='#' class='o_convoisPositions' title='Relit les positions des membres de l&#39;alliance, comme « Charger / Actualiser » de la Carte (un nouveau membre, une fourmilière déplacée)'>Actualiser les positions</a></td></tr></tfoot>
           </table></div>
           ${Object.keys(connus).length ? "" : "<p class='small o_convoisPositionsInconnues'>Positions des membres inconnues : « Actualiser les positions » en bas de ce tableau.</p>"}
           <p class='o_convoisLienOuaf'><a href='${Utils.echapper(OuafSuivi.site().url)}' target='_blank' rel='noopener' title='Ouvre le site de suivi, connecté avec le mot de passe enregistré (Préférences → Convois)'>Ouvrir le site de suivi des convois</a></p>
@@ -1234,6 +1236,23 @@ class CommerceFzzz {
         $bloc.find(".o_convoisPositions:not(.o_enCours)").toggle(inconnus);
         $bloc.find(".o_convoisPositionsInconnues").toggle(inconnus);
       },
+      // « + Ajouter tous les membres » caché quand la liste lue à son dernier
+      // clic est toute suivie (sans relire la page Membres : choix du
+      // mainteneur) ; « − Retirer tous les membres » toujours là
+      majTous = () => {
+        let lue = Utils.lireStockage(CLE_MEMBRES_ALLIANCE_CONVOIS, null),
+          moi = String(monProfil.pseudo || "").toLowerCase(),
+          deja = new Set(suivis.map((p) => p.toLowerCase())),
+          tous =
+            !!lue &&
+            lue.alliance == String(Utils.alliance).trim() &&
+            Array.isArray(lue.membres) &&
+            lue.membres.every(
+              (p) => String(p).toLowerCase() == moi || deja.has(String(p).toLowerCase()),
+            );
+        $bloc.find("#o_convoisMembresTous:not(.o_enCours)").toggle(!tous);
+        $bloc.find("#o_convoisMembresRetirer").toggleClass("o_convoisLienInactif", !suivis.length);
+      },
       afficher = () => {
         let vides = $bloc.find(".o_convoisMembreVide").length || (suivis.length ? 0 : 1);
         $bloc
@@ -1242,6 +1261,7 @@ class CommerceFzzz {
         $bloc.find(".o_convoisTotalMontant").html(total());
         icones();
         majPositions();
+        majTous();
       };
     // sous les convois en cours (dernier élément de la section)
     let $titre = $("#centre > h3").filter((i, e) => $(e).text().includes("Convois en cours")),
@@ -1332,6 +1352,12 @@ class CommerceFzzz {
         .then((tdc) => {
           let membres = Object.keys(tdc || {});
           if (!membres.length) throw new Error("liste des membres illisible");
+          try {
+            localStorage.setItem(
+              CLE_MEMBRES_ALLIANCE_CONVOIS,
+              JSON.stringify({ alliance: String(Utils.alliance).trim(), membres }),
+            );
+          } catch (err) {}
           let moi = String(monProfil.pseudo || "").toLowerCase(),
             deja = new Set(suivis.map((p) => p.toLowerCase())),
             nouveaux = membres
@@ -1349,7 +1375,19 @@ class CommerceFzzz {
             text: `Membres non ajoutés : ${Utils.echapper((err && err.message) || "lecture impossible")}`,
           }),
         )
-        .then(() => $lien.removeClass("o_enCours").text("+ Ajouter tous les membres"));
+        .then(() => {
+          $lien.removeClass("o_enCours").text("+ Ajouter tous les membres");
+          majTous();
+        });
+    });
+    $bloc.find("#o_convoisMembresRetirer").on("click", (e) => {
+      e.preventDefault();
+      if (!suivis.length || !confirm(`Ne plus suivre les ${suivis.length} membre(s) du tableau ?`))
+        return;
+      suivis = [];
+      $bloc.find(".o_convoisMembreVide").remove();
+      enregistrer();
+      afficher();
     });
     // case de mon profil sur le site : cochée ou décochée au clic seulement
     let $moi = $bloc.find("#o_convoisSansReceptionMoi"),

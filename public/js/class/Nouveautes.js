@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.163.2",
+    notes: [
+      "Replacer l'armée : des unités pondues vers le TdC ou le dôme pendant le replacement n'arrêtent plus les déplacements, le TdC reçoit toujours son antisonde. Elles sont signalées dans le message de réussite au lieu d'un avertissement.",
+    ],
+  },
+  {
     version: "1.163.1",
     notes: [
       "Convois : les boutons de la demande d'avance ont le style de « Lancer le convoi », et le résultat s'affiche sur sa propre ligne.",

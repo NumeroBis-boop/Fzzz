@@ -456,7 +456,9 @@ class PageArmee {
    * finir avec `terrain` unités d'indice `iT` en terrain et `dome` unités
    * d'indice `iD` en dôme ; tableau de la garnison remplacé par celui de la
    * dernière page reçue. Chaque déplacement est vérifié dans la réponse du jeu
-   * (deplacer) ; un déplacement qui ne se fait pas arrête la suite.
+   * (deplacer) ; un déplacement qui ne se fait pas arrête la suite. Les unités
+   * arrivées au TdC ou au dôme pendant ce temps (ponte dont la destination est
+   * l'un d'eux) sont dites à part, pas comme un échec du jeu.
    *
    * @method replacer
    * @param {Integer} iT indice dans Armee.unite de l'antisonde en terrain
@@ -489,17 +491,23 @@ class PageArmee {
         Promise.resolve(depart),
       )
       .then((r) => {
-        let ecarts = PageArmee.ecartsPlacement(r.lieux, iT, terrain, iD, dome),
+        let bilan = PageArmee.ecartsPlacement(r.lieux, iT, terrain, iD, dome, !r.echec),
           detail =
             `attendu : TdC ${numeral(terrain).format()} ${NOM_UNITE[iT + 1]}, dôme ${numeral(dome).format()} ${NOM_UNITE[iD + 1]} ; ` +
             `pause entre déplacements ${numeral(PAUSE_DEPLACEMENTS).format()} ms${auto ? " ; après un flood" : ""}\n` +
             suivi.join("\n") +
             `\nfin à ${this.tempsReplacement(PageArmee.instant())}`;
-        if (ecarts.length)
+        if (bilan.ecarts.length)
           Journal.erreur("Replacement de l'armée", "Armée pas placée comme prévu", detail);
+        else if (bilan.arrivees)
+          Journal.info(
+            "Replacement de l'armée",
+            `Armée placée, ${PageArmee.libelleArrivees(bilan.arrivees)}`,
+            detail,
+          );
         else if (r.relu)
           Journal.info("Replacement de l'armée", "Armée placée après relecture de la page", detail);
-        return this.finReplacement(r.html, iT, terrain, iD, dome, ecarts);
+        return this.finReplacement(r.html, iT, iD, bilan);
       })
       .catch((e) => this.echecReplacement(e));
   }
@@ -564,8 +572,11 @@ class PageArmee {
   deplacer(e, avant, iT, iD, suivi, essai = 1, relu = false) {
     let jeton = () => ({ [$("#t").attr("name")]: $("#t").val() }),
       lieu = { [LIEU_ARMEE.TERRAIN]: "tdc", [LIEU_ARMEE.DOME]: "dome", [LIEU_ARMEE.LOGE]: "loge" },
-      // les unités pondues arrivent en loge pendant le replacement (journal du
-      // 09/11/2026) : un déplacement se compte au terrain ou au dôme, jamais en loge
+      // les unités pondues pendant le replacement arrivent à la destination de
+      // leur ponte (page Reine : Terrain, Dôme ou Loge, la loge par défaut ;
+      // journaux du 09/11 et de Vegas, 25 au 30/11/2026) : un déplacement se
+      // compte au terrain ou au dôme, jamais en loge, et le lieu qui reçoit
+      // compte au moins le nombre attendu
       versLoge = !e.toutEnLoge && e.vers == LIEU_ARMEE.LOGE,
       compte = e.toutEnLoge ? "" : lieu[versLoge ? e.de : e.vers],
       // nombre de l'unité attendu là ; pour « tout en loge », TdC et dôme vides
@@ -574,7 +585,9 @@ class PageArmee {
         !!l &&
         (e.toutEnLoge
           ? l.tdc.getSommeUnite() + l.dome.getSommeUnite() == 0
-          : l[compte].unite[e.i] == cible),
+          : versLoge
+            ? l[compte].unite[e.i] == cible
+            : l[compte].unite[e.i] >= cible),
       parti = PageArmee.instant(),
       envoi = e.toutEnLoge
         ? $.get("/Armee.php", { deplacement: LIEU_ARMEE.LOGE, ...jeton() })
@@ -642,50 +655,85 @@ class PageArmee {
    * @private
    * @method finReplacement
    * @param {String} html dernière page Armée reçue
-   * @param {Array<String>} ecarts écarts restants avec le placement prévu
+   * @param {Integer} iT
+   * @param {Integer} iD
+   * @param {{ecarts: Array<String>, arrivees: Number, terrain: Number, dome: Number}} bilan ecartsPlacement
    */
-  finReplacement(html, iT, terrain, iD, dome, ecarts) {
+  finReplacement(html, iT, iD, bilan) {
     if (!this.remplacerGarnison(html)) {
       location = "/Armee.php";
       return;
     }
+    let placee = `Armée replacée : ${numeral(bilan.terrain).format()} ${NOM_UNITE[iT + 1]} en TdC, ${numeral(bilan.dome).format()} ${NOM_UNITE[iD + 1]} en dôme`;
     $.toast(
-      ecarts.length
+      bilan.ecarts.length
         ? {
             ...TOAST_WARNING,
-            text: `Le jeu n'a pas déplacé l'armée comme prévu (${ecarts.join(" ; ")}) : vérifie le tableau.`,
+            text: `Le jeu n'a pas déplacé l'armée comme prévu (${bilan.ecarts.join(" ; ")}) : vérifie le tableau.`,
           }
         : {
             ...TOAST_SUCCESS,
-            text: `Armée replacée : ${numeral(terrain).format()} ${NOM_UNITE[iT + 1]} en TdC, ${numeral(dome).format()} ${NOM_UNITE[iD + 1]} en dôme, le reste en loge.`,
+            text: bilan.arrivees
+              ? `${placee}. ${PageArmee.libelleArrivees(bilan.arrivees)} : une ponte vers le TdC ou le dôme ?`
+              : `${placee}, le reste en loge.`,
           },
     );
   }
   /**
+   * @static
+   * @method libelleArrivees
+   * @param {Number} n
+   * @return {String} « 3 unité(s) arrivée(s) hors de la loge pendant le replacement »
+   */
+  static libelleArrivees(n) {
+    return `${numeral(n).format()} unité(s) arrivée(s) hors de la loge pendant le replacement`;
+  }
+  /**
    * Différences entre une garnison et le placement prévu : antisonde du
-   * terrain, du dôme, et autres unités hors de la loge.
+   * terrain, du dôme, et autres unités hors de la loge. Après une suite de
+   * déplacements tous faits (`complet`), un lieu au-dessus du prévu ou une
+   * autre unité hors de la loge ne vient que d'unités arrivées pendant le
+   * replacement (« tout en loge » les a toutes mises en loge, ou il n'y en
+   * avait pas) : comptées dans `arrivees`, pas dans les écarts.
    *
    * @static
    * @method ecartsPlacement
    * @param {{tdc: Armee, dome: Armee, loge: Armee}|null} lieux
-   * @return {Array<String>} vide si l'armée est placée comme prévu
+   * @param {Integer} iT
+   * @param {Integer} terrain
+   * @param {Integer} iD
+   * @param {Integer} dome
+   * @param {Boolean} [complet] tous les déplacements faits
+   * @return {{ecarts: Array<String>, arrivees: Number, terrain: Number, dome: Number}} écarts vides si l'armée est placée comme prévu ; nombres lus en terrain et en dôme
    */
-  static ecartsPlacement(lieux, iT, terrain, iD, dome) {
-    if (!lieux) return ["pas de tableau de la garnison dans la réponse du jeu"];
+  static ecartsPlacement(lieux, iT, terrain, iD, dome, complet = false) {
+    if (!lieux)
+      return {
+        ecarts: ["pas de tableau de la garnison dans la réponse du jeu"],
+        arrivees: 0,
+        terrain,
+        dome,
+      };
     let t = lieux.tdc.unite[iT],
       d = lieux.dome.unite[iD],
       autres = lieux.tdc.getSommeUnite() + lieux.dome.getSommeUnite() - t - d,
-      liste = [];
-    if (t != terrain)
-      liste.push(
+      ecarts = [],
+      arrivees = 0;
+    if (t < terrain || (t > terrain && !complet))
+      ecarts.push(
         `TdC : ${numeral(t).format()} ${NOM_UNITE[iT + 1]} au lieu de ${numeral(terrain).format()}`,
       );
-    if (d != dome)
-      liste.push(
+    else arrivees += t - terrain;
+    if (d < dome || (d > dome && !complet))
+      ecarts.push(
         `dôme : ${numeral(d).format()} ${NOM_UNITE[iD + 1]} au lieu de ${numeral(dome).format()}`,
       );
-    if (autres) liste.push(`${numeral(autres).format()} autre(s) unité(s) hors de la loge`);
-    return liste;
+    else arrivees += d - dome;
+    if (autres && !complet)
+      ecarts.push(`${numeral(autres).format()} autre(s) unité(s) hors de la loge`);
+    else arrivees += autres;
+    if (ecarts.length && arrivees) ecarts.push(PageArmee.libelleArrivees(arrivees));
+    return { ecarts, arrivees, terrain: t, dome: d };
   }
   /**
    * Déplacement en une ligne, pour le journal.

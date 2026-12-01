@@ -37,14 +37,18 @@ const page = creerPage(
    // dôme refusé ; loge refusée (« tout en loge » sans effet) ; moitié (le
    // premier déplacement n'en fait que la moitié) ; ponte (une JSN pondue
    // arrive en loge avant chaque requête, comme le journal du 09/11), seule ou
-   // avec rafale
+   // avec rafale ; ponte dôme (une JSN pondue arrive au dôme avant chaque
+   // requête, destination de ponte « Dôme ») ; ponte TdC (une SN arrive au TdC
+   // avant chaque déplacement) : journal de Vegas, 25 au 30/11/2026
    function installerServeur(etat, mode, postes) {
      let s = (window.serveur = { etat, mode, jeton: 0, requetes: [], derniere: "lecture", finAction: -1e9, prioritaires: [] }),
        lieu = { 1: "tdc", 2: "dome", 3: "loge" },
        copie = () => JSON.parse(JSON.stringify(s.etat)),
        reponse = (affiche, message) => pageArmee(affiche, "j" + ++s.jeton, message),
-       pondre = () => {
-         if (s.mode.includes("ponte")) s.etat.loge[0]++;
+       pondre = (deplacement) => {
+         if (s.mode.includes("ponte dôme")) s.etat.dome[0]++;
+         else if (s.mode.includes("ponte TdC")) s.etat.tdc[1] += deplacement ? 1 : 0;
+         else if (s.mode.includes("ponte")) s.etat.loge[0]++;
        },
        ignoree = () => {
          let rafale = s.mode.includes("rafale") && s.derniere == "action",
@@ -82,7 +86,7 @@ const page = creerPage(
      $.post = (url, d) => {
        horloge += 100;
        s.requetes.push(["POST", url, d]);
-       pondre();
+       pondre(true);
        let avant = copie(),
          k = Number(String(d.ChoixUnite).replace("unite", "")) - 1,
          n = s.requetes.filter((r) => r[0] == "POST").length,
@@ -477,5 +481,79 @@ describe("le replacement est annoncé au bloc « Mes attaques en cours », qui a
     expect(page.lire(`toasts.map((t) => t.text)`)).toEqual([
       "Votre armée est déjà placée correctement.",
     ]);
+  });
+});
+
+// Journal de Vegas (25 au 30/11/2026, armée inventée) : pontes dont la
+// destination est le dôme (JSN) ou le TdC (autre unité). Des unités arrivent
+// hors de la loge pendant le replacement : le déplacement vers le dôme
+// comptait « trop » et la suite s'arrêtait, TdC laissé vide.
+describe("unités arrivées hors de la loge pendant le replacement", () => {
+  beforeEach(() => page.lire(`localStorage.clear()`));
+  // une SN au dôme à l'ouverture : « tout en loge » d'abord ; pas assez de JSN
+  // pour les deux antisondes : 1 en TdC, toutes les autres au dôme
+  const VEGAS: Lieux = { tdc: [1, 0, 0], dome: [1857, 2, 0], loge: [0, 300, 0] };
+  const ARRIVEES = (n: number) => `${n} unité(s) arrivée(s) hors de la loge pendant le replacement`;
+
+  test("JSN pondues au dôme : le dôme en compte plus, la suite continue, le TdC reçoit son antisonde", async () => {
+    const r = await replacer("ponte dôme", VEGAS, 1, 5000);
+    expect(envois(r)).toEqual(["tout en loge", [3, 2, 1858], [2, 1, 1]]);
+    expect(r.toasts).toEqual([
+      [
+        "success",
+        `Armée replacée : 1 Jeune Soldate Naine en TdC, 1 859 Jeune Soldate Naine en dôme. ${ARRIVEES(2)} : une ponte vers le TdC ou le dôme ?`,
+      ],
+    ]);
+    expect(r.notes.map((n) => [n[0], n[2]])).toEqual([["info", `Armée placée, ${ARRIVEES(2)}`]]);
+    expect((r.armee as number[]).slice(0, 2)).toEqual([1, 1859]);
+  });
+
+  test("autre unité pondue au TdC : signalée comme arrivée, pas comme un échec du jeu", async () => {
+    const r = await replacer("ponte TdC", VEGAS, 1, 5000);
+    expect(envois(r)).toEqual(["tout en loge", [3, 2, 1858], [2, 1, 1]]);
+    expect(r.toasts).toEqual([
+      [
+        "success",
+        `Armée replacée : 1 Jeune Soldate Naine en TdC, 1 857 Jeune Soldate Naine en dôme. ${ARRIVEES(2)} : une ponte vers le TdC ou le dôme ?`,
+      ],
+    ]);
+    expect(r.notes.map((n) => n[0])).toEqual(["info"]);
+  });
+
+  test("déplacements ignorés et JSN pondues au dôme : ce qui manque est renvoyé, la suite va jusqu'au TdC", async () => {
+    const r = await replacer("rafale ponte dôme", VEGAS, 1, 5000);
+    expect(r.toasts[0]![0]).toBe("success");
+    expect((r.armee as number[])[0]).toBe(1);
+    expect(r.notes.map((n) => n[0])).toEqual(["info"]);
+    expect(envois(r).at(-1)).toEqual([2, 1, 1]);
+  });
+
+  test("bilan : un manque reste un écart ; un surplus ou une autre unité n'en est un que si un déplacement n'a pas été fait", () => {
+    const bilan = (lieux: Lieux, complet: boolean) =>
+      page.lire(`(() => {
+        let l = ${JSON.stringify(lieux)}, a = (u) => { let x = new Armee(); x.unite = u.concat(new Array(14 - u.length).fill(0)); return x; };
+        return PageArmee.ecartsPlacement({ tdc: a(l.tdc), dome: a(l.dome), loge: a(l.loge) }, 0, 1, 0, 1857, ${complet});
+      })()`);
+    expect(bilan({ tdc: [1, 1, 0], dome: [1860, 0, 0], loge: [0, 300, 0] }, true)).toEqual({
+      ecarts: [],
+      arrivees: 4,
+      terrain: 1,
+      dome: 1860,
+    });
+    expect(bilan({ tdc: [1, 1, 0], dome: [1860, 0, 0], loge: [0, 300, 0] }, false)).toEqual({
+      ecarts: [
+        "dôme : 1 860 Jeune Soldate Naine au lieu de 1 857",
+        "1 autre(s) unité(s) hors de la loge",
+      ],
+      arrivees: 0,
+      terrain: 1,
+      dome: 1860,
+    });
+    expect(bilan({ tdc: [0, 0, 0], dome: [1859, 0, 0], loge: [0, 300, 0] }, true)).toEqual({
+      ecarts: ["TdC : 0 Jeune Soldate Naine au lieu de 1", ARRIVEES(2)],
+      arrivees: 2,
+      terrain: 0,
+      dome: 1859,
+    });
   });
 });

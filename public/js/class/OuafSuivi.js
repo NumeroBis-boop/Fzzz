@@ -528,16 +528,59 @@ class OuafSuivi {
     return parJoueur;
   }
   /**
+   * Page Avances du site : les demandes d'avance de tous (demandesAvance) et
+   * la mienne (montant, 0 sans montant, null sans demande).
+   *
    * @static
-   * @method lireDemandesAvance
-   * @return {Promise<Map<string, number>>} voir demandesAvance
+   * @method avances
+   * @param {any} av réponse de /api/avances (ou de /api/avances/demande)
+   * @return {{demandes: Map<string, number>, maDemande: Number|null}}
    */
-  static lireDemandesAvance() {
+  static avances(av) {
+    let m = av && av.ma_demande;
+    return {
+      demandes: OuafSuivi.demandesAvance(av && av.demandes),
+      maDemande: m ? Number(m.montant) || 0 : null,
+    };
+  }
+  /**
+   * @static
+   * @method lireAvances
+   * @return {Promise<{demandes: Map<string, number>, maDemande: Number|null}>} voir avances
+   */
+  static lireAvances() {
     return OuafSuivi.connecter().then(() =>
-      OuafSuivi.requete("GET", "/api/avances").then((av) =>
-        OuafSuivi.demandesAvance(av && av.demandes),
-      ),
+      OuafSuivi.requete("GET", "/api/avances").then(OuafSuivi.avances),
     );
+  }
+  /**
+   * Publie ou retire ma demande d'avance, comme « Publier ma demande » et
+   * « Retirer ma demande » de la page Avances du site (même requête,
+   * relevée par le mainteneur le 01/12/2026), puis vérifie que le site
+   * l'a gardée : sa réponse est la page Avances.
+   *
+   * @static
+   * @method demanderAvance
+   * @param {Number|null} montant null : retirer la demande
+   * @return {Promise<{demandes: Map<string, number>, maDemande: Number|null}>} rejetée si le site ne l'a pas gardée
+   */
+  static demanderAvance(montant) {
+    let actif = montant != null;
+    return OuafSuivi.connecter()
+      .then(() =>
+        OuafSuivi.requete("PUT", "/api/avances/demande", { actif, montant: actif ? montant : 0 }),
+      )
+      .then((/** @type {any} */ av) =>
+        av && "ma_demande" in av ? av : OuafSuivi.requete("GET", "/api/avances"),
+      )
+      .then((/** @type {any} */ av) => {
+        let lu = OuafSuivi.avances(av);
+        if (actif ? lu.maDemande != montant : lu.maDemande != null)
+          throw new Error(
+            actif ? "le site n'a pas gardé la demande" : "le site n'a pas retiré la demande",
+          );
+        return lu;
+      });
   }
   /**
    * Lecture de « Mes convois » sur le site : reste à livrer par destinataire,

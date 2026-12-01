@@ -11,6 +11,7 @@ const page = creerPage(
     "js/class/Joueur.js",
     "js/class/ExportJoueurs.js",
     "js/class/OuafSuivi.js",
+    "js/class/ProfilConvois.js",
     "js/page/Alliance.js",
     "js/page/CommerceFzzz.js",
   ],

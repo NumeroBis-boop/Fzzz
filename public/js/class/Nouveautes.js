@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.163.0",
+    notes: [
+      "Convois, Récapitulatif : coche « Je ne souhaite pas recevoir de convois » et publie ou retire ta demande d'avance, directement sur le site de suivi. Une ligne « Total » donne ce qu'il te reste à livrer, et un bouton ajoute tous les membres de l'alliance d'un clic.",
+    ],
+  },
+  {
     version: "1.162.4",
     notes: [
       "Relevé des stats membres : la Naine d'Élite de la page Reine n'est plus confondue avec la Soldate Naine, ce qui bloquait le relevé de certains joueurs.",

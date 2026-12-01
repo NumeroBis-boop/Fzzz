@@ -1112,6 +1112,38 @@ class CommerceFzzz {
             : numeral(r).format();
         return enAvance ? `<span class='o_convoisReste'>${montant}</span> ${enAvance}` : montant;
       },
+      // somme des « Convoi à faire » du tableau ; ce que le site prévoit vers des
+      // membres non suivis est donné à part
+      total = () => {
+        if (provisoire()) return provisoire();
+        let suivisMin = new Set(suivis.map((p) => p.toLowerCase())),
+          dans = 0,
+          hors = 0,
+          horsNb = 0;
+        ouaf.restes.forEach((r, cle) => {
+          if (suivisMin.has(cle)) dans += r;
+          else if (r > 0) {
+            hors += r;
+            horsNb++;
+          }
+        });
+        return (
+          numeral(dans).format() +
+          (hors > 0
+            ? ` <span class='small o_convoisTotalHors' title='Convois prévus sur le site vers ${horsNb} membre(s) que ce tableau ne suit pas'>(+ ${numeral(hors).format()} non suivis)</span>`
+            : "")
+        );
+      },
+      erreurSite = (/** @type {any} */ e) =>
+        e.name == "permission"
+          ? "Accès au site de suivi non accordé (bouton « Autoriser l'accès » en envoyant un convoi au suivi)"
+          : e.name == "reseau"
+            ? OUAF_PANNE
+            : e.name == "session" || e.name == "identite"
+              ? e.message
+              : e.name == "code"
+                ? "Mot de passe du site de suivi à renseigner dans Préférences → Convois"
+                : "Site de suivi des convois : " + e.message,
       choix = () => {
         let libres = [...new Set([...Object.keys(connus), ...ouaf.membres])]
           .filter((p) => p && p != monProfil.pseudo && !suivis.includes(p))
@@ -1139,10 +1171,13 @@ class CommerceFzzz {
       // encadré à part, comme « Organiser un convoi » : bien distinct des convois en cours
       $bloc = $(`<div id='o_convoisMembres' class='boite_amelioration simulateur centre'>
           <div class='o_convoisMembresTitre'><span class='titre'>Récapitulatif</span></div>
+          <p class='o_convoisMoi'><label title='Case « Je ne souhaite pas recevoir de convois » de ton profil sur le site de suivi : les autres membres la voient'><input type='checkbox' id='o_convoisSansReceptionMoi' disabled> Je ne souhaite pas recevoir de convois</label> <span class='small o_convoisMoiEtat'>…</span></p>
+          <p class='o_convoisDemande'><span title='Comme « Demander une avance » de la page Avances du site de suivi : une indication pour les livreurs, sans effet sur les soldes ni sur les convois calculés'>Demande d&#39;avance :</span> <input type='text' inputmode='numeric' class='o_convoisDemandeMontant' placeholder='montant' size='11' disabled> <button type='button' class='o_button o_convoisDemander' disabled>Demander</button> <button type='button' class='o_button o_convoisRetirerDemande' disabled>Retirer ma demande</button> <span class='small o_convoisDemandeEtat'>…</span></p>
           <div class='o_convoisMembresDefile'><table class='o_convoisMembres o_maxWidth centre' cellspacing='0'>
             <thead><tr><th data-tri='joueur'>Joueur&nbsp;<span class='o_triIcone'></span></th><th data-tri='reste' title='Convoi restant à livrer (site de suivi)'>Convoi à faire&nbsp;<span class='o_triIcone'></span></th>${colonneStatut ? "<th title='⚠️ Plein ⚠️ : ne veut pas de convois (case du site de suivi) ; ✅ : en accepte ; (+avance) : a demandé une avance sur le site ; — : le site ne le dit pas'>Statut des stocks</th>" : ""}<th data-tri='trajet'>Temps de trajet&nbsp;<span class='o_triIcone'></span></th><th data-tri='retour' title='Horaire de retour d&#39;un convoi lancé maintenant'>Horaire de retour&nbsp;<span class='o_triIcone'></span></th><th></th></tr></thead>
             <tbody></tbody>
-            <tfoot><tr><td colspan='${colonneStatut ? 6 : 5}'><a href='#' id='o_convoisMembreAjouter'>+ Ajouter un membre à suivre</a><a href='#' class='o_convoisPositions' title='Relit les positions des membres de l&#39;alliance, comme « Charger / Actualiser » de la Carte (un nouveau membre, une fourmilière déplacée)'>Actualiser les positions</a></td></tr></tfoot>
+            <tfoot><tr class='o_convoisTotal'><td title='Total des convois restant à livrer aux membres du tableau (site de suivi), avances demandées non comprises'>Total</td><td class='o_convoisTotalMontant'></td>${colonneStatut ? "<td></td>" : ""}<td></td><td></td><td></td></tr>
+            <tr><td colspan='${colonneStatut ? 6 : 5}'><a href='#' id='o_convoisMembreAjouter'>+ Ajouter un membre à suivre</a><a href='#' id='o_convoisMembresTous' title='Ajoute d&#39;un coup tous les membres de l&#39;alliance (page Membres du jeu, lue au clic)'>+ Ajouter tous les membres</a><a href='#' class='o_convoisPositions' title='Relit les positions des membres de l&#39;alliance, comme « Charger / Actualiser » de la Carte (un nouveau membre, une fourmilière déplacée)'>Actualiser les positions</a></td></tr></tfoot>
           </table></div>
           ${Object.keys(connus).length ? "" : "<p class='small o_convoisPositionsInconnues'>Positions des membres inconnues : « Actualiser les positions » en bas de ce tableau.</p>"}
           <p class='o_convoisLienOuaf'><a href='${Utils.echapper(OuafSuivi.site().url)}' target='_blank' rel='noopener' title='Ouvre le site de suivi, connecté avec le mot de passe enregistré (Préférences → Convois)'>Ouvrir le site de suivi des convois</a></p>
@@ -1205,6 +1240,7 @@ class CommerceFzzz {
         $bloc
           .find("tbody")
           .html(ordonnes().map(ligne).join("") + Array(vides).fill(ligne("")).join(""));
+        $bloc.find(".o_convoisTotalMontant").html(total());
         icones();
         majPositions();
       };
@@ -1287,6 +1323,150 @@ class CommerceFzzz {
       if ($bloc.find(".o_convoisMembreVide").length) return;
       $bloc.find("tbody").append(ligne(""));
     });
+    // membres de l'alliance lus au clic (règles s5), moi et ceux déjà suivis exceptés
+    $bloc.find("#o_convoisMembresTous").on("click", (e) => {
+      e.preventDefault();
+      let $lien = $(e.currentTarget);
+      if ($lien.hasClass("o_enCours")) return;
+      $lien.addClass("o_enCours").text("Lecture des membres…");
+      PartageChasses.tdcMembres(true)
+        .then((tdc) => {
+          let membres = Object.keys(tdc || {});
+          if (!membres.length) throw new Error("liste des membres illisible");
+          let moi = String(monProfil.pseudo || "").toLowerCase(),
+            deja = new Set(suivis.map((p) => p.toLowerCase())),
+            nouveaux = membres
+              .filter((p) => p && p.toLowerCase() != moi && !deja.has(p.toLowerCase()))
+              .sort((a, b) => a.localeCompare(b, "fr", { sensitivity: "base" }));
+          if (!nouveaux.length) return;
+          $bloc.find(".o_convoisMembreVide").remove();
+          suivis.push(...nouveaux);
+          enregistrer();
+          afficher();
+        })
+        .catch((err) =>
+          $.toast({
+            ...TOAST_ERROR,
+            text: `Membres non ajoutés : ${Utils.echapper((err && err.message) || "lecture impossible")}`,
+          }),
+        )
+        .then(() => $lien.removeClass("o_enCours").text("+ Ajouter tous les membres"));
+    });
+    // case de mon profil sur le site : cochée ou décochée au clic seulement
+    let $moi = $bloc.find("#o_convoisSansReceptionMoi"),
+      etatMoi = (texte, classe = "", titre = "") =>
+        $bloc
+          .find(".o_convoisMoiEtat")
+          .text(texte)
+          .attr("title", titre)
+          .removeClass("o_convoisMoiOk o_convoisMoiErreur")
+          .addClass(classe);
+    $moi.on("change", () => {
+      let voulu = $moi.prop("checked");
+      $moi.prop("disabled", true);
+      etatMoi("enregistrement…");
+      ProfilConvois.choisirSansReception(voulu)
+        .then(
+          (garde) => {
+            $moi.prop("checked", garde);
+            etatMoi("enregistré sur le site", "o_convoisMoiOk");
+            Journal.info(
+              "Suivi des convois",
+              `« Je ne souhaite pas recevoir de convois » ${garde ? "cochée" : "décochée"} sur le site`,
+            );
+          },
+          (err) => {
+            $moi.prop("checked", !voulu);
+            etatMoi(`non enregistré : ${erreurSite(err)}`, "o_convoisMoiErreur");
+            Journal[
+              ["session", "code", "reseau", "permission"].includes(err && err.name)
+                ? "info"
+                : "erreur"
+            ](
+              "Suivi des convois",
+              "« Je ne souhaite pas recevoir de convois » non enregistrée sur le site",
+              err && err.message,
+            );
+          },
+        )
+        .then(() => $moi.prop("disabled", false));
+    });
+    // ma demande d'avance sur le site : lue avec les autres, publiée ou retirée au clic
+    let $demande = $bloc.find(".o_convoisDemande"),
+      maDemande = null,
+      etatDemande = (texte, classe = "", titre = "") =>
+        $demande
+          .find(".o_convoisDemandeEtat")
+          .text(texte)
+          .attr("title", titre)
+          .removeClass("o_convoisMoiOk o_convoisMoiErreur")
+          .addClass(classe),
+      majDemande = (/** @type {Number|null} */ montant, message = "", classe = "") => {
+        maDemande = montant;
+        $demande.find("input, button").prop("disabled", false);
+        $demande.find(".o_convoisRetirerDemande").prop("disabled", montant == null);
+        if (montant) $demande.find(".o_convoisDemandeMontant").val(numeral(montant).format());
+        etatDemande(
+          message ||
+            (montant == null
+              ? "aucune demande en cours"
+              : `en cours : ${montant ? numeral(montant).format() : "sans montant"}`),
+          classe,
+        );
+      },
+      envoyerDemande = (/** @type {Number|null} */ montant) => {
+        $demande.find("input, button").prop("disabled", true);
+        etatDemande("envoi…");
+        OuafSuivi.demanderAvance(montant).then(
+          (r) => {
+            ouaf.avances = r.demandes;
+            afficher();
+            majDemande(
+              r.maDemande,
+              montant == null
+                ? "demande retirée du site"
+                : `demande de ${numeral(r.maDemande).format()} publiée sur le site`,
+              "o_convoisMoiOk",
+            );
+            Journal.info(
+              "Suivi des convois",
+              montant == null
+                ? "demande d'avance retirée"
+                : `demande d'avance de ${montant} publiée`,
+            );
+          },
+          (err) => {
+            majDemande(maDemande, `non enregistrée : ${erreurSite(err)}`, "o_convoisMoiErreur");
+            Journal[
+              ["session", "code", "reseau", "permission"].includes(err && err.name)
+                ? "info"
+                : "erreur"
+            ](
+              "Suivi des convois",
+              `demande d'avance non ${montant == null ? "retirée" : "publiée"}`,
+              err && err.message,
+            );
+          },
+        );
+      },
+      demander = () => {
+        // \s couvre aussi les espaces insécables (« 1 000 » écrit à la française)
+        let texte = String($demande.find(".o_convoisDemandeMontant").val() || "").replace(
+            /\s/g,
+            "",
+          ),
+          montant = /^\d+$/.test(texte) ? parseInt(texte, 10) : NaN;
+        if (!(montant > 0)) etatDemande("montant à indiquer (nombre entier)", "o_convoisMoiErreur");
+        else envoyerDemande(montant);
+      };
+    $demande.on("click", ".o_convoisDemander", demander);
+    $demande.on("keydown", ".o_convoisDemandeMontant", (e) => {
+      if (e.key == "Enter") {
+        e.preventDefault();
+        demander();
+      }
+    });
+    $demande.on("click", ".o_convoisRetirerDemande", () => envoyerDemande(null));
     // positions relues au clic seulement (règles s5), comme le bouton de la Carte
     $bloc.on("click", ".o_convoisPositions", (e) => {
       e.preventDefault();
@@ -1329,46 +1509,53 @@ class CommerceFzzz {
     // reste à livrer et demandes d'avance : une lecture du site à l'ouverture de
     // la page, puis après chaque convoi que le joueur y enregistre
     // (EVENEMENT_CONVOI_ENREGISTRE) ; sans les demandes, le reste s'affiche quand même
-    let lireSite = () =>
-      OuafSuivi.lireCode().then((code) => {
-        if (!code) {
-          ouaf.etat = "code";
-          return afficher();
-        }
-        OuafSuivi.lireDemandesAvance().then(
-          (avances) => {
-            ouaf.avances = avances;
-            afficher();
-          },
-          (e) => Journal.info("Convois", "demandes d'avance du site non lues", e && e.message),
-        );
-        return OuafSuivi.mesConvois().then(
-          (r) => {
-            Object.assign(ouaf, {
-              etat: "ok",
-              restes: r.restes,
-              membres: r.membres,
-              sansReception: r.sansReception,
-            });
-            afficher();
-          },
-          (e) => {
-            Object.assign(ouaf, {
-              etat: "erreur",
-              erreur:
-                e.name == "permission"
-                  ? "Accès au site de suivi non accordé (bouton « Autoriser l'accès » en envoyant un convoi au suivi)"
-                  : e.name == "reseau"
-                    ? OUAF_PANNE
-                    : e.name == "session"
-                      ? e.message
-                      : "Site de suivi des convois : " + e.message,
-            });
-            afficher();
-            CommerceFzzz.signalerSuiviOuaf(ouaf.erreur);
-          },
-        );
-      });
+    let lue = false,
+      lireSite = () =>
+        OuafSuivi.lireCode().then((code) => {
+          if (!code) {
+            ouaf.etat = "code";
+            etatMoi("—", "", erreurSite({ name: "code" }));
+            etatDemande("—", "", erreurSite({ name: "code" }));
+            return afficher();
+          }
+          if (!lue) {
+            lue = true;
+            ProfilConvois.sansReception().then(
+              (v) => {
+                $moi.prop({ checked: v, disabled: false });
+                etatMoi("");
+              },
+              (e) => etatMoi("?", "", erreurSite(e)),
+            );
+          }
+          OuafSuivi.lireAvances().then(
+            (r) => {
+              ouaf.avances = r.demandes;
+              afficher();
+              majDemande(r.maDemande);
+            },
+            (e) => {
+              Journal.info("Convois", "demandes d'avance du site non lues", e && e.message);
+              etatDemande("?", "", erreurSite(e));
+            },
+          );
+          return OuafSuivi.mesConvois().then(
+            (r) => {
+              Object.assign(ouaf, {
+                etat: "ok",
+                restes: r.restes,
+                membres: r.membres,
+                sansReception: r.sansReception,
+              });
+              afficher();
+            },
+            (e) => {
+              Object.assign(ouaf, { etat: "erreur", erreur: erreurSite(e) });
+              afficher();
+              CommerceFzzz.signalerSuiviOuaf(ouaf.erreur);
+            },
+          );
+        });
     lireSite();
     $(document).on(EVENEMENT_CONVOI_ENREGISTRE, () => lireSite());
   }

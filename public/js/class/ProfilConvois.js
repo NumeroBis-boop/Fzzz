@@ -32,7 +32,8 @@ const NOMS_PROFIL_CONVOIS = {
  * 19/11/2026). Seulement vers le site des réglages de l'alliance accepté par
  * le joueur, avec le mot de passe enregistré dans ce navigateur, et dans le
  * profil de ce pseudo ; la case « Je ne souhaite pas recevoir de convois » du
- * site est renvoyée telle qu'il la donne.
+ * site est renvoyée telle qu'il la donne : seul le clic du joueur sur la case
+ * du Récapitulatif de la page Convois la change (choisirSansReception).
  *
  * Règles s5 : tout part d'une page ouverte par le joueur ; aucune minuterie,
  * aucune requête répétée.
@@ -254,6 +255,48 @@ class ProfilConvois {
           throw new Error("profil du site illisible : rien n'y est modifié");
         return profil;
       });
+  }
+  /**
+   * Case « Je ne souhaite pas recevoir de convois » de mon profil sur le site.
+   *
+   * @static
+   * @method sansReception
+   * @return {Promise<Boolean>} rejetée comme lireProfil()
+   */
+  static sansReception() {
+    return ProfilConvois.lireProfil().then((profil) => Boolean(profil.sans_reception));
+  }
+  /**
+   * Coche ou décoche « Je ne souhaite pas recevoir de convois » sur le site,
+   * comme sa page « Mon profil » : le profil relu est renvoyé tel quel, cette
+   * seule case changée, puis l'état gardé par le site est vérifié.
+   *
+   * @static
+   * @method choisirSansReception
+   * @param {Boolean} choix
+   * @return {Promise<Boolean>} le choix, gardé par le site ; rejetée sinon
+   */
+  static choisirSansReception(choix) {
+    return ProfilConvois.lireProfil().then((profil) => {
+      if (Boolean(profil.sans_reception) == choix) return choix;
+      return OuafSuivi.requete("PUT", "/api/profil", {
+        ...Object.fromEntries(
+          Object.keys(CHAMPS_PROFIL_CONVOIS).map((c) => [
+            c,
+            profil[c] == null ? "" : String(profil[c]),
+          ]),
+        ),
+        sans_reception: choix,
+      })
+        .then((/** @type {any} */ garde) =>
+          garde && "sans_reception" in garde ? garde : ProfilConvois.lireProfil(),
+        )
+        .then((/** @type {any} */ garde) => {
+          if (Boolean(garde.sans_reception) != choix)
+            throw new Error("le site n'a pas gardé ce choix");
+          return choix;
+        });
+    });
   }
   /**
    * Écrit les valeurs dans le profil du site, comme « Enregistrer » sur sa

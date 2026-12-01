@@ -3227,8 +3227,17 @@ html:not(.o_desactivee):not(.o_originePage)
 .o_convoisTotalHors {
   font-weight: normal;
 }
+/* liens du pied : à la ligne plutôt qu'élargir le tableau (téléphone) */
+.o_convoisMembres tfoot td[colspan] {
+  white-space: normal;
+}
+#o_convoisMembreAjouter,
 #o_convoisMembresTous {
-  margin-left: 12px;
+  display: inline-block;
+  white-space: nowrap;
+}
+#o_convoisMembreAjouter {
+  margin-right: 12px;
 }
 .o_convoisMoi {
   margin: 0 0 6px;

@@ -6,7 +6,10 @@ import { creerPage } from "./harnais";
  * - case « Je ne souhaite pas recevoir de convois », celle de « Mon profil » sur
  *   le site de suivi, lue à l'ouverture et écrite au clic (PUT /api/profil avec
  *   les autres champs du profil renvoyés tels quels) ;
- * - ligne « Total » de la colonne « Convoi à faire » (ce que je dois encore livrer) ;
+ * - ligne « Total » de la colonne « Convoi à faire » : le total de « Mes convois »
+ *   du site, à livrer ou, en négatif, à recevoir (02/12/2026) ;
+ * - en négatif dans « Convoi à faire », ce qu'un membre doit encore me livrer
+ *   (`receptions` de /api/mes, forme relevée le 02/12/2026) ;
  * - « + Ajouter tous les membres » : les membres de l'alliance lus au clic sur
  *   la page Membres du jeu, caché quand cette liste est toute suivie ;
  *   « − Retirer tous les membres », toujours là (02/12/2026).
@@ -70,6 +73,7 @@ async function ouvrir({
   suivis = ["Alpha", "Bravo", "Charlie"],
   liste = null as object | null,
   confirme = true,
+  mes = MES as object,
 } = {}) {
   lire(`(() => {
     localStorage.clear();
@@ -101,7 +105,7 @@ async function ouvrir({
     OuafSuivi.connecter = () => Promise.resolve();
     OuafSuivi.requete = (methode, chemin, corps) => {
       requetes.push(methode + " " + chemin);
-      if (chemin == "/api/mes") return Promise.resolve(${JSON.stringify(MES)});
+      if (chemin == "/api/mes") return Promise.resolve(${JSON.stringify(mes)});
       if (chemin == "/api/avances") return Promise.resolve(avancesSite());
       if (chemin == "/api/avances/demande" && methode == "PUT") {
         envoisDemande.push(corps);
@@ -218,20 +222,19 @@ describe("case « Je ne souhaite pas recevoir de convois »", () => {
 });
 
 describe("ligne « Total » de la colonne « Convoi à faire »", () => {
-  test("somme des membres suivis ; ce que le site prévoit vers d'autres membres, à part", async () => {
+  test("sans « totaux » du site : la somme de toutes ses lignes, membres du tableau ou non", async () => {
     await ouvrir();
-    // Alpha 5 000 + Bravo 2 500 (Charlie : aucun convoi prévu) ; Echo 700, non suivi
-    expect(texte("#o_convoisMembres .o_convoisTotalMontant")).toBe(
-      `${nombre(7500)} (+ ${nombre(700)} non suivis)`,
-    );
+    // Alpha 5 000 + Bravo 2 500 + Echo 700 (non suivi) ; Charlie : aucun convoi prévu
+    expect(texte("#o_convoisMembres .o_convoisTotalMontant")).toBe(nombre(8200));
   });
 
-  test("tous suivis : la somme seule ; suit chaque ajout ou retrait", async () => {
-    await ouvrir();
+  test("total du site (« totaux.restant ») : ce montant, quels que soient les membres du tableau", async () => {
+    await ouvrir({
+      mes: { ...MES, totaux: { lignes: 3, faits: 0, demande: 9200, envoye: 1000, restant: 9100 } },
+    });
+    expect(texte("#o_convoisMembres .o_convoisTotalMontant")).toBe(nombre(9100));
     lire(`$("#o_convoisMembres tr[data-pseudo='Bravo'] .o_convoisMembreRetirer").trigger("click")`);
-    expect(texte("#o_convoisMembres .o_convoisTotalMontant")).toBe(
-      `${nombre(5000)} (+ ${nombre(3200)} non suivis)`,
-    );
+    expect(texte("#o_convoisMembres .o_convoisTotalMontant")).toBe(nombre(9100));
   });
 
   test("site pas lu (sans mot de passe) : le même « — » que la colonne", async () => {
@@ -346,10 +349,8 @@ describe("« + Ajouter tous les membres » caché quand tous sont suivis ; « �
       affiche("#o_convoisMembresRetirer"),
       actif(),
     ]).toEqual([true, true, false]);
-    // ce que le site prévoit passe en « non suivis »
-    expect(texte("#o_convoisMembres .o_convoisTotalMontant")).toBe(
-      `0 (+ ${nombre(8200)} non suivis)`,
-    );
+    // le total est celui du site, pas celui du tableau
+    expect(texte("#o_convoisMembres .o_convoisTotalMontant")).toBe(nombre(8200));
   });
 
   test("« Retirer tous » refusé à la confirmation : rien ne change", async () => {
@@ -363,6 +364,104 @@ describe("« + Ajouter tous les membres » caché quand tous sont suivis ; « �
     expect([affiche("#o_convoisMembresRetirer"), actif()]).toEqual([true, false]);
     lire(`$("#o_convoisMembresRetirer").trigger("click")`);
     expect(lire(`confirmations`)).toEqual([]);
+  });
+});
+
+describe("convois à recevoir : en négatif dans « Convoi à faire »", () => {
+  // joueur qui n'a rien à envoyer : le site donne « Tes convois à recevoir »
+  // (forme relevée le 02/12/2026 ; joueurs et montants inventés)
+  const RECOIT = {
+    lignes: [],
+    receptions: [
+      {
+        de: "Alpha",
+        vers: "Moi",
+        demande: 5000,
+        envoye: 1200,
+        sans_reception: false,
+        restant: 3800,
+        etat: "À recevoir",
+      },
+      {
+        de: "Bravo",
+        vers: "Moi",
+        demande: 3000,
+        envoye: 3000,
+        sans_reception: false,
+        restant: 0,
+        etat: "reçu",
+      },
+      {
+        de: "Echo",
+        vers: "Moi",
+        demande: 900,
+        envoye: 0,
+        sans_reception: false,
+        restant: 900,
+        etat: "À recevoir",
+      },
+    ],
+    totaux: { lignes: 3, faits: 1, demande: 8900, envoye: 4200, restant: 4700 },
+    membres: ["Alpha", "Bravo", "Charlie", "Echo", "Moi"],
+    mode: "receptions",
+    lecture_seule: true,
+    pseudo: "Moi",
+  };
+  const cellule = (p: string) => texte(`#o_convoisMembres tr[data-pseudo='${p}'] td:eq(1)`);
+
+  test("reste à recevoir de chacun en négatif, 0 quand tout est reçu, « — » sans convoi prévu", async () => {
+    await ouvrir({ mes: RECOIT });
+    expect(cellule("Alpha")).toBe(lire(`numeral(-3800).format()`));
+    // Bravo a aussi demandé une avance : affichée comme avant
+    expect(cellule("Bravo")).toBe(`0 (+${nombre(500)})`);
+    expect(cellule("Charlie")).toBe("—");
+    // pas un lien : rien à envoyer à Alpha
+    expect(
+      lire<number>(`$("#o_convoisMembres tr[data-pseudo='Alpha'] .o_convoisMembreMontant").length`),
+    ).toBe(0);
+    expect(
+      lire<string>(
+        `$("#o_convoisMembres tr[data-pseudo='Alpha'] .o_convoisARecevoir").attr("title")`,
+      ),
+    ).toBe(`Alpha doit encore te livrer ${nombre(3800)}`);
+  });
+
+  test("Total : le total du site en négatif, Echo (hors tableau) compris", async () => {
+    await ouvrir({ mes: RECOIT });
+    expect(texte("#o_convoisMembres .o_convoisTotalMontant")).toBe(lire(`numeral(-4700).format()`));
+  });
+
+  test("sans « totaux » : la somme des réceptions, en négatif", async () => {
+    await ouvrir({ mes: { ...RECOIT, totaux: undefined } });
+    expect(texte("#o_convoisMembres .o_convoisTotalMontant")).toBe(lire(`numeral(-4700).format()`));
+  });
+
+  test("tri de la colonne : à livrer moins à recevoir, « — » en bas", async () => {
+    await ouvrir({ mes: RECOIT });
+    const ordre = () =>
+      lire<string[]>(
+        `$("#o_convoisMembres tbody tr[data-pseudo]").map((i, tr) => $(tr).data("pseudo")).get()`,
+      );
+    lire(`$("#o_convoisMembres th[data-tri='reste'] .o_triIcone").trigger("click")`);
+    expect(ordre()).toEqual(["Alpha", "Bravo", "Charlie"]);
+    // décroissant : 0 avant −3 800
+    lire(`$("#o_convoisMembres th[data-tri='reste'] .o_triIcone").trigger("click")`);
+    expect(ordre()).toEqual(["Bravo", "Alpha", "Charlie"]);
+  });
+
+  test("total du site : négatif quand le joueur reçoit, même sans le champ « mode »", () => {
+    const total = (mes: object) => lire<number>(`OuafSuivi.totalSite(${JSON.stringify(mes)})`);
+    const { mode, ...sansMode } = RECOIT;
+    expect(total(sansMode)).toBe(-4700);
+    expect(total({ ...sansMode, totaux: undefined })).toBe(-4700);
+    expect(total({ lignes: [], receptions: [], totaux: { restant: 0 } })).toBe(0);
+    expect(total({ ...MES, totaux: { restant: 9100 } })).toBe(9100);
+  });
+
+  test("joueur qui envoie : rien ne change (aucun montant négatif)", async () => {
+    await ouvrir();
+    expect(lire<number>(`$("#o_convoisMembres .o_convoisARecevoir").length`)).toBe(0);
+    expect(cellule("Alpha")).toBe(nombre(5000));
   });
 });
 

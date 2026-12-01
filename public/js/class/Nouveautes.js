@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.163.4",
+    notes: [
+      "Convois, Récapitulatif : si tu reçois des convois, « Convoi à faire » montre en négatif ce que chaque membre doit encore te livrer. La ligne « Total » donne le total du site de suivi, à livrer ou à recevoir, quels que soient les membres affichés.",
+    ],
+  },
+  {
     version: "1.163.3",
     notes: [
       "Convois, Récapitulatif : « − Retirer tous les membres » vide le tableau d'un coup, et « + Ajouter tous les membres » disparaît quand tous les membres lus à son dernier clic sont déjà suivis.",

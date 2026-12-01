@@ -315,7 +315,7 @@ describe("bloc « rentabilité de l'étable » sans Compte+ (mainteneur, 21/11/2
   // capture d'un joueur sans Compte+ : « Reine.php illisible … ouvrières en convoi non comptées »
   test("ouvrières présentes + celles des convois en cours ÷ ce que porte une ouvrière, avec la page Convois lue à l'ouverture", async () => {
     lire(
-      `history.replaceState(null, "", "/construction.php"); DelaiRessources.pageConvois().catch(() => {})`,
+      `history.replaceState(null, "", "/construction.php"); DelaiRessources.chargerConvois().catch(() => {})`,
     );
     const o = await lire(`Utils.ouvrieresTotales()`);
     expect(o).toEqual({ total: OUVRIERES, reine: false, convois: true });

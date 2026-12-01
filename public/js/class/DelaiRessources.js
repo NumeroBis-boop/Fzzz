@@ -318,13 +318,12 @@ class DelaiRessources {
   static _notes(resultats, etat) {
     if (!resultats.some((r) => r && r.manque > 0 && !r.trop)) return [];
     let notes = [],
-      lecture = DelaiRessources._convois,
-      source = lecture.forum ? "Convois du forum" : "Page Convois",
-      gardes = lecture.forum ? "ceux de la dernière lecture" : "convois de ta dernière visite";
-    if (lecture.etat == "lecture") notes.push(`${source} en cours de lecture : ${gardes}.`);
+      lecture = DelaiRessources._convois;
+    if (lecture.etat == "lecture")
+      notes.push("Page Convois en cours de lecture : convois de ta dernière visite.");
     else if (lecture.etat == "echec")
       notes.push(
-        `${source} pas ${lecture.forum ? "relus" : "relue"} (${Utils.echapper(lecture.raison || "")}) : ${gardes}.`,
+        `Page Convois pas relue (${Utils.echapper(lecture.raison || "")}) : convois de ta dernière visite.`,
       );
     else if (Entrepots.convoisIllisibles > 1)
       notes.push(
@@ -412,33 +411,13 @@ class DelaiRessources {
     });
   }
   /**
-   * Convois qui arrivent : la page Convois avec le Compte+, sinon le sujet
-   * commun des convois du forum (le jeu ne les montre qu'avec le Compte+).
+   * Lit la page Convois.
    *
    * @static
    * @method chargerConvois
    * @return {Promise<Array<{de: String, t: Number, q: Array<Number>}>>} convois qui arrivent
    */
   static chargerConvois() {
-    if (!Utils.comptePlus)
-      return Promise.resolve(ConvoisForum.recus()).catch((/** @type {any} */ e) => {
-        throw new Error(
-          e && e.message == "absente"
-            ? `section « ${FORUM_SECTIONS_CHASSES[0]} » introuvable`
-            : (e && e.message) || "forum illisible",
-        );
-      });
-    return DelaiRessources._lirePageConvois().then(($page) =>
-      Entrepots.lireConvois($page, Horloge.maintenant()),
-    );
-  }
-  /**
-   * @private
-   * @static
-   * @method _lirePageConvois
-   * @return {Promise<any>} la page Convois (jQuery) ; rejetée si elle est illisible
-   */
-  static _lirePageConvois() {
     DelaiRessources._pageConvois = Promise.resolve(
       $.ajax({ url: "/commerce.php", timeout: MS_LECTURE_CONVOIS }),
     ).then(
@@ -456,18 +435,21 @@ class DelaiRessources {
         );
       },
     );
-    return DelaiRessources._pageConvois;
+    return DelaiRessources._pageConvois.then(($page) =>
+      Entrepots.lireConvois($page, Horloge.maintenant()),
+    );
   }
   /**
    * Page Convois de cette page : celle que chargerConvois a lue à l'ouverture
-   * de Construction ou Laboratoire (avec le Compte+), sinon lue maintenant.
+   * de Construction ou Laboratoire, sinon lue maintenant.
    *
    * @static
    * @method pageConvois
    * @return {Promise<any>} la page (jQuery) ; rejetée si elle est illisible
    */
   static pageConvois() {
-    return DelaiRessources._pageConvois || DelaiRessources._lirePageConvois();
+    if (!DelaiRessources._pageConvois) DelaiRessources.chargerConvois().catch(() => {});
+    return /** @type {Promise<any>} */ (DelaiRessources._pageConvois);
   }
   /**
    * Relit la page Convois et pose l'info-bulle sur le coût de chaque bâtiment
@@ -484,24 +466,16 @@ class DelaiRessources {
     );
     if (!$cellules.length) return Promise.resolve();
     DelaiRessources._ouverture = Horloge.maintenant();
-    DelaiRessources._convois = { etat: "lecture", raison: "", forum: !Utils.comptePlus };
+    DelaiRessources._convois = { etat: "lecture", raison: "" };
     let lecture = DelaiRessources.chargerConvois().then(
       (liste) => {
-        DelaiRessources._convois = { ...DelaiRessources._convois, etat: "lu", raison: "" };
+        DelaiRessources._convois = { etat: "lu", raison: "" };
         Entrepots.garderConvois(liste, Horloge.maintenant());
         DelaiRessources._rafraichir();
       },
       (e) => {
-        DelaiRessources._convois = {
-          ...DelaiRessources._convois,
-          etat: "echec",
-          raison: String((e && e.message) || e),
-        };
-        Journal.info(
-          JOURNAL_DELAI,
-          DelaiRessources._convois.forum ? "convois du forum non relus" : "page Convois non relue",
-          DelaiRessources._convois.raison,
-        );
+        DelaiRessources._convois = { etat: "echec", raison: String((e && e.message) || e) };
+        Journal.info(JOURNAL_DELAI, "page Convois non relue", DelaiRessources._convois.raison);
         DelaiRessources._rafraichir();
       },
     );
@@ -598,7 +572,7 @@ class DelaiRessources {
 }
 /** heure d'ouverture de la page : stock de la page et départ du calcul */
 DelaiRessources._ouverture = /** @type {Number|null} */ (null);
-/** lecture des convois qui arrivent : lecture, lu ou echec (raison) ; forum : sans Compte+ */
-DelaiRessources._convois = { etat: "lecture", raison: "", forum: false };
+/** lecture de la page Convois : lecture, lu ou echec (raison) */
+DelaiRessources._convois = { etat: "lecture", raison: "" };
 /** page Convois lue à l'ouverture (jQuery), partagée avec le bloc de rentabilité de l'étable */
 DelaiRessources._pageConvois = /** @type {Promise<any>|null} */ (null);

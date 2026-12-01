@@ -22,11 +22,12 @@ class PageCommerce {
    */
   executer() {
     // convois qui arrivent, pour les entrepôts (encart, Construction,
-    // Laboratoire) : lus avant que le suivi ne déplace les lignes ; sans
-    // Compte+, le jeu ne les montre pas et ceux lus dans le forum restent
+    // Laboratoire) : lus avant que le suivi ne déplace les lignes
     try {
-      let recus = Entrepots.lireConvois($(document), Horloge.maintenant());
-      if (Utils.comptePlus || recus.length) Entrepots.garderConvois(recus, Horloge.maintenant());
+      Entrepots.garderConvois(
+        Entrepots.lireConvois($(document), Horloge.maintenant()),
+        Horloge.maintenant(),
+      );
     } catch (e) {
       console.error(`[${NOM_EXTENSION}] convois qui arrivent non lus`, e);
     }

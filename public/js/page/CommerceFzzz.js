@@ -206,9 +206,8 @@ class CommerceFzzz {
       });
   }
   /**
-   * Devant chaque convoi envoyé, son état d'après le forum de l'alliance (ma
-   * réponse du sujet commun des convois), seule référence : « ✅ Enregistré »
-   * s'il y est noté avec sa répartition, sinon
+   * Devant chaque convoi envoyé, son état d'après le sujet « Convois » du forum
+   * de l'alliance, seule référence : « ✅ Enregistré » s'il y est noté, sinon
    * un bouton « 📤 Envoyer au suivi », qui le transmet au site de suivi puis le
    * note dans le sujet. Transmis mais pas noté (écriture du forum en échec) :
    * bouton « 📝 Noter dans le forum », qui ne renvoie rien au site. Le mot de
@@ -394,7 +393,7 @@ class CommerceFzzz {
         );
       };
     convois.forEach((c) => etatLigne(c, "verif"));
-    // état lu dans le forum seulement, jamais sur le site de suivi
+    // état lu dans le sujet « Convois » du forum seulement, jamais sur le site de suivi
     ConvoisForum.notes().then(
       (notes) => {
         ConvoisForum.trouves(convois, notes).forEach((note, c) => notees.set(c, note));

@@ -65,12 +65,6 @@ describe("convois qui arrivent, gardés à chaque visite de la page Convois", ()
     expect(lire(`Entrepots.convoisGardes()`)).toEqual([]);
   });
 
-  test("sans Compte+, page sans convoi qui arrive : ceux lus dans le forum restent", () => {
-    lire(`Entrepots.garderConvois([{ de: "Alpha", t: heure + ${H}, q: [0, 500] }], heure)`);
-    ouvrir(LIVRER, false);
-    expect(lire(`Entrepots.convoisGardes()`)).toEqual([{ de: "Alpha", t: HEURE + H, q: [0, 500] }]);
-  });
-
   test("gardés par joueur : un autre compte du même navigateur n'en hérite pas", () => {
     ouvrir(RECEVOIR, true);
     lire(`monProfil.pseudo = "Autre";`);

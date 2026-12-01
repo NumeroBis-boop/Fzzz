@@ -52,13 +52,11 @@ const DUREE_CACHE_FORUM = 60000;
 const CLE_SUJETS_GARDES = "fzzz_sujetsGardes";
 const DUREE_SUJETS_GARDES = 24 * 3600 * 1000;
 // sujets communs à l'alliance, un par type, créés à la main : une réponse par
-// joueur, ses floods, ses chasses ou ses convois en cours (ConvoisForum),
-// postée puis modifiée par son extension ; l'affichage lit un sujet au lieu
-// d'un par joueur
+// joueur, ses floods ou ses chasses en cours, postée puis modifiée par son
+// extension ; l'affichage lit un sujet au lieu d'un par joueur
 const SUJETS_COMMUNS = {
   Floods: "BDD générale flood - NE RIEN ÉCRIRE",
   Chasses: "BDD générale chasse - NE RIEN ÉCRIRE",
-  Convois: "BDD générale convoi - NE RIEN ÉCRIRE",
 };
 // un message du forum est coupé au-delà d'une taille maximale (relevé du
 // 13/11/2026 : 63 253 caractères gardés, 65 484 octets) : au-delà de ce seuil
@@ -67,11 +65,7 @@ const COMMUN_MAX_CARACTERES = 40000;
 // entrées à venir gardées dans une réponse (les plus proches)
 const COMMUN_MAX_ENTREES = 100;
 // un message ne peut pas être vide : ma réponse sans entrée à venir
-const MESSAGE_VIDE = {
-  Floods: "Aucun flood en cours.",
-  Chasses: "Aucune chasse en cours.",
-  Convois: "Aucun convoi en cours.",
-};
+const MESSAGE_VIDE = { Floods: "Aucun flood en cours.", Chasses: "Aucune chasse en cours." };
 
 /**
  * Partage des chasses et des floods avec l'alliance, stocké dans son forum
@@ -79,7 +73,7 @@ const MESSAGE_VIDE = {
  * communs (SUJETS_COMMUNS), une réponse par joueur avec ses entrées en cours,
  * une ligne par entrée ; chaque partage modifie la réponse du joueur (fusion
  * sans doublon), que lui seul écrit ; les entrées passées en sont retirées,
- * sans historique. Les convois ont leur sujet commun, écrit par ConvoisForum.
+ * sans historique. Les convois restent dans « Convois | pseudo » (ConvoisForum).
  *
  * Requêtes : au clic sur Partager, au chargement de page qui suit un envoi
  * « + partager » ou l'annulation d'un flood partagé, et la lecture des sujets
@@ -466,6 +460,7 @@ class PartageChasses {
   /**
    * Sujet lu au forum (réponse xajax), sans les lectures gardées.
    *
+   * @private
    * @static
    * @param {String} idSujet
    * @return {Promise<any>}

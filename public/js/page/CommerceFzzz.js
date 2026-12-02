@@ -173,6 +173,7 @@ class CommerceFzzz {
         if (!ok) return CommerceFzzz.proposerSite(site);
         CommerceFzzz.suiviOuaf();
         CommerceFzzz.membresSuivis();
+        VerifConvois.installer();
       });
     };
     // jamais lus dans ce navigateur : les réglages sont lus d'abord
@@ -204,6 +205,7 @@ class CommerceFzzz {
           $("#centre .o_convoisSite").remove();
           CommerceFzzz.suiviOuaf();
           CommerceFzzz.membresSuivis();
+          VerifConvois.installer();
         });
       });
   }

@@ -192,6 +192,7 @@ export default defineConfig({
           "js/class/EnvoiReglages.js",
           "js/class/ProfilConvois.js",
           "js/class/ExportAuto.js",
+          "js/class/VerifConvois.js",
           "js/class/SimulationChasse.js",
           "js/class/ModeleChasse.js",
           "js/class/LanceurChasse.js",

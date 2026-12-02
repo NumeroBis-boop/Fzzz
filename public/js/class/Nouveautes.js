@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.166.0",
+    notes: [
+      "Page Convois : nouveau bloc « Vérification des convois ». Un clic sur « Vérifier » compare ce que le site de suivi a noté ces 7 derniers jours aux convois arrivés dans ta Messagerie, et met en tête ceux qui ne correspondent pas (aucun message, montant différent, convoi non déclaré ou annulé sur le site).",
+    ],
+  },
+  {
     version: "1.165.0",
     notes: [
       "Lanceur de chasses : l'XP prévue de chaque chasse s'affiche (une estimation), et la répartition « Mélangée » de Préférences → Ressources donne à chaque chasse la même composition, ce qui fait en général plus évoluer les Jeunes Soldates. L'alerte des floods sur toi regarde désormais 3 h à l'avance par défaut.",

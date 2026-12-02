@@ -145,7 +145,12 @@ describe("site de suivi des convois : celui des réglages, accepté par le joueu
 
   const page = (url: string, reglages: Record<string, unknown> | null, accepte = "") => {
     const p = creerPage(
-      ["js/class/Utils.js", "js/class/OuafSuivi.js", "js/page/CommerceFzzz.js"],
+      [
+        "js/class/Utils.js",
+        "js/class/OuafSuivi.js",
+        "js/class/VerifConvois.js",
+        "js/page/CommerceFzzz.js",
+      ],
       "var TOAST_INFO = {}; var Horloge = { maintenant: () => 0 };",
       url,
     );
@@ -170,7 +175,9 @@ describe("site de suivi des convois : celui des réglages, accepté par le joueu
     const sans = page(S1, {});
     await sans.lire(`CommerceFzzz.suivi()`);
     expect(sans.lire(`lus`)).toEqual([]);
-    expect(sans.lire(`$(".o_convoisSite, .o_ouafLigne, #o_convoisMembres").length`)).toBe(0);
+    expect(
+      sans.lire(`$(".o_convoisSite, .o_ouafLigne, #o_convoisMembres, #o_verifConvois").length`),
+    ).toBe(0);
     // réglages jamais lus dans ce navigateur : lus d'abord
     const jamais = page(S1, null);
     await jamais.lire(`CommerceFzzz.suivi()`);
@@ -179,6 +186,7 @@ describe("site de suivi des convois : celui des réglages, accepté par le joueu
     const propose = page(S1, { siteConvois: SITE });
     await propose.lire(`CommerceFzzz.suivi()`);
     expect(propose.lire(`lus`)).toEqual([]);
+    expect(propose.lire(`$("#o_verifConvois").length`)).toBe(0);
     expect(propose.lire<string>(`$(".o_convoisSite").text()`)).toContain(
       "ses réglages donnent le site convois.example.org",
     );
@@ -187,10 +195,13 @@ describe("site de suivi des convois : celui des réglages, accepté par le joueu
     await attendre();
     expect(propose.lire(`lus`)).toEqual(["convois", "récapitulatif"]);
     expect(propose.lire(`$(".o_convoisSite").length`)).toBe(0);
+    expect(propose.lire(`$("#o_verifConvois").length`)).toBe(1);
 
     const accepte = page(S5, { siteConvois: SITE }, SITE);
     await accepte.lire(`CommerceFzzz.suivi()`);
     expect(accepte.lire(`lus`)).toEqual(["convois", "récapitulatif"]);
+    // vérification des convois : le bloc, rien n'est lu avant son clic
+    expect(accepte.lire(`$("#o_verifConvois #o_verifLancer").length`)).toBe(1);
   });
 
   test("Préférences → Convois : sans site, une phrase qui renvoie aux réglages de l'alliance", () => {

@@ -3302,6 +3302,67 @@ html:not(.o_desactivee):not(.o_originePage)
 .o_convoisMoiErreur {
   color: var(--fzzz-erreur);
 }
+/* Fzzz : bloc « Vérification des convois » (page Convois, VerifConvois) */
+#o_verifConvois {
+  box-sizing: border-box;
+  width: 85%;
+  margin: 24px auto 0;
+  padding: 6px 10px 10px;
+  text-align: left;
+}
+#o_verifConvois p {
+  margin: 0 0 6px;
+}
+.o_verifIntro,
+.o_verifNote {
+  font-size: var(--fzzz-reduit);
+  color: var(--fzzz-secondaire);
+}
+.o_verifErreur,
+.o_verifRouge {
+  color: var(--fzzz-erreur);
+}
+.o_verifTable td,
+.o_verifTable th {
+  padding: 2px 4px;
+  white-space: nowrap;
+  text-align: left;
+}
+.o_verifTable td.right {
+  text-align: right;
+}
+/* état et type à la ligne plutôt que faire défiler le tableau dans le cadre */
+.o_verifTable td.o_verifEtatLigne,
+.o_verifTable td.o_verifType {
+  white-space: normal;
+}
+.o_verifTable td.o_verifEtatLigne {
+  min-width: 10em;
+}
+.o_verifTable th {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.25);
+}
+/* conformes affichés, les autres mis en avant */
+.o_verifTable tr.o_verif_ok td.o_verifEtatLigne {
+  color: var(--fzzz-succes);
+}
+.o_verifTable tr.o_verif_route td.o_verifEtatLigne {
+  color: var(--fzzz-info);
+}
+.o_verifTable tr.o_verif_attention {
+  background-color: rgba(156, 75, 0, 0.12);
+}
+.o_verifTable tr.o_verif_attention td.o_verifEtatLigne {
+  color: var(--fzzz-alerte);
+  font-weight: bold;
+}
+.o_verifTable tr.o_verif_anomalie {
+  background-color: rgba(176, 0, 32, 0.13);
+}
+.o_verifTable tr.o_verif_anomalie td.o_verifEtatLigne {
+  color: var(--fzzz-erreur);
+  font-weight: bold;
+}
 /* lien discret, à droite sous le tableau : positions des membres relues au clic */
 .o_convoisPositions,
 .o_convoisPositions:visited {

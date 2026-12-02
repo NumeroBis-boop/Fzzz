@@ -14,9 +14,16 @@ const METHODE_FLOOD_DEGRESSIVE = 3;
 // rôle du joueur dans l'alliance (Préférences → Général)
 const ROLES = ["Aucun", "Passeur", "Grenier", "Chasseur"];
 // délais au choix de l'alerte des floods sur moi (page Ressources, AlerteFloods) ;
-// le paramètre alerteFloods garde le rang du choix, 1 h par défaut
+// le paramètre alerteFloods garde le rang du choix, 3 h par défaut (mainteneur,
+// 02/12/2026) ; l'ancien défaut, 1 h, enregistré avec les autres réglages sans
+// avoir été choisi, passe à 3 h une fois par navigateur
 const ALERTE_FLOODS_HEURES = [0.5, 1, 2, 3, 4, 6, 8, 12, 24];
-const ALERTE_FLOODS_DEFAUT = 1;
+const ALERTE_FLOODS_DEFAUT = 3;
+const ALERTE_FLOODS_ANCIEN_DEFAUT = 1;
+const CLE_ALERTE_FLOODS_3H = "fzzz_alerteFloods3h";
+// répartition des unités entre les chasses du lanceur (SimulationChasse.repartir)
+const REPARTITION_CHASSE = ["Normale", "Mélangée"];
+const REPARTITION_MELANGEE = 1;
 // les trois marques du Récapitulatif recochées une fois par navigateur (mainteneur,
 // 21/11/2026) : la reprise du choix unique de la 1.142 en avait décoché deux
 const CLE_MARQUES_RECOCHEES = "fzzz_marquesSansReceptionRecochees";
@@ -346,6 +353,13 @@ class Joueur {
       "ordre",
       [12, 10, 7, 5, 4, 3, 1],
       [12, 10, 7, 5, 4, 3, 1],
+    );
+    this._parametre["repartitionChasse"] = new Parametre(
+      "repartitionChasse",
+      "Répartition des unités entre les chasses",
+      "select",
+      0,
+      REPARTITION_CHASSE,
     );
     this._parametre["alerteFloods"] = new Parametre(
       "alerteFloods",
@@ -685,6 +699,13 @@ class Joueur {
           localStorage.setItem("outiiil_parametre", JSON.stringify(this._parametre));
         }
         localStorage.setItem(CLE_METHODE_DEGRESSIVE, "1");
+      }
+      if (!localStorage.getItem(CLE_ALERTE_FLOODS_3H)) {
+        if (data && data.alerteFloods == ALERTE_FLOODS_ANCIEN_DEFAUT) {
+          this._parametre["alerteFloods"].valeur = ALERTE_FLOODS_DEFAUT;
+          localStorage.setItem("outiiil_parametre", JSON.stringify(this._parametre));
+        }
+        localStorage.setItem(CLE_ALERTE_FLOODS_3H, "1");
       }
       if (!localStorage.getItem(CLE_MARQUES_RECOCHEES)) {
         MARQUES_SANS_RECEPTION.forEach((cle) => localStorage.setItem("fzzz_affichage_" + cle, "1"));

@@ -140,6 +140,94 @@ class SimulationChasse {
     return { nombre, terrain };
   }
   /**
+   * Loi de l'XP des chasses, mesurée sur 1 972 RC de chasse de l'alliance
+   * (02/12/2026, R² 0,97, erreur typique ±13 %, Armes 9 à 12, Bouclier 8 à 12,
+   * victoires en un tour) : chaque unité qui évolue gagne la même part de ses
+   * survivantes, taux = XP_COEFFICIENT × (difficulté / puissance)^XP_EXPOSANT,
+   * la puissance étant la somme attaque + défense + vie de base des unités
+   * envoyées (les bonus n'améliorent pas l'ajustement).
+   */
+  static get XP_COEFFICIENT() {
+    return 2.68;
+  }
+  static get XP_EXPOSANT() {
+    return 2.32;
+  }
+  /**
+   * @static
+   * @method puissanceXp
+   * @param {Array<number>} unites
+   * @return {number} somme attaque + défense + vie de base
+   */
+  static puissanceXp(unites) {
+    return unites.reduce(
+      (s, n, i) => s + (n || 0) * (ATT_UNITE[i + 1] + DEF_UNITE[i + 1] + VIE_UNITE[i + 1]),
+      0,
+    );
+  }
+  /**
+   * Part des survivantes de chaque unité qui évolue, prévue pour une chasse.
+   *
+   * @static
+   * @method tauxXp
+   * @param {number} difficulte de la chasse
+   * @param {Array<number>} unites envoyées dans la chasse
+   * @return {number} entre 0 et 1
+   */
+  static tauxXp(difficulte, unites) {
+    let p = SimulationChasse.puissanceXp(unites);
+    return p > 0 && difficulte > 0
+      ? Math.min(
+          1,
+          SimulationChasse.XP_COEFFICIENT * Math.pow(difficulte / p, SimulationChasse.XP_EXPOSANT),
+        )
+      : 0;
+  }
+  /**
+   * XP prévue d'une salve : taux de chaque chasse, et unités de chaque type qui
+   * devraient évoluer (survivantes : les pertes moyennes, en JSN, ôtées des JSN).
+   *
+   * @static
+   * @method xpPrevue
+   * @param {Array<{unites: Array<number>, difficulte: number, pertes: Object}>} chasses
+   * @return {{taux: Array<number>, unites: Array<number>}}
+   */
+  static xpPrevue(chasses) {
+    let total = new Array(14).fill(0),
+      taux = chasses.map((c) => {
+        let r = SimulationChasse.tauxXp(c.difficulte, c.unites);
+        UNITES_XP_CHASSE.forEach((u) => {
+          let n = c.unites[u] - (u ? 0 : Math.min(c.unites[0], (c.pertes && c.pertes.AVG) || 0));
+          total[u] += r * Math.max(0, n);
+        });
+        return r;
+      });
+    return { taux, unites: total.map((x) => Math.floor(x)) };
+  }
+  /**
+   * `stock` partagé en entiers au prorata de `poids`, la somme valant le
+   * stock (arrondi des cumuls : jamais de part négative).
+   *
+   * @static
+   * @method prorata
+   * @param {number} stock
+   * @param {Array<number>} poids
+   * @return {Array<number>}
+   */
+  static prorata(stock, poids) {
+    let somme = poids.reduce((s, p) => s + Math.max(0, p), 0),
+      cumul = 0,
+      precedent = 0;
+    if (!(somme > 0) || !(stock > 0)) return poids.map((p, i) => (i ? 0 : Math.max(0, stock || 0)));
+    return poids.map((p) => {
+      cumul += (stock * Math.max(0, p)) / somme;
+      let arrondi = Math.round(cumul),
+        n = arrondi - precedent;
+      precedent = arrondi;
+      return n;
+    });
+  }
+  /**
    * Ordre d'envoi en chasse : les unités qui évoluent dans l'ordre choisi
    * (réglage « Unités envoyées en priorité pour l'XP » ; une unité absente
    * ou en double est corrigée, une oubliée reprend sa place de
@@ -161,10 +249,10 @@ class SimulationChasse {
    * d'abord (marge × pertes max quand des unités XP partent, sinon au
    * prorata de la difficulté), puis les autres unités dans l'ordre `ordre`
    * jusqu'à la part d'attaque de la chasse. La première chasse prend tout ce
-   * qui reste : les unités en fin d'ordre et les élites. Dans une chasse,
-   * chaque unité qui évolue gagne le même pourcentage d'XP, plus élevé dans les
-   * chasses d'une seule unité que dans celle du reste (RC du 02/12/2026) :
-   * l'ordre choisit les unités qui ont les meilleures chasses.
+   * qui reste : les unités en fin d'ordre et les élites. `melange` : chaque
+   * chasse emmène la même composition (le tampon de JSN, puis chaque unité au
+   * prorata de la difficulté) ; le taux d'XP (tauxXp) est alors le même
+   * partout, ce qui en donne plus aux unités de faible attaque.
    * `facteur` remplace la marge de JSN par défaut (lanceur par budget de pertes).
    */
   static repartir(
@@ -176,7 +264,18 @@ class SimulationChasse {
     bouclier,
     facteur = SimulationChasse.FACTEUR_SECURITE,
     ordre = ORDRE_UNITE_CHASSE,
+    melange = false,
   ) {
+    if (melange)
+      return SimulationChasse._repartirMelange(
+        unites,
+        tdcArrivee,
+        terrain,
+        nombre,
+        ratio,
+        bouclier,
+        facteur,
+      );
     let dispo = unites.slice(),
       difficulte = SimulationChasse.difficulteTotale(tdcArrivee, terrain, nombre),
       restante = difficulte,
@@ -210,6 +309,32 @@ class SimulationChasse {
       chasses[c] = { unites: envoi, difficulte: diff, pertes };
     }
     return chasses;
+  }
+  /**
+   * Répartition « Mélangée » (voir repartir).
+   *
+   * @private
+   * @static
+   */
+  static _repartirMelange(unites, tdcArrivee, terrain, nombre, ratio, bouclier, facteur) {
+    let diffs = [],
+      pertes = [];
+    for (let c = 0; c < nombre; c++) {
+      diffs.push(SimulationChasse.difficulte(tdcArrivee + c * terrain, terrain));
+      pertes.push(SimulationChasse.pertes(ratio, diffs[c], bouclier));
+    }
+    let xp = ORDRE_XP_CHASSE.some((u) => unites[u] > 0),
+      tampon = pertes.map((p) => (xp ? Math.max(0, Math.round(p.MAX * facteur)) : 0)),
+      voulu = tampon.reduce((s, t) => s + t, 0);
+    // stock trop court pour le tampon de toutes : réduit pour toutes
+    if (voulu > unites[0]) tampon = SimulationChasse.prorata(unites[0], tampon);
+    let jsn = SimulationChasse.prorata(unites[0] - tampon.reduce((s, t) => s + t, 0), diffs),
+      parUnite = unites.map((n, u) => (u ? SimulationChasse.prorata(n, diffs) : null));
+    return diffs.map((difficulte, c) => ({
+      unites: unites.map((n, u) => (u ? parUnite[u][c] : tampon[c] + jsn[c])),
+      difficulte,
+      pertes: pertes[c],
+    }));
   }
   /**
    * Chiffres d'une salve de `nombre` chasses de `terrain` cm² : difficulté,
@@ -250,7 +375,8 @@ class SimulationChasse {
    * rééquilibrage JSN → SN → NE est appliqué si demandé.
    *
    * @param {Object} p ceux d'`evaluer`, plus facteur (marge de JSN max, défaut
-   *   FACTEUR_SECURITE), reequilibrer et ordreXp (voir ordreUnites)
+   *   FACTEUR_SECURITE), reequilibrer, ordreXp (voir ordreUnites) et melange
+   *   (répartition « Mélangée », voir repartir)
    */
   static plan(p, nombre, terrain) {
     let salve = SimulationChasse.evaluer(p, nombre, terrain),
@@ -265,6 +391,7 @@ class SimulationChasse {
         p.bouclier,
         facteur,
         SimulationChasse.ordreUnites(p.ordreXp),
+        !!p.melange,
       ),
       residuel = p.reequilibrer ? SimulationChasse.reequilibrer(chasses, marge) : null;
     chasses = chasses.map((c) => {

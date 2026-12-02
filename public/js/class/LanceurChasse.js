@@ -12,6 +12,17 @@
 const CLE_LANCEUR_CHASSE = "fzzz_lanceurChasse";
 
 /**
+ * Info-bulle de l'XP prévue (SimulationChasse.tauxXp), dans un attribut entre
+ * guillemets doubles.
+ */
+const TITRE_XP_CHASSE =
+  "Estimation, pas un chiffre du jeu : part des survivantes de chaque unité qui évolue " +
+  "(JSN → SN, SN → NE, JS → S, S → SE, C → CE, A → AE, Tk → TkE, Tu → TuE), mesurée sur " +
+  "1 972 chasses de l'alliance gagnées en un tour (Armes 9 à 12, Bouclier 8 à 12) : " +
+  "environ 2,68 × (difficulté de la chasse ÷ attaque + défense + vie de base des unités " +
+  "envoyées) puissance 2,32, à ±13 % près en général.";
+
+/**
  * Plusieurs lanceurs peuvent coexister dans une page (celui de Ressources.php,
  * les onglets « Simuler » et « Lancer » de la boîte Chasse) : chaque instance
  * préfixe ses ids ; celle qui lance garde les ids historiques (le marquage des
@@ -249,6 +260,7 @@ class LanceurChasse {
 			<tr><td>Ratio</td><td>:</td><td id='${this._p}o_chasseRefDiff'></td></tr>
 			<tr class='ligne_paire'><td>Perte estimé</td><td>:</td><td id='${this._p}o_chassePerte'></td></tr>
 			<tr><td>Limité par</td><td>:</td><td id='${this._p}o_chasseLimite'></td></tr>
+			<tr class='ligne_paire'><td title="${TITRE_XP_CHASSE}">XP prévue</td><td>:</td><td id='${this._p}o_chasseXp' title="${TITRE_XP_CHASSE}"></td></tr>
 			</table>
             <div class='o_marginT15'>
               <a id='${this._p}o_chassePertesTdcToggle' class='cursor souligne'>▼ Pertes selon le niveau de TdC à l'arrivée ▼</a>
@@ -793,6 +805,7 @@ class LanceurChasse {
         reequilibrer: R.reequilibrer,
         ratioMin: LanceurChasse.ratioPlancher(),
         ordreXp: (monProfil.parametre["ordreXpChasse"] || {}).valeur,
+        melange: (monProfil.parametre["repartitionChasse"] || {}).valeur == REPARTITION_MELANGEE,
       },
       plan = this._armee.resoudreChasse(p),
       alertes = [];
@@ -839,7 +852,7 @@ class LanceurChasse {
           : ""),
     );
     this.$("#o_chasseRendementInfo").text(`≈ ${fmt(plan.rendement * 86400)} cm² / jour`);
-    this.majSimulation(this._armee.repartition, unites);
+    this.majSimulation(this._armee.repartition, unites, plan);
     this.majRecapitulatif(plan);
     // Difficulté calculée (ratio atteint), ou redescendue si l'armée ne tient
     // pas celle choisie (ou si nombre et terrain sont fixés à la main) ; sinon
@@ -1046,11 +1059,13 @@ class LanceurChasse {
    * @method majSimulation
    * @param {Array} repartition
    * @param {Array} unites armée simulée (colonnes affichées)
+   * @param {Object} [plan] résultat d'Armee.resoudreChasse : colonne de l'XP prévue
    */
-  majSimulation(repartition, unites = this._armee.unite) {
-    let simulation = `<tr class='gras'><td>Chasse</td>${NOM_RAC_UNITE.slice(1)
-      .map((nom, j) => (unites[j] ? `<td>${nom}</td>` : ""))
-      .join("")}</tr>`;
+  majSimulation(repartition, unites = this._armee.unite, plan = null) {
+    let taux = plan && plan.chasses ? SimulationChasse.xpPrevue(plan.chasses).taux : null,
+      simulation = `<tr class='gras'><td>Chasse</td>${NOM_RAC_UNITE.slice(1)
+        .map((nom, j) => (unites[j] ? `<td>${nom}</td>` : ""))
+        .join("")}${taux ? `<td title="${TITRE_XP_CHASSE}">XP</td>` : ""}</tr>`;
     for (let i = 0, l = repartition.length; i < l; i++) {
       simulation += `<tr><td>${i + 1}</td>`;
       for (
@@ -1062,6 +1077,8 @@ class LanceurChasse {
             "</td>"
           : ""
       );
+      if (taux)
+        simulation += `<td class='small' nowrap>${Utils.decimal(100 * (taux[i] || 0), 2)} %</td>`;
       simulation += `</tr>`;
     }
     this.$("#o_simulationChasse").html(simulation);
@@ -1103,6 +1120,15 @@ class LanceurChasse {
         "), " +
         numeral(100 * plan.budget).format("0.0") +
         " % du temps de ponte",
+    );
+    let xp = SimulationChasse.xpPrevue(plan.chasses || []).unites;
+    this.$("#o_chasseXp").text(
+      UNITES_XP_CHASSE.filter((u) => xp[u] > 0)
+        .map(
+          (u) =>
+            `${NOM_RAC_UNITE[u + 1]} → ${NOM_RAC_UNITE[EVOLUTION_UNITE[u] + 1]} ${numeral(xp[u]).format()}`,
+        )
+        .join(" · ") || "—",
     );
     this.$("#o_chasseLimite").text(
       {

@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.165.0",
+    notes: [
+      "Lanceur de chasses : l'XP prévue de chaque chasse s'affiche (une estimation), et la répartition « Mélangée » de Préférences → Ressources donne à chaque chasse la même composition, ce qui fait en général plus évoluer les Jeunes Soldates. L'alerte des floods sur toi regarde désormais 3 h à l'avance par défaut.",
+    ],
+  },
+  {
     version: "1.164.0",
     notes: [
       "Lanceur de chasses : dans Préférences → Ressources, choisis l'ordre des unités envoyées en priorité pour l'XP (par exemple les Jeunes Soldates puis les Soldates avant les Artilleuses). Les premières de la liste partent dans les chasses à part, où l'XP est la plus forte.",

@@ -5,7 +5,8 @@ import { creerPage } from "./harnais";
 
 /**
  * Page Ressources : les floods partagés sur le joueur qui arrivent d'ici le
- * délai de Préférences → Ressources (1 h par défaut) s'affichent sous les
+ * délai de Préférences → Ressources (3 h par défaut ; 1 h choisie dans la
+ * plupart des tests) s'affichent sous les
  * boutons d'envoi du lanceur de chasses, sur toute la largeur (demandes du
  * mainteneur, 20 et 21/11/2026) ;
  * sans flood dans le délai, la page ne change pas. Lus à l'ouverture de la
@@ -49,7 +50,7 @@ beforeEach(() => {
   lire(`(() => {
     localStorage.clear();
     heure = moment("2026-11-12 10:00:00", "YYYY-MM-DD HH:mm:ss").valueOf();
-    monProfil.parametre = {};
+    monProfil.parametre = { alerteFloods: { valeur: "1" } };
     document.body.innerHTML = "<span id='tag_alliance'>OUAF</span><span id='quantite_tdc'>100000</span><div id='boite_tdc'></div>" + ${JSON.stringify(BOUTONS)};
     window.JEU = { lues: [], chargements: 0, illisible: false };
     // essais du mainteneur : joueur de la ligne « Journal » des réglages ou non
@@ -209,12 +210,13 @@ describe("lectures", () => {
 });
 
 describe("réglage et branchement", () => {
-  test("délai : rang du choix de Préférences, 1 h par défaut ou pour une valeur inconnue", () => {
-    expect(lire(`AlerteFloods.heures()`)).toBe(1);
-    lire(`monProfil.parametre.alerteFloods = { valeur: "3" }`);
+  test("délai : rang du choix de Préférences, 3 h par défaut ou pour une valeur inconnue", () => {
+    lire(`delete monProfil.parametre.alerteFloods`);
     expect(lire(`AlerteFloods.heures()`)).toBe(3);
-    lire(`monProfil.parametre.alerteFloods = { valeur: "99" }`);
+    lire(`monProfil.parametre.alerteFloods = { valeur: "1" }`);
     expect(lire(`AlerteFloods.heures()`)).toBe(1);
+    lire(`monProfil.parametre.alerteFloods = { valeur: "99" }`);
+    expect(lire(`AlerteFloods.heures()`)).toBe(3);
     // les choix de Préférences (Joueur.js), au rang près
     expect(lire(`ALERTE_FLOODS_HEURES.map((h) => (h < 1 ? h * 60 + " min" : h + " h"))`)).toEqual([
       "30 min",
@@ -227,7 +229,7 @@ describe("réglage et branchement", () => {
       "12 h",
       "24 h",
     ]);
-    expect(lire(`ALERTE_FLOODS_HEURES[ALERTE_FLOODS_DEFAUT]`)).toBe(1);
+    expect(lire(`ALERTE_FLOODS_HEURES[ALERTE_FLOODS_DEFAUT]`)).toBe(3);
   });
 
   test("la page Ressources l'installe après le lanceur, dont les boutons d'envoi forment la pile attendue", () => {

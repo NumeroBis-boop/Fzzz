@@ -623,3 +623,19 @@ describe("lanceur : « Envoyer + partager » sur la page Ressources", () => {
     ).toBe(true);
   });
 });
+
+describe("lanceur : unités envoyées en priorité pour l'XP (Préférences)", () => {
+  // la répartition elle-même est vérifiée dans tests/ordre-xp-chasse.test.ts ;
+  // ici, le réglage du joueur arrive bien au calcul de la salve
+  test("l'ordre de Préférences est passé au calcul, le défaut sinon", () => {
+    lire(`(() => {
+      window.ordresVus = [];
+      let resoudre = SimulationChasse.resoudre;
+      SimulationChasse.resoudre = (p) => (ordresVus.push(p.ordreXp), resoudre(p));
+    })()`);
+    creerLanceur();
+    expect(lire(`ordresVus.at(-1)`)).toEqual([12, 10, 7, 5, 4, 3, 1]);
+    creerLanceur(`monProfil.parametre["ordreXpChasse"].valeur = [3, 4, 12, 10, 7, 5, 1];`);
+    expect(lire(`ordresVus.at(-1)`)).toEqual([3, 4, 12, 10, 7, 5, 1]);
+  });
+});

@@ -140,10 +140,31 @@ class SimulationChasse {
     return { nombre, terrain };
   }
   /**
+   * Ordre d'envoi en chasse : les unités qui évoluent dans l'ordre choisi
+   * (réglage « Unités envoyées en priorité pour l'XP » ; une unité absente
+   * ou en double est corrigée, une oubliée reprend sa place de
+   * ORDRE_XP_CHASSE à la fin), puis les autres comme ORDRE_UNITE_CHASSE.
+   *
+   * @static
+   * @method ordreUnites
+   * @param {any} [choix] indices d'Armee.unite, du plus prioritaire au moins
+   * @return {Array<number>}
+   */
+  static ordreUnites(choix) {
+    return [
+      ...Parametre.ordre(choix, ORDRE_XP_CHASSE),
+      ...ORDRE_UNITE_CHASSE.filter((u) => !ORDRE_XP_CHASSE.includes(u)),
+    ];
+  }
+  /**
    * Répartit l'armée entre les chasses, de la dernière à la première : les JSN
    * d'abord (marge × pertes max quand des unités XP partent, sinon au
-   * prorata de la difficulté), puis les autres unités jusqu'à la part
-   * d'attaque de la chasse. La première chasse prend tout ce qui reste.
+   * prorata de la difficulté), puis les autres unités dans l'ordre `ordre`
+   * jusqu'à la part d'attaque de la chasse. La première chasse prend tout ce
+   * qui reste : les unités en fin d'ordre et les élites. Dans une chasse,
+   * chaque unité qui évolue gagne le même pourcentage d'XP, plus élevé dans les
+   * chasses d'une seule unité que dans celle du reste (RC du 02/12/2026) :
+   * l'ordre choisit les unités qui ont les meilleures chasses.
    * `facteur` remplace la marge de JSN par défaut (lanceur par budget de pertes).
    */
   static repartir(
@@ -154,6 +175,7 @@ class SimulationChasse {
     ratio,
     bouclier,
     facteur = SimulationChasse.FACTEUR_SECURITE,
+    ordre = ORDRE_UNITE_CHASSE,
   ) {
     let dispo = unites.slice(),
       difficulte = SimulationChasse.difficulteTotale(tdcArrivee, terrain, nombre),
@@ -174,7 +196,7 @@ class SimulationChasse {
       if (!c || envoi[0] > dispo[0] || envoi[0] < 0) envoi[0] = dispo[0];
       dispo[0] -= envoi[0];
       att -= envoi[0] * ATT_UNITE[1];
-      for (let u of ORDRE_UNITE_CHASSE) {
+      for (let u of ordre) {
         if (dispo[u] <= 0 || att <= 0) continue;
         let n = dispo[u] * ATT_UNITE[u + 1] > att ? Math.round(att / ATT_UNITE[u + 1]) : dispo[u];
         // Écart volontaire avec la 2.00.38, qui teste `envoi[u] + n` ici : pour
@@ -228,7 +250,7 @@ class SimulationChasse {
    * rééquilibrage JSN → SN → NE est appliqué si demandé.
    *
    * @param {Object} p ceux d'`evaluer`, plus facteur (marge de JSN max, défaut
-   *   FACTEUR_SECURITE) et reequilibrer
+   *   FACTEUR_SECURITE), reequilibrer et ordreXp (voir ordreUnites)
    */
   static plan(p, nombre, terrain) {
     let salve = SimulationChasse.evaluer(p, nombre, terrain),
@@ -242,6 +264,7 @@ class SimulationChasse {
         salve.ratio,
         p.bouclier,
         facteur,
+        SimulationChasse.ordreUnites(p.ordreXp),
       ),
       residuel = p.reequilibrer ? SimulationChasse.reequilibrer(chasses, marge) : null;
     chasses = chasses.map((c) => {

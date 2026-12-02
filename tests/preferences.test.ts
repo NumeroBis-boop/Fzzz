@@ -490,6 +490,7 @@ describe("Préférences rangées par page : recherche, renvois, aides", () => {
     );
     // le réglage d'abord, puis la section dont l'aide a les deux mots (unités de la CdF, « ni envoyé »)
     expect(resultats("UNITÉ envoyé")).toEqual([
+      "Ressources › Lanceur de chasses › Unités envoyées en priorité pour l'XP",
       "Attaque › Sonder › Unité envoyée en sonde",
       "Partage de données › Statistiques des membres",
     ]);
@@ -504,7 +505,7 @@ describe("Préférences rangées par page : recherche, renvois, aides", () => {
     resultats("");
     expect(lire(`$("#o_rechercheResultats").prop("hidden")`)).toBe(true);
     // clic sur un résultat : son onglet ouvert, la ligne signalée
-    resultats("unité envoyée");
+    resultats("unité envoyée sonde");
     lire(`(() => {
       window.OUVERT = null;
       let vrai = BoiteParametre.ouvrirOnglet;

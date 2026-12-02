@@ -123,6 +123,10 @@ class EnvoiReglages {
   static _valeurParametre(p) {
     let v = p.valeur;
     if (p.type == "checkbox") return v === true || v == 1 || v === "true" ? "oui" : "non";
+    if (p.type == "ordre")
+      return Parametre.ordre(v, p.valeurPossible || [])
+        .map((u) => NOM_UNITE[u + 1])
+        .join(", ");
     if (p.type == "select") {
       let possibles = Array.isArray(p.valeurPossible) ? p.valeurPossible : [],
         choix = possibles.length

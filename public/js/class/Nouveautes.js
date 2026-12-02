@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.164.0",
+    notes: [
+      "Lanceur de chasses : dans Préférences → Ressources, choisis l'ordre des unités envoyées en priorité pour l'XP (par exemple les Jeunes Soldates puis les Soldates avant les Artilleuses). Les premières de la liste partent dans les chasses à part, où l'XP est la plus forte.",
+    ],
+  },
+  {
     version: "1.163.4",
     notes: [
       "Convois, Récapitulatif : si tu reçois des convois, « Convoi à faire » montre en négatif ce que chaque membre doit encore te livrer. La ligne « Total » donne le total du site de suivi, à livrer ou à recevoir, quels que soient les membres affichés.",

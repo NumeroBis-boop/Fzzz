@@ -153,6 +153,7 @@ class BoiteParametre extends Boite {
       "tdcArriveeMax",
       "ratioPlancher",
       "alerteFloods",
+      "ordreXpChasse",
       "convoisAvantRecolte",
       "decalageChasses",
       "decalageFloods",
@@ -612,6 +613,11 @@ class BoiteParametre extends Boite {
             this.aide(
               "Ratio plancher quand le ratio est libre (pertes acceptées fixées).",
               "À 7,2 plus aucune chance de réplique à 50 % ; à 6, l'ancien plancher du lanceur par budget, 65 % des chasses subissent 30 % de réplique mais le budget sert en entier.",
+            ) +
+            p["ordreXpChasse"].getForm() +
+            this.aide(
+              "Le lanceur remplit les chasses dans cet ordre : les premières unités de la liste partent seules (avec leurs JSN de protection), les dernières et les élites dans la chasse qui prend le reste de l'armée. Toute l'armée part toujours.",
+              "Dans une chasse, chaque unité qui évolue gagne le même pourcentage d'XP, mais ce pourcentage est plus élevé dans les chasses d'une seule unité que dans celle du reste (2 à 3 % contre 0,8 à 1,4 % sur les RC lus le 02/12/2026). La formule du jeu n'est pas connue : le gain réel est à mesurer. Avec « Rééquilibrer JSN → SN → NE », les SN servent aussi de protection et sont réparties entre les chasses.",
             ) +
             p["alerteFloods"].getForm() +
             this.aide(

@@ -792,6 +792,7 @@ class LanceurChasse {
         facteur: R.marge,
         reequilibrer: R.reequilibrer,
         ratioMin: LanceurChasse.ratioPlancher(),
+        ordreXp: (monProfil.parametre["ordreXpChasse"] || {}).valeur,
       },
       plan = this._armee.resoudreChasse(p),
       alertes = [];

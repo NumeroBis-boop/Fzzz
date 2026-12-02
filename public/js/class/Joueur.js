@@ -338,6 +338,15 @@ class Joueur {
       7.2, // SimulationChasse.RATIO_PLANCHER (classe chargée après celle-ci)
       { min: 3, max: 10, step: 0.1 },
     );
+    // unités qui évoluent, de la plus prioritaire à la moins : ORDRE_XP_CHASSE
+    // de content.js (chargé après cette classe ; tests/ordre-xp-chasse.test.ts)
+    this._parametre["ordreXpChasse"] = new Parametre(
+      "ordreXpChasse",
+      "Unités envoyées en priorité pour l'XP",
+      "ordre",
+      [12, 10, 7, 5, 4, 3, 1],
+      [12, 10, 7, 5, 4, 3, 1],
+    );
     this._parametre["alerteFloods"] = new Parametre(
       "alerteFloods",
       "Alerte des floods sur moi qui arrivent d'ici",

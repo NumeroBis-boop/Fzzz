@@ -1129,6 +1129,39 @@ form > .o_titreParam:first-child {
 .o_ligneParam select {
   max-width: 100%;
 }
+/* rang écrit par un compteur : un li en flex n'a plus de puce numérotée */
+.o_ordreListe {
+  margin: 0 0 4px;
+  padding-left: 0.6em;
+  list-style: none;
+  counter-reset: o_ordre;
+}
+.o_ordreListe li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 22em;
+  padding: 1px 0;
+  counter-increment: o_ordre;
+}
+.o_ordreListe li::before {
+  content: counter(o_ordre) ".";
+  min-width: 1.4em;
+}
+.o_ordreListe .o_ordreNom {
+  flex: 1 1 auto;
+}
+/* cibles assez grandes pour un doigt */
+.o_ordreListe button {
+  min-width: 30px;
+  min-height: 26px;
+  padding: 0 4px;
+  cursor: pointer;
+}
+.o_ordreListe button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
 .o_ligneParam .o_inputColor {
   position: static;
   width: 28px;

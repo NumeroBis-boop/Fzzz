@@ -153,6 +153,7 @@ class BoiteParametre extends Boite {
       "tdcArriveeMax",
       "ratioPlancher",
       "alerteFloods",
+      "repartitionChasse",
       "ordreXpChasse",
       "convoisAvantRecolte",
       "decalageChasses",
@@ -614,10 +615,15 @@ class BoiteParametre extends Boite {
               "Ratio plancher quand le ratio est libre (pertes acceptées fixées).",
               "À 7,2 plus aucune chance de réplique à 50 % ; à 6, l'ancien plancher du lanceur par budget, 65 % des chasses subissent 30 % de réplique mais le budget sert en entier.",
             ) +
+            p["repartitionChasse"].getForm() +
+            this.aide(
+              "Normale : chaque chasse prend les unités dans l'ordre ci-dessous jusqu'à sa part d'attaque, la première prend le reste. Mélangée : chaque chasse emmène la même composition (ses JSN de protection, puis chaque unité au prorata de sa difficulté), donc le même taux d'XP. Toute l'armée part toujours, le ratio et les pertes estimées restent ceux de la salve.",
+              "Mesuré sur 1 972 chasses de l'alliance (02/12/2026) : dans une chasse, chaque unité qui évolue gagne la même part de ses survivantes, d'autant plus grande que la chasse est difficile pour l'attaque + défense + vie de base des unités envoyées. Une chasse d'unités de faible attaque (JS, S, C) a donc un taux plus bas. Simulée avec cette loi sur quelques armées inventées, à ratio 8, la répartition Mélangée donne aux JS de +14 à +104 % d'XP, aux artilleuses de −26 à −68 %, aux S selon l'armée (−29 à +128 %), et au total de −1 à +20 %. L'XP prévue s'affiche dans le tableau des chasses et dans le récapitulatif du lanceur : une estimation, à ±13 % près en général.",
+            ) +
             p["ordreXpChasse"].getForm() +
             this.aide(
-              "Le lanceur remplit les chasses dans cet ordre : les premières unités de la liste partent seules (avec leurs JSN de protection), les dernières et les élites dans la chasse qui prend le reste de l'armée. Toute l'armée part toujours.",
-              "Dans une chasse, chaque unité qui évolue gagne le même pourcentage d'XP, mais ce pourcentage est plus élevé dans les chasses d'une seule unité que dans celle du reste (2 à 3 % contre 0,8 à 1,4 % sur les RC lus le 02/12/2026). La formule du jeu n'est pas connue : le gain réel est à mesurer. Avec « Rééquilibrer JSN → SN → NE », les SN servent aussi de protection et sont réparties entre les chasses.",
+              "En répartition Normale, le lanceur remplit les chasses dans cet ordre : les premières unités de la liste partent seules (avec leurs JSN de protection), les dernières et les élites dans la chasse qui prend le reste de l'armée. Sans effet en répartition Mélangée.",
+              "Une unité de faible attaque envoyée seule a un taux d'XP plus bas que dans la chasse du reste de l'armée : les JS en tête ont, dans les mêmes simulations, de −14 à +100 % d'XP selon l'armée et le nombre de chasses. Compare l'XP prévue du lanceur dans les deux répartitions. Avec « Rééquilibrer JSN → SN → NE », les SN servent aussi de protection et sont réparties entre les chasses.",
             ) +
             p["alerteFloods"].getForm() +
             this.aide(

@@ -112,6 +112,10 @@ const RATIO_CHASSE = [1, 2, 3, 4, 5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 10];
 // autres, les JSN en dernier pour combler l'attaque manquante (Calystene 2.00.38).
 const ORDRE_XP_CHASSE = [12, 10, 7, 5, 4, 3, 1];
 const ORDRE_UNITE_CHASSE = [...ORDRE_XP_CHASSE, 13, 11, 9, 8, 6, 2, 0];
+// unité que devient chaque unité qui prend de l'XP en chasse (indices d'Armee.unite,
+// -1 : n'évolue pas) ; les JSN deviennent des SN
+const EVOLUTION_UNITE = [1, 2, -1, 4, 9, 6, -1, 8, -1, -1, 11, -1, 13, -1];
+const UNITES_XP_CHASSE = EVOLUTION_UNITE.flatMap((e, i) => (e < 0 ? [] : [i]));
 // Faune (cibles de chasse) — stats par espèce, source : http://alliancead2.free.fr/Bestiaire.html (2017).
 // `slug` = nom de fichier image dans public/images/faune/, `fdf` = force de frappe (= attaque),
 // `vie` = points de vie, `diff` = points de difficulté (cumul utilisé par le serveur pour

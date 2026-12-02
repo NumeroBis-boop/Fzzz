@@ -638,4 +638,39 @@ describe("lanceur : unités envoyées en priorité pour l'XP (Préférences)", (
     creerLanceur(`monProfil.parametre["ordreXpChasse"].valeur = [3, 4, 12, 10, 7, 5, 1];`);
     expect(lire(`ordresVus.at(-1)`)).toEqual([3, 4, 12, 10, 7, 5, 1]);
   });
+
+  test("la répartition de Préférences : Normale par défaut, Mélangée choisie", () => {
+    lire(`(() => {
+      window.melangesVus = [];
+      let resoudre = SimulationChasse.resoudre;
+      SimulationChasse.resoudre = (p) => (melangesVus.push(p.melange), resoudre(p));
+    })()`);
+    creerLanceur();
+    expect(lire(`melangesVus.at(-1)`)).toBe(false);
+    // valeur d'une liste lue comme texte
+    creerLanceur(`monProfil.parametre["repartitionChasse"].valeur = "1";`);
+    expect(lire(`melangesVus.at(-1)`)).toBe(true);
+  });
+
+  test("XP prévue : une colonne par chasse dans le tableau, une ligne au récapitulatif", () => {
+    creerLanceur();
+    const taux = lire<number[]>(`SimulationChasse.xpPrevue(lanceur._simu.chasses).taux`);
+    expect(lire(`$("#o_simulationChasse tr:first td:last").text()`)).toBe("XP");
+    expect(
+      lire<string[]>(
+        `$("#o_simulationChasse tr:not(:first)").map((i, tr) => $(tr).find("td:last").text()).get()`,
+      ),
+    ).toEqual(taux.map((t) => lire<string>(`Utils.decimal(${100 * t}, 2)`) + " %"));
+    expect(lire(`$("#o_simulationChasse tr:first td:last").attr("title")`)).toBe(
+      lire(`TITRE_XP_CHASSE`),
+    );
+    const xp = lire<number[]>(`SimulationChasse.xpPrevue(lanceur._simu.chasses).unites`),
+      attendu = lire<string>(
+        `UNITES_XP_CHASSE.filter((u) => ${JSON.stringify(xp)}[u] > 0).map((u) => NOM_RAC_UNITE[u + 1] + " → " + NOM_RAC_UNITE[EVOLUTION_UNITE[u] + 1] + " " + numeral(${JSON.stringify(xp)}[u]).format()).join(" · ")`,
+      );
+    expect(attendu).toContain("JSN → SN");
+    expect(lire(`$("#o_chasseXp").text()`)).toBe(attendu);
+    // texte de l'info-bulle sans guillemet double : l'attribut n'est pas coupé
+    expect(lire<string>(`TITRE_XP_CHASSE`)).not.toContain('"');
+  });
 });

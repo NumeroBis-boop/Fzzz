@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.166.2",
+    notes: [
+      "Site de suivi des convois : sur un navigateur qui ne garde pas ta connexion au site (vu sur iPhone et sur un téléphone Android), l'extension renvoie elle-même le cookie de connexion du site, comme le fait la page du site.",
+    ],
+  },
+  {
     version: "1.166.1",
     notes: [
       "Lanceur de chasses sur téléphone : « Armée et niveaux utilisés » n'écrit plus ses unités et ses niveaux lettre par lettre ; l'armée et les niveaux s'affichent l'un sous l'autre quand l'écran est étroit.",

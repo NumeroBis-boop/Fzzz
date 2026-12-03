@@ -228,6 +228,41 @@ describe("couche GM (userscript/shim.js)", () => {
     ).toEqual({ ok: true, statut: 200, donnees: { connecte: true } });
     expect(envoyees).toEqual([["POST", "https://convois.example.org:8443/api/mes", '{"a":1}']]);
   });
+
+  test("cookie de connexion envoyé par l'extension : en-tête Cookie (Violentmonkey) et option cookie (Tampermonkey), un seul « nom=valeur »", async () => {
+    const envoyees: any[] = [];
+    const contexte = vm.createContext({
+      location: { hostname: "s5.fourmizzz.fr" },
+      GM_info: { script: { version: "9.9.9", resources: [] } },
+      GM_getValue: () => undefined,
+      GM_setValue: () => {},
+      GM_deleteValue: () => {},
+      GM_listValues: () => [],
+      GM_xmlhttpRequest: (d: any) => {
+        envoyees.push(d);
+        d.onload({ status: 200, responseText: "{}" });
+      },
+    });
+    vm.runInContext(readFileSync(join(RACINE, "userscript/shim.js"), "utf8"), contexte);
+    const chrome = vm.runInContext("chrome", contexte);
+    const OUAF = {
+      type: "fzzz_ouaf",
+      site: "http://convois.example.org",
+      methode: "GET",
+      chemin: "/api/mes",
+    };
+    await chrome.runtime.sendMessage({ ...OUAF, cookie: "ouaf_mdp=a%20b%3Bc" });
+    expect(envoyees[0].headers).toEqual({ Cookie: "ouaf_mdp=a%20b%3Bc" });
+    expect(envoyees[0].cookie).toBe("ouaf_mdp=a%20b%3Bc");
+    // sans cookie : ni en-tête ni option, le gestionnaire garde la main
+    await chrome.runtime.sendMessage(OUAF);
+    expect(envoyees[1].headers).toEqual({});
+    expect("cookie" in envoyees[1]).toBe(false);
+    // un second cookie ou une ligne d'en-tête de plus : refusé, rien n'est envoyé
+    for (const cookie of ["ouaf_mdp=a; autre=b", "ouaf_mdp=a\r\nX: y", "ouaf_mdp=a b", "=a", 12])
+      expect(await chrome.runtime.sendMessage({ ...OUAF, cookie })).toEqual({ erreur: "requete" });
+    expect(envoyees).toHaveLength(2);
+  });
 });
 
 describe("Userscripts (Safari iOS) : ni @resource ni GM_* synchrones", () => {

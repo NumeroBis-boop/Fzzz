@@ -35,11 +35,17 @@ const OUAF_PAUSE_PANNE = 60000;
 let ouafPanne = 0;
 // connexion acceptée par le site sur cette page : un refus « mot de passe » qui
 // suit vient d'une session perdue (site redémarré) ou non gardée par ce
-// navigateur (Userscripts sur iPhone, journal du 20 au 22/11/2026)
+// navigateur (Userscripts sur iPhone, journal du 20 au 22/11/2026 ; un
+// téléphone Android, 02/12/2026)
 let sessionOuaf = false;
 const SESSION_NON_GARDEE =
-  "Le site de suivi ne garde pas ta connexion dans ce navigateur (cela arrive avec Userscripts sur iPhone) : le Récapitulatif et ton profil du site n'y fonctionnent pas";
+  "Le site de suivi ne garde pas ta connexion dans ce navigateur : le Récapitulatif, la vérification des convois et ton profil du site n'y fonctionnent pas";
 const CLE_SESSION_PREVENU = "fzzz_ouafSessionPrevenu";
+// session non gardée : l'extension envoie elle-même le cookie de connexion du
+// site, qui porte le mot de passe comme celui que pose la page du site ; une
+// fois accepté, il part dès la première requête (origine du site, par serveur)
+const COOKIE_OUAF = "ouaf_mdp";
+const CLE_COOKIE_OUAF = "fzzz_ouafCookieEnvoye";
 
 /**
  * Envoi des convois au site de suivi de l'alliance, au clic du joueur.
@@ -189,10 +195,11 @@ class OuafSuivi {
    * @param {String} chemin
    * @param {Object} [corps]
    * @param {Number} [delai] attente maximale d'une lecture (ms)
-   * @param {Boolean} [reessai] nouvel essai après une reconnexion
+   * @param {Number} [essai] 1 : après une reconnexion ; 2 : après une
+   * reconnexion, avec le cookie de connexion envoyé par l'extension
    * @return {Promise<Object>} réponse JSON du site
    */
-  static requete(methode, chemin, corps = undefined, delai = OUAF_DELAI_LECTURE, reessai = false) {
+  static requete(methode, chemin, corps = undefined, delai = OUAF_DELAI_LECTURE, essai = 0) {
     // lectures en parallèle refusées ensemble : une seule reconnexion
     let connexionVue = connexionOuaf;
     let panne = (texte) => {
@@ -208,19 +215,23 @@ class OuafSuivi {
       e.name = "site";
       return Promise.reject(e);
     }
+    let avecCookie = chemin != "/api/session" && (essai == 2 || OuafSuivi.cookieEnvoye(s.origine));
     let envoi = OuafSuivi.siteAccepte().then((ok) => {
       if (!ok) {
         let e = new Error(`site de suivi ${s.hote} pas encore accepté`);
         e.name = "site";
         throw e;
       }
-      return chrome.runtime.sendMessage({
-        type: "fzzz_ouaf",
-        site: s.origine,
-        methode,
-        chemin,
-        corps,
-      });
+      return (avecCookie ? OuafSuivi._lire(CLE_OUAF_CODE) : Promise.resolve("")).then((code) =>
+        chrome.runtime.sendMessage({
+          type: "fzzz_ouaf",
+          site: s.origine,
+          methode,
+          chemin,
+          corps,
+          ...(code ? { cookie: `${COOKIE_OUAF}=${encodeURIComponent(code)}` } : {}),
+        }),
+      );
     });
     if (methode != "PUT")
       envoi = Promise.race([
@@ -229,18 +240,33 @@ class OuafSuivi {
       ]);
     return envoi.then((r) => {
       let sessionPerdue = !!r && r.statut == 401 && chemin != "/api/session" && sessionOuaf;
-      if (sessionPerdue && !reessai) {
+      if (sessionPerdue && essai == 0) {
         Journal.info("Suivi des convois", `${methode} ${chemin} : erreur 401, reconnexion`);
         if (connexionOuaf === connexionVue) connexionOuaf = null;
         return OuafSuivi.connecter().then(() =>
-          OuafSuivi.requete(methode, chemin, corps, delai, true),
+          OuafSuivi.requete(methode, chemin, corps, delai, 1),
+        );
+      }
+      if (sessionPerdue && !avecCookie) {
+        Journal.info(
+          "Suivi des convois",
+          `${methode} ${chemin} : erreur 401 après reconnexion, nouvel essai avec le cookie de connexion envoyé par l'extension`,
+        );
+        return OuafSuivi.requete(methode, chemin, corps, delai, 2);
+      }
+      if (sessionPerdue) OuafSuivi._noterCookie("");
+      else if (essai == 2 && r && r.ok && !OuafSuivi.cookieEnvoye(s.origine)) {
+        OuafSuivi._noterCookie(s.origine);
+        Journal.info(
+          "Suivi des convois",
+          "session non gardée par ce navigateur : cookie de connexion envoyé par l'extension accepté, il le sera dès la première requête",
         );
       }
       // session non gardée : cause connue, joueur prévenu, pas d'envoi du journal pour elle
       if (!r || r.erreur || !r.ok)
         Journal[sessionPerdue && r && !r.erreur ? "info" : "erreur"](
           "Suivi des convois",
-          `${methode} ${chemin} : ${!r ? "pas de réponse du script d'arrière-plan" : r.erreur || `erreur ${r.statut}`}${sessionPerdue ? " après reconnexion : session non gardée par ce navigateur" : ""}`,
+          `${methode} ${chemin} : ${!r ? "pas de réponse du script d'arrière-plan" : r.erreur || `erreur ${r.statut}`}${sessionPerdue ? " après reconnexion, cookie envoyé par l'extension compris : session non gardée par ce navigateur" : ""}`,
           r && (r.detail || r.donnees),
         );
       if (!r) throw new Error("le script d'arrière-plan n'a pas répondu");
@@ -270,9 +296,38 @@ class OuafSuivi {
     });
   }
   /**
-   * Session du site non gardée par ce navigateur : le joueur est prévenu une
-   * fois, dans ce navigateur (il n'y peut rien ; le site devrait accepter un
-   * jeton à la place du cookie).
+   * Cookie de connexion envoyé par l'extension, accepté par ce site dans ce navigateur.
+   *
+   * @static
+   * @method cookieEnvoye
+   * @param {String} origine origine du site
+   * @return {Boolean}
+   */
+  static cookieEnvoye(origine) {
+    try {
+      return !!origine && localStorage.getItem(CLE_COOKIE_OUAF) == origine;
+    } catch (e) {
+      return false;
+    }
+  }
+  /**
+   * @private
+   * @static
+   * @method _noterCookie
+   * @param {String} origine "" pour oublier
+   */
+  static _noterCookie(origine) {
+    try {
+      if (origine) localStorage.setItem(CLE_COOKIE_OUAF, origine);
+      else localStorage.removeItem(CLE_COOKIE_OUAF);
+    } catch (e) {
+      /* stockage refusé : essai à chaque page */
+    }
+  }
+  /**
+   * Session du site non gardée par ce navigateur, même avec le cookie envoyé
+   * par l'extension : le joueur est prévenu une fois, dans ce navigateur (le
+   * site devrait accepter un jeton à la place du cookie).
    *
    * @static
    * @method prevenirSession
@@ -289,7 +344,7 @@ class OuafSuivi {
     $.toast({
       ...TOAST_WARNING,
       heading: "Site de suivi des convois",
-      text: `${Utils.echapper(SESSION_NON_GARDEE)}. Note tes convois directement sur le site, ou utilise un autre navigateur (Firefox sur Android, ou un ordinateur).`,
+      text: `${Utils.echapper(SESSION_NON_GARDEE)}. Note tes convois directement sur le site, ou essaie un autre navigateur ou gestionnaire de scripts ; pour le signaler, copie ton journal de débug (Préférences → Général).`,
       hideAfter: false,
       allowToastClose: true,
     });

@@ -224,7 +224,8 @@ class Journal {
       )
       .replace(/AKfyc[\w-]{10,}/g, "[identifiant masqué]")
       .replace(/([?&;](?:code|mdp|motdepasse|password|pass|token|t|cle|key)=)[^&\s"'<>]+/gi, "$1…")
-      .replace(/("(?:mot_de_passe|code|password|token)"\s*:\s*)"[^"]*"/gi, '$1"…"');
+      .replace(/(\b\w*_mdp=)[^&;\s"'<>]+/gi, "$1…")
+      .replace(/("(?:mot_de_passe|code|password|token|cookie)"\s*:\s*)"[^"]*"/gi, '$1"…"');
   }
   /**
    * Texte lisible d'un message ou d'un détail : erreur (nom, message, début

@@ -2334,6 +2334,25 @@ html:not(.o_desactivee):not(.o_originePage) center > div > #tabMembresAlliance {
 .o_chasseParamAide {
   font-weight: normal;
 }
+/* l'armée et les niveaux côte à côte, l'un sous l'autre sur un écran étroit ;
+   pas de mot coupé (le cadre des dépliants coupe n'importe où sur téléphone) */
+.o_chasseParamCadre .o_spoilerContenu {
+  overflow-wrap: normal;
+}
+.o_chasseParamColonnes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-around;
+  align-items: flex-start;
+  gap: 8px 16px;
+}
+.o_chasseParamColonnes > div {
+  flex: 1 1 20em;
+  max-width: 100%;
+}
+.o_chasseJSNMax {
+  white-space: nowrap;
+}
 .o_chasseCible {
   cursor: help;
 }

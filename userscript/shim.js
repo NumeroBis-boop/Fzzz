@@ -146,15 +146,21 @@ var chrome = (function () {
   /**
    * Requête au site de suivi des convois, mêmes limites que l'extension (API
    * seulement). GM.xmlHttpRequest quand le gestionnaire n'a que lui
-   * (Userscripts sur Safari iOS).
+   * (Userscripts sur Safari iOS). `cookie` : un seul « nom=valeur », pour un
+   * navigateur qui ne garde pas celui du site ; Violentmonkey le prend dans
+   * les en-têtes, Tampermonkey dans l'option `cookie`.
    */
   function requeteOuaf(m) {
     if (
       !ORIGINE_SITE.test(String(m.site || "")) ||
       !/^\/api\/[a-z/-]+$/.test(m.chemin) ||
-      !["GET", "POST", "PUT"].includes(m.methode)
+      !["GET", "POST", "PUT"].includes(m.methode) ||
+      (m.cookie !== undefined && !/^[\w-]+=[^;,\s]*$/.test(String(m.cookie)))
     )
       return Promise.resolve({ erreur: "requete" });
+    /** @type {Object<string, string>} */
+    let entetes = m.corps === undefined ? {} : { "Content-Type": "application/json" };
+    if (m.cookie !== undefined) entetes.Cookie = m.cookie;
     let xhr =
       typeof GM_xmlhttpRequest == "function"
         ? GM_xmlhttpRequest
@@ -166,7 +172,8 @@ var chrome = (function () {
       xhr({
         method: m.methode,
         url: m.site + m.chemin,
-        headers: m.corps === undefined ? {} : { "Content-Type": "application/json" },
+        headers: entetes,
+        ...(m.cookie !== undefined ? { cookie: m.cookie } : {}),
         data: m.corps === undefined ? undefined : JSON.stringify(m.corps),
         timeout: 20000,
         onload: (r) => {

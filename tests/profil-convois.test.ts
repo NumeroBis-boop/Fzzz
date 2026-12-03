@@ -427,10 +427,12 @@ describe("le site n'est modifié que s'il le faut, et jamais à tort", () => {
     lire(`SITE.sansSession = true; window.ERREURS = 0; Journal.erreur = () => ERREURS++;`);
     expect((await ouvrirPage()).profil).toBe("échec");
     expect(lire(`ERREURS`)).toBe(0);
+    // reconnexion, puis cookie envoyé par l'extension, refusé lui aussi (Userscripts sur iPhone)
     expect(requetes()).toEqual([
       "POST /api/session",
       "GET /api/profil",
       "POST /api/session",
+      "GET /api/profil",
       "GET /api/profil",
     ]);
     expect(etat()).toMatchObject({ fait: false, essais: 3 });

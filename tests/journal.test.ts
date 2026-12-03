@@ -126,6 +126,9 @@ describe("masquage : le texte copié peut être envoyé tel quel", () => {
     expect(m("déploiement AKfycbVraieAdresse_123-abc")).toBe("déploiement [identifiant masqué]");
     expect(m("deconnexion.php?t=cgx4&code=secret")).toBe("deconnexion.php?t=…&code=…");
     expect(m(`{"mot_de_passe":"secret","ok":1}`)).toBe(`{"mot_de_passe":"…","ok":1}`);
+    // cookie de connexion du site de suivi, qui porte le mot de passe
+    expect(m(`Cookie: ouaf_mdp=secret%20x; autre=1`)).toBe(`Cookie: ouaf_mdp=…; autre=1`);
+    expect(m(`{"cookie":"ouaf_mdp=secret","ok":1}`)).toBe(`{"cookie":"…","ok":1}`);
   });
 
   test("masqué dès l'entrée, et dans le texte copié", () => {

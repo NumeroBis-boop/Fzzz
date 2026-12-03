@@ -76,11 +76,7 @@ export function globales(source: string): string[] {
   ];
 }
 
-/**
- * Script publié : la version des joueurs, ou « Extension OUAF - TEST », script
- * séparé (autre @name et @namespace) qui suit la branche test, pour essayer
- * une version avant de la publier.
- */
+/** Identité du script publié (nom, espace, fichier, branche suivie). */
 export interface Variante {
   nom: string;
   nomFr: string;
@@ -95,14 +91,6 @@ export const PUBLIEE: Variante = {
   fichier: "fzzz.user.js",
   branche: "main",
 };
-export const TEST: Variante = {
-  nom: "Fzzz TEST",
-  nomFr: "Extension OUAF - TEST",
-  espace: `https://github.com/${DEPOT}/test`,
-  fichier: "fzzz-test.user.js",
-  branche: "test",
-};
-
 export function entete(
   sha: string,
   version: string,
@@ -229,10 +217,9 @@ export function entete(
 }
 
 if (import.meta.main) {
-  // bun scripts/userscript.ts [--test] [sha]
-  const test = process.argv.includes("--test"),
-    argSha = process.argv.slice(2).find((a) => a != "--test"),
-    variante = test ? TEST : PUBLIEE;
+  // bun scripts/userscript.ts [sha]
+  const argSha = process.argv[2],
+    variante = PUBLIEE;
   const sha = argSha ?? execSync("git rev-parse HEAD", { cwd: RACINE }).toString().trim();
   const sale = execSync("git status --porcelain public userscript wxt.config.ts", { cwd: RACINE })
     .toString()
@@ -243,11 +230,7 @@ if (import.meta.main) {
     process.exit(1);
   }
   const config = readFileSync(`${RACINE}wxt.config.ts`, "utf8");
-  // version TEST : celle du paquet suivie de l'heure (AAAAMMJJHHmm), pour que
-  // chaque essai publié soit vu comme une mise à jour
-  const version =
-    JSON.parse(readFileSync(`${RACINE}package.json`, "utf8")).version +
-    (test ? "." + new Date().toISOString().replace(/\D/g, "").slice(0, 12) : "");
+  const version = JSON.parse(readFileSync(`${RACINE}package.json`, "utf8")).version;
   const manquants = fichiersManifeste(config)
     .js.concat(fichiersManifeste(config).css)
     .filter((f) => !existsSync(`${RACINE}public/${f}`));

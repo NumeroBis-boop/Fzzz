@@ -8,7 +8,6 @@ import {
   globales,
   scriptsDePages,
   SERVEURS,
-  TEST,
 } from "../scripts/userscript";
 import { creerPage } from "./harnais";
 
@@ -598,21 +597,5 @@ describe("bac à sable du gestionnaire de scripts : `window` n'y est pas la fen�
       ),
     );
     expect(fautifs).toEqual([]);
-  });
-});
-
-describe("version d'essai « Extension OUAF - TEST »", () => {
-  test("script séparé qui suit la branche test", () => {
-    const texte = entete("abc123", "1.79.3.202611051200", config, () => "", TEST);
-    expect(texte).toMatch(/@name +Fzzz TEST\n/);
-    expect(texte).toMatch(/@name:fr +Extension OUAF - TEST\n/);
-    expect(texte).toMatch(/@namespace +https:\/\/github\.com\/NumeroBis-boop\/Fzzz\/test\n/);
-    expect(texte).toMatch(
-      /@downloadURL +https:\/\/raw\.githubusercontent\.com\/NumeroBis-boop\/Fzzz\/test\/fzzz-test\.user\.js\n/,
-    );
-    // la version des joueurs garde son identité (sinon un second script s'installerait)
-    const publiee = entete("abc123", "1.79.3", config, () => "");
-    expect(publiee).toMatch(/@name +Fzzz\n/);
-    expect(publiee).toMatch(/@namespace +https:\/\/github\.com\/NumeroBis-boop\/Fzzz\n/);
   });
 });

@@ -1464,7 +1464,13 @@ class AttaqueLancee {
     let profils = cibles.map((pseudo) => {
       let j = new Joueur({ pseudo });
       return Promise.resolve(j.getProfil())
-        .then((html) => (j.chargerProfil(html) ? j : null))
+        .then((html) => {
+          if (!j.chargerProfil(html)) return null;
+          // TdC de la simulation qui suit, sans relire sa page
+          if (j.terrain > 0 && typeof PartageChasses != "undefined")
+            PartageChasses.retenirTdc(pseudo, j.terrain);
+          return j;
+        })
         .catch(() => null)
         .then((lu) => {
           if (suivi) suivi.faite();

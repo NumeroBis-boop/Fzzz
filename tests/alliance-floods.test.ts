@@ -104,6 +104,19 @@ async function ouvrir(
     trajet = tableau == "trajet";
   page.lire(`(() => {
     heure = moment("2026-11-09 10:00:20", "YYYY-MM-DD HH:mm:ss").valueOf();
+    // pages de membre des cibles hors alliance : illisibles sauf celles de PROFILS
+    TDC_CIBLES_LUS.clear();
+    window.PROFILS = {};
+    window.PROFILS_LUS = [];
+    $.get = (url) => {
+      let m = String(url).match(/\\/Membre\\.php\\?Pseudo=(.*)$/);
+      if (!m) return Promise.reject({ status: 404 });
+      let pseudo = decodeURIComponent(m[1]);
+      PROFILS_LUS.push(pseudo);
+      return pseudo in PROFILS
+        ? Promise.resolve("<div class='boite_membre'><table class='tableau_score'><tr><th>Score</th></tr><tr><td>Terrain de chasse</td><td>" + numeral(PROFILS[pseudo]).format() + "</td></tr></table></div>")
+        : Promise.reject({ status: 0 });
+    };
     ${avant}
     window.matchMedia = () => ({ matches: false });
     $("#o_allInfobulle").remove();
@@ -376,6 +389,82 @@ describe("page Membres, vue « Floods et chasses en cours »", () => {
     expect(gamma.surlignee).toBe(-1);
     expect(gamma.texte).toContain("Aucune variation partagée en cours.");
     expect(gamma.note).toBe("");
+  });
+});
+
+describe("page Membres, flood sur une cible hors alliance", () => {
+  // Eta (90 000) floode Zeta à 11h00 : 30 000 unités, TdC de Zeta relevé au
+  // lancement 200 000 ; le flood d'Alpha sur Omega est arrivé à 09h50
+  const partages = {
+    chasses: {},
+    floods: [
+      {
+        date: "2026-11-09 11:00",
+        cible: "Zeta",
+        unites: 30000,
+        terrain: 30000,
+        tdcCible: 200000,
+        id: 3,
+        lanceur: "Eta",
+      },
+      {
+        date: "2026-11-09 09:50",
+        cible: "Omega",
+        unites: 1000,
+        terrain: 1000,
+        tdcCible: 50000,
+        id: 4,
+        lanceur: "Alpha",
+      },
+    ],
+  };
+  const total = (pseudo: string) =>
+    espaces(
+      page.lire<string>(`(() => {
+      let api = $("#tabMembresAlliance").DataTable(),
+        r = api.rows()[0].find((r) => $(api.cell(r, 3).node()).text().trim() == ${JSON.stringify(pseudo)});
+      return $(api.cell(r, AllianceFzzz._colonne(api, "membresFloodsTotal")).node()).text();
+    })()`),
+    );
+
+  test("TdC lu sur sa page de membre à l'ouverture : 40 000, hors de portée d'Eta, le flood ne prend rien", async () => {
+    await ouvrir(partages, "PROFILS.Zeta = 40000;");
+    expect(total("Eta")).toBe("0");
+    expect(infobulle("Eta").texte).toContain("hors portée");
+    // une lecture : ni les membres, ni la cible d'un flood arrivé
+    expect(page.lire("PROFILS_LUS")).toEqual(["Zeta"]);
+  });
+
+  test("TdC lu 100 000 : la prise est plafonnée à 20 % de ce TdC", async () => {
+    await ouvrir(partages, "PROFILS.Zeta = 100000;");
+    expect(total("Eta")).toBe("+20 000");
+  });
+
+  test("page de membre illisible : TdC relevé au lancement, comme avant", async () => {
+    await ouvrir(partages);
+    expect(total("Eta")).toBe("+30 000");
+    expect(page.lire("PROFILS_LUS")).toEqual(["Zeta"]);
+  });
+
+  test("« Gérer MF » reprend les TdC lus par la vue, sans relire les pages", async () => {
+    await ouvrir(partages, "PROFILS.Zeta = 40000;");
+    page.lire(`(() => {
+      PartageChasses.charger = () => Promise.resolve(${JSON.stringify(partages)});
+      AllianceFzzz._mf = { api: $("#tabMembresAlliance").DataTable(), choisis: [] };
+      window.REMPLIR_MF = AllianceFzzz.remplirMF;
+      AllianceFzzz.remplirMF = () => {};
+      AllianceFzzz._partagesMF();
+    })()`);
+    await new Promise((r) => setTimeout(r, 30));
+    page.lire(`AllianceFzzz.remplirMF = REMPLIR_MF`);
+    expect(page.lire("AllianceFzzz._mf.partages")).toBe("lus");
+    expect(
+      page.lire(
+        `AllianceFzzz._mf.sim.evenements.filter((e) => e.cible == "Zeta").map((e) => [e.tdcCibleAvant, e.prise, e.statut])`,
+      ),
+    ).toEqual([[40000, 0, "portee"]]);
+    expect(page.lire("PROFILS_LUS")).toEqual(["Zeta"]);
+    page.lire(`AllianceFzzz._mf = null`);
   });
 });
 

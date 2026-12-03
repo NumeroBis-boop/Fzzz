@@ -40,6 +40,9 @@ const PARAMETRE_DECALAGE = { Chasses: "decalageChasses", Floods: "decalageFloods
 let fileFloodsForum = Promise.resolve();
 // numéros dont le retrait est déjà en cours sur cette page
 let retraitsEnCours = new Set();
+// TdC des cibles hors alliance lus sur leur page de membre pendant cette page :
+// pseudo en minuscules → promesse du TdC (null : page illisible)
+const TDC_CIBLES_LUS = new Map();
 // sujets lus pour l'affichage, réutilisés une minute d'une page à l'autre par
 // la même version du script ; les écritures relisent toujours le forum (un
 // autre appareil a pu écrire)
@@ -1546,16 +1549,17 @@ class PartageChasses {
   }
   /**
    * Ajoute aux partages lus pour suivre des joueurs ce que la page Membres
-   * utilise aussi : les chasses des joueurs reliés et les TdC actuels des
-   * membres. Sans le TdC du lanceur, un flood d'un autre joueur sur un joueur
-   * suivi ne pouvait pas être jugé hors portée et comptait 20 %.
+   * utilise aussi : les chasses des joueurs reliés, les TdC actuels des
+   * membres et ceux des cibles reliées hors alliance (tdcCibles). Sans le TdC
+   * du lanceur, un flood d'un autre joueur sur un joueur suivi ne pouvait pas
+   * être jugé hors portée et comptait 20 %.
    *
    * @static
    * @method completer
    * @param {Object} d charger(suivis), mes mouvements compris s'il y a lieu
    * @param {Array<String>} suivis
    * @param {{prevoir: (n: Number) => void, faite: () => void}|null} [suivi] prévenu de chaque lecture (avancement affiché)
-   * @return {Promise<{d: Object, tdc: Object}>} tdc : {pseudo: TdC} des membres ({} sans joueur relié)
+   * @return {Promise<{d: Object, tdc: Object}>} tdc : {pseudo: TdC} des membres et des cibles hors alliance lues ({} sans joueur relié)
    */
   static completer(d, suivis, suivi = null) {
     let relies = PartageChasses.relies(d.floods, suivis);
@@ -1568,7 +1572,11 @@ class PartageChasses {
         : { chasses: {} },
       PartageChasses.tdcMembres().then((tdc) => {
         if (suivi) suivi.faite();
-        return tdc;
+        // les joueurs suivis ont leur TdC sur la page ouverte
+        return PartageChasses.tdcCibles(d, tdc, relies, suivi).then((cibles) => ({
+          ...cibles,
+          ...tdc,
+        }));
       }),
     ]).then(([lu, tdc]) => {
       let chasses = { ...d.chasses };
@@ -1577,6 +1585,112 @@ class PartageChasses {
       });
       return { d: { ...d, chasses }, tdc };
     });
+  }
+  /**
+   * TdC actuels des cibles hors alliance des floods à venir, lus sur leur page
+   * de membre (une requête par cible, gardée le temps de la page) : le TdC
+   * relevé au lancement d'un flood ne compte ni les floods arrivés depuis ni
+   * ses chasses (demande du mainteneur, 03/12/2026). Une page illisible laisse
+   * ce relevé à simuler().
+   *
+   * @static
+   * @method tdcCibles
+   * @param {Object} d charger()
+   * @param {Object} connus {pseudo: TdC} déjà connus (membres, page ouverte) : pas relus
+   * @param {Array<String>|null} [parmi] seules ces cibles (casse ignorée) ; null : toutes
+   * @param {{prevoir: (n: Number) => void, faite: () => void}|null} [suivi] prévenu de chaque lecture
+   * @return {Promise<Object>} {pseudo: TdC} des cibles lues ; jamais rejetée
+   */
+  static tdcCibles(d, connus, parmi = null, suivi = null) {
+    let maintenant = Horloge.serveur().format("YYYY-MM-DD HH:mm"),
+      lus = new Set(
+        Object.keys(connus || {})
+          .filter((p) => connus[p] > 0)
+          .map((p) => p.toLowerCase()),
+      ),
+      voulus = parmi ? new Set(parmi.map((p) => String(p).toLowerCase())) : null,
+      /** @type {Map<string, string>} */
+      cibles = new Map();
+    (d.floods || []).forEach((/** @type {any} */ f) => {
+      let pseudo = String(f.cible || "").trim(),
+        cle = pseudo.toLowerCase();
+      if (pseudo && f.date > maintenant && !lus.has(cle) && (!voulus || voulus.has(cle)))
+        if (!cibles.has(cle)) cibles.set(cle, pseudo);
+    });
+    if (!cibles.size) return Promise.resolve({});
+    if (suivi) suivi.prevoir(cibles.size);
+    return Promise.all(
+      [...cibles.values()].map((pseudo) =>
+        PartageChasses._tdcProfil(pseudo).then((tdc) => {
+          if (suivi) suivi.faite();
+          return [pseudo, tdc];
+        }),
+      ),
+    ).then((resultats) => {
+      /** @type {Object<string, Number>} */
+      let tdc = {},
+        illisibles = [];
+      resultats.forEach(([pseudo, t]) =>
+        Number(t) > 0 ? (tdc[pseudo] = Number(t)) : illisibles.push(pseudo),
+      );
+      if (illisibles.length && typeof Journal != "undefined")
+        Journal.info(
+          "TdC des cibles",
+          `page de membre illisible : TdC relevé au lancement gardé pour ${illisibles.length} cible(s)`,
+          illisibles.join(", "),
+        );
+      return tdc;
+    });
+  }
+  /**
+   * TdC d'un joueur lu sur sa page de membre, une fois par page ouverte.
+   *
+   * @private
+   * @static
+   * @param {String} pseudo
+   * @return {Promise<Number|null>} null : page illisible (joueur inconnu, page de connexion)
+   */
+  static _tdcProfil(pseudo) {
+    let cle = pseudo.toLowerCase(),
+      lu = TDC_CIBLES_LUS.get(cle);
+    if (lu) return lu;
+    lu = Promise.resolve(
+      $.get(location.origin + "/Membre.php?Pseudo=" + encodeURIComponent(pseudo)),
+    )
+      .then((html) => PartageChasses.lireTdcProfil(String(html)))
+      .catch(() => null)
+      .then((tdc) => {
+        // relu à la prochaine simulation de la page si elle a échoué
+        if (tdc == null) TDC_CIBLES_LUS.delete(cle);
+        return tdc;
+      });
+    TDC_CIBLES_LUS.set(cle, lu);
+    return lu;
+  }
+  /**
+   * TdC d'un joueur lu sur sa page de membre par un autre module de la page :
+   * tdcCibles ne relit pas cette page.
+   *
+   * @static
+   * @method retenirTdc
+   * @param {String} pseudo
+   * @param {Number} tdc
+   */
+  static retenirTdc(pseudo, tdc) {
+    if (tdc > 0) TDC_CIBLES_LUS.set(String(pseudo).toLowerCase(), Promise.resolve(tdc));
+  }
+  /**
+   * @static
+   * @method lireTdcProfil
+   * @param {String} html page de membre du jeu
+   * @return {Number|null} son TdC ; null sans tableau des scores (joueur inconnu, page de connexion)
+   */
+  static lireTdcProfil(html) {
+    if (html.includes("Aucun joueurs avec le pseudo")) return null;
+    let tdc = numeral(
+      Utils.parseHtml(html).find(".tableau_score tr:eq(1) td:eq(1)").text(),
+    ).value();
+    return tdc > 0 ? tdc : null;
   }
   /**
    * TdC actuels des membres, gardés une minute comme les lectures du forum :
@@ -1702,8 +1816,9 @@ class PartageChasses {
    *  - aucune prise si, à l'impact, la cible n'est plus à portée du lanceur
    *    (Utils.aPortee : de la moitié au triple du TdC du lanceur, compris ; c'est
    *    l'« opti-flood raté ») ;
-   *  - TdC connus : ceux de la page (paramètre `connus`), sinon, pour une
-   *    cible, le TdC relevé au lancement du flood le plus récent sur elle ;
+   *  - TdC connus : ceux de la page et des cibles hors alliance lues sur leur
+   *    page de membre (paramètre `connus`, tdcCibles), sinon, pour une cible,
+   *    le TdC relevé au lancement du flood le plus récent sur elle ;
    *    sans TdC connu pour la cible, la prise estimée au lancement est gardée.
    * À minute égale : les chasses d'abord, puis les floods dans l'ordre d'envoi.
    *

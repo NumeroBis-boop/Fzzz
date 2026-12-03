@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.166.4",
+    notes: [
+      "Page Reine sans Compte+ : l'Artilleuse et les unités suivantes affichaient le temps et la nourriture de l'unité d'à côté (un Tank ceux de la Soldate d'élite), et le clic sur le sablier ou la pomme n'ouvrait pas de champ quand une unité plus haut était bloquée. Corrigé.",
+    ],
+  },
+  {
     version: "1.166.3",
     notes: [
       "Floods sur un joueur hors alliance : son TdC est maintenant lu sur sa page à l'ouverture de la page (page Membres, page d'un membre, « Mes attaques en cours », TdC à l'impact, Multi-flood), au lieu du TdC noté au lancement du flood, pour calculer la prise et la portée à l'impact. Ses chasses et les attaques d'autres alliances restent inconnues.",

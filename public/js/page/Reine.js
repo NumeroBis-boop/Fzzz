@@ -102,161 +102,134 @@ class PageReine {
     });
   }
   /**
+   * Rang dans NOM_UNITE de l'unité d'un formulaire de ponte : le nom de sa
+   * ligne, sinon son champ typeUnite, -1 si inconnue. Les id du formulaire
+   * (cout_temps10…) portent le numéro d'unité du jeu, pas ce rang : unite7 est
+   * l'Artilleuse, unite10 le Tank (ordre du jeu, RANGS_CHAMPS_ATTAQUE).
+   *
+   * @static
+   * @method uniteFormulaire
+   * @param {any} $form
+   * @return {Number}
+   */
+  static uniteFormulaire($form) {
+    let nom = $form.closest("tr.ligneAmelioration").find("h2").first().text(),
+      index = nom.trim() ? Utils.uniteLue(nom, "Reine (ponte)") : -1;
+    if (index >= 0) return index;
+    let type = String($form.find("input[name='typeUnite']").val() || ""),
+      numero = /^unite(\d+)$/.exec(type),
+      rang = numero ? RANGS_CHAMPS_ATTAQUE[parseInt(numero[1]) - 1] : undefined;
+    if (type == "ouvriere") return 0;
+    return rang == null ? -1 : rang + 1;
+  }
+  /**
    * Formulaire de ponte : nombre, durée ou nourriture, curseur de 1 à 7 jours.
    *
    * @private
    * @method formulairePonte
    */
   formulairePonte() {
-    $(
-      "span[id^='bouton_cout_nombre'], span[id^='bouton_cout_temps'], span[id^='bouton_cout_nourriture']",
-    ).addClass("cliquable3");
-    // Switch entre les inputs : clic sur un bouton-span → on ouvre son input
-    // (et on referme les autres). Les natifs Fourmizzz appellent
-    // `ouvrir_input` / `fermer_input` via des inline `onclick` / `onblur`,
-    // mais ces fonctions semblent C+-only — chez nous elles peuvent throw
-    // silencieusement et bloquer le reste. On vire les attributs inline pour
-    // que seuls nos handlers jQuery (plus bas) prennent la main.
-    $(
-      "span[id^='bouton_cout_nombre'], span[id^='bouton_cout_temps'], span[id^='bouton_cout_nourriture']",
-    ).removeAttr("onclick");
-    $(
-      "input[id^='input_cout_nombre'], input[id^='input_cout_temps'], input[id^='input_cout_nourriture']",
-    )
-      .removeAttr("onblur")
-      .removeAttr("onkeyup");
-    // Le HTML natif non-C+ oublie height/width sur #cout_nombre alors que
-    // cout_temps et cout_nourriture les ont — du coup le span fourmi se
-    // redimensionne au contenu et casse l'alignement visuel avec les deux
-    // autres. On aligne ici.
-    $("span[id^='cout_nombre']").css({ height: "20px", width: "85px" });
-    // État initial forcé : tous les spans visibles, tous les inputs cachés.
-    // Sans ça, l'input nombre de la page native peut apparaître ouvert dès le
-    // chargement (au lieu d'être en mode display compact comme côté C+).
-    $("span[id^='cout_nombre'], span[id^='cout_temps'], span[id^='cout_nourriture']").css(
-      "display",
-      "inline-block",
+    const CHAMPS = ["cout_nombre", "cout_temps", "cout_nourriture"],
+      BOUTONS = CHAMPS.map((c) => `span[id^='bouton_${c}']`).join(", "),
+      SAISIES = CHAMPS.map((c) => `input[id^='input_${c}']`).join(", ");
+    // Champs de durée et de nourriture, que le jeu n'écrit qu'en Compte+, au
+    // suffixe de leur bouton : une unité bloquée plus haut n'a pas de bouton
+    [
+      ["cout_temps", "text", "Ex: 1.5 jour, 1j 12h, 36h"],
+      ["cout_nourriture", "tel", "Ex: 100 000, 100k, 0.1M"],
+    ].forEach(([champ, type, aide]) =>
+      $(`span[id^='bouton_${champ}']`).each((i, elt) => {
+        let suffixe = $(elt)
+          .attr("id")
+          .replace("bouton_" + champ, "");
+        if (!$("#input_" + champ + suffixe).length)
+          $(elt).after(
+            `<input id="input_${champ}${suffixe}" class="tooltip_droite" type="${type}" style="height: 20px; width: 85px;" title="${aide}"/>`,
+          );
+      }),
     );
-    $(
-      "input[id^='input_cout_nombre'], input[id^='input_cout_temps'], input[id^='input_cout_nourriture']",
-    ).hide();
-    let element = ["cout_nombre", "cout_temps", "cout_nourriture"];
-    for (let i = 0; i < 3; i++) {
-      $("span[id^='bouton_" + element[i] + "']").click((e) => {
-        let j = $(e.currentTarget).attr("id").match(/\d+/)
-          ? $(e.currentTarget).attr("id").match(/\d+/)
-          : "";
-
-        $("#input_" + element[i] + j).val($("#" + element[i] + j).text());
-        $("#input_" + element[i] + j)
+    // Les onclick, onblur et onkeyup du jeu (ouvrir_input, fermer_input…)
+    // semblent réservés au Compte+ : ils peuvent échouer et bloquer le reste.
+    $(BOUTONS).addClass("cliquable3").removeAttr("onclick");
+    $(SAISIES).removeAttr("onblur").removeAttr("onkeyup");
+    // Sans Compte+ le span du nombre n'a pas la taille des deux autres
+    $("span[id^='cout_nombre']").css({ height: "20px", width: "85px" });
+    // Au départ les valeurs, pas les champs (le jeu montre le champ du nombre)
+    $(CHAMPS.map((c) => `span[id^='${c}']`).join(", ")).css("display", "inline-block");
+    $(SAISIES).hide();
+    // Clic sur un bouton : son champ s'ouvre, ceux de la même unité se ferment
+    CHAMPS.forEach((champ, i) =>
+      $(`span[id^='bouton_${champ}']`).click((e) => {
+        let j = $(e.currentTarget)
+            .attr("id")
+            .replace("bouton_" + champ, ""),
+          autres = [CHAMPS[(i + 1) % 3], CHAMPS[(i + 2) % 3]];
+        $("#input_" + champ + j)
+          .val($("#" + champ + j).text())
           .show()
           .focus();
-
-        $("#" + element[(i + 1) % 3] + j + ", #" + element[(i + 2) % 3] + j).css(
-          "display",
-          "inline-block",
-        );
-        $(
-          "#" +
-            element[i] +
-            j +
-            ", #input_" +
-            element[(i + 1) % 3] +
-            j +
-            ", #input_" +
-            element[(i + 2) % 3] +
-            j,
-        ).hide();
-      });
-    }
-    // Blur handler : referme l'input et restaure le span quand l'utilisateur
-    // sort du champ (clic ailleurs, Tab, etc.). Délégué via document pour
-    // couvrir aussi les inputs créés dynamiquement plus bas (cout_temps /
-    // cout_nourriture).
-    $(document).on(
-      "blur",
-      "input[id^='input_cout_nombre'], input[id^='input_cout_temps'], input[id^='input_cout_nourriture']",
-      (e) => {
-        let id = $(e.currentTarget).attr("id"),
-          m = id.match(/^input_(cout_(?:nombre|temps|nourriture))(\d*)$/);
-        if (!m) return;
-        $(e.currentTarget).hide();
-        $("#" + m[1] + m[2]).css("display", "inline-block");
-      },
+        $(autres.map((c) => "#" + c + j).join(", ")).css("display", "inline-block");
+        $(["#" + champ + j, ...autres.map((c) => "#input_" + c + j)].join(", ")).hide();
+      }),
     );
-    // Gestion du temps pour la ponte
-    $("span[id^='bouton_cout_temps']").each((i, elt) => {
-      $(elt).append(
-        `<input id="input_cout_temps${i == 0 ? "" : i}" class="tooltip_droite" type="text" style="height: 20px; width: 85px;display:none;" title="Ex: 1.5 jour, 1j 12h, 36h" value="${$(elt).find("span[id^='cout_temps']").text()}"/>`,
-      );
+    // Sortie du champ (clic ailleurs, Tab…) : il se referme sur sa valeur
+    $(document).on("blur", SAISIES, (e) => {
+      let m = $(e.currentTarget)
+        .attr("id")
+        .match(/^input_(cout_(?:nombre|temps|nourriture))(\d*)$/);
+      if (!m) return;
+      $(e.currentTarget).hide();
+      $("#" + m[1] + m[2]).css("display", "inline-block");
     });
-    $("input[id^='input_cout_temps']").on("input", (e) => {
-      let i = $(e.currentTarget).attr("id").match(/\d+/)
-          ? $(e.currentTarget).attr("id").match(/\d+/)
-          : "",
-        nombre = parseInt(
-          Utils.timeToInt(e.currentTarget.value) /
-            (TEMPS_UNITE[i == "" ? 0 : i] * Math.pow(0.9, monProfil.getTDP())),
-        );
-      $("#cout_nombre" + i).text(numeral(nombre).format());
-      $("#nombre_de_ponte" + i).attr("value", nombre);
-      $("#cout_temps" + i).text(e.currentTarget.value);
-      $("#cout_nourriture" + i).text(numeral(nombre * COUT_UNITE[i == "" ? 0 : i]).format("0 a"));
-    });
-    // Gestion de la consommation pour la ponte
-    $("span[id^='bouton_cout_nourriture']").each((i, elt) => {
-      $(elt).append(
-        `<input id="input_cout_nourriture${i == 0 ? "" : i}" class="tooltip_droite" type="tel" style="height: 20px; width: 85px; display: none;" title="Ex: 100 000, 100k, 0.1M" value="${$(elt).find("span[id^='cout_nourriture']").text()}"/>`,
-      );
-    });
-    $("input[id^='input_cout_nourriture']").on("input", (e) => {
-      let i = $(e.currentTarget).attr("id").match(/\d+/)
-          ? $(e.currentTarget).attr("id").match(/\d+/)
-          : "",
-        nombre = Math.floor(numeral(e.currentTarget.value).value() / COUT_UNITE[i == "" ? 0 : i]);
-      $("#cout_nombre" + i).text(numeral(nombre).format());
-      $("#nombre_de_ponte" + i).attr("value", nombre);
-      $("#cout_temps" + i).text(
-        // durée de ponte de `nombre` unités (l'ancienne écriture `(a, nombre)`
-        // affichait `nombre` secondes)
-        Utils.intToTime(
-          nombre * (TEMPS_UNITE[i == "" ? 0 : i] * Math.pow(0.9, monProfil.getTDP())),
-        ),
-      );
-      $("#cout_nourriture" + i).text(e.currentTarget.value);
-    });
-    // Slider de ponte (équivalent du slider natif Compte+) — uniquement
-    // pour les unités déverrouillées, identifiées par la présence du champ
-    // input_cout_nombre. Plage 1 → max sur 7 jours, comme en Compte+.
+    // Curseur de ponte (comme celui du Compte+), de 1 à ce que la Reine pond
+    // en 7 jours, pour chaque unité débloquée (elle a un champ de nombre)
     const SECONDES_7J = 7 * 24 * 3600;
     $("input[id^='input_cout_nombre']").each((idx, input) => {
       let suffix = $(input).attr("id").replace("input_cout_nombre", ""),
-        iUnite = suffix === "" ? 0 : parseInt(suffix),
-        tempsParUnite = TEMPS_UNITE[iUnite] * Math.pow(0.9, monProfil.getTDP()),
-        max7j = Math.floor(SECONDES_7J / tempsParUnite),
+        iUnite = PageReine.uniteFormulaire($(input).closest("form")),
+        connue = iUnite >= 0,
+        tempsParUnite = connue ? TEMPS_UNITE[iUnite] * Math.pow(0.9, monProfil.getTDP()) : 0,
+        max7j = connue ? Math.floor(SECONDES_7J / tempsParUnite) : 0,
         sliderId = "o_sliderPonte" + suffix,
         step = 0,
         slidMax = 0;
-      // Met à jour les affichages et le champ caché que le jeu soumet. L'input
-      // n'est réécrit que si la valeur ne vient pas de lui (saisie en cours).
-      let sync = (nombre, depuisSaisie = false) => {
+      // Met à jour les affichages et le champ caché que le jeu soumet ; le
+      // champ saisi (source) garde son texte
+      let sync = (nombre, source = "", texte = "") => {
         $("#cout_nombre" + suffix).text(numeral(nombre).format());
-        if (!depuisSaisie) $("#input_cout_nombre" + suffix).val(nombre);
+        if (source != "nombre") $("#input_cout_nombre" + suffix).val(nombre);
         $("#nombre_de_ponte" + suffix)
           .val(nombre)
           .attr("value", nombre);
-        $("#cout_temps" + suffix).text(Utils.intToTime(nombre * tempsParUnite));
-        $("#cout_nourriture" + suffix).text(numeral(nombre * COUT_UNITE[iUnite]).format("0 a"));
-      };
-      // Saisie clavier du nombre : le onkeyup natif a été retiré plus haut,
-      // sans ce relais le champ caché garderait la valeur du curseur et le
-      // jeu pondrait ce nombre-là (issue #24). Accepte 30 000, 30k, 0.5M.
-      $(input).on("input", (e) => {
-        let nombre = Math.max(0, Math.floor(numeral(e.currentTarget.value).value() || 0));
-        sync(nombre, true);
-        if (slidMax)
+        if (!connue) return;
+        $("#cout_temps" + suffix).text(
+          source == "temps" ? texte : Utils.intToTime(nombre * tempsParUnite),
+        );
+        $("#cout_nourriture" + suffix).text(
+          source == "nourriture" ? texte : numeral(nombre * COUT_UNITE[iUnite]).format("0 a"),
+        );
+        if (source && slidMax)
           $("#" + sliderId).slider("value", nombre >= max7j ? slidMax : Math.max(1, nombre));
-      });
+      };
+      let entier = (n) => Math.max(0, Math.floor(n || 0));
+      // Saisie du nombre : sans ce relais (onkeyup du jeu retiré) le champ caché
+      // garderait la valeur du curseur (issue #24). Accepte 30 000, 30k, 0.5M.
+      $(input).on("input", (e) => sync(entier(numeral(e.currentTarget.value).value()), "nombre"));
+      if (!connue) return;
+      $("#input_cout_temps" + suffix).on("input", (e) =>
+        sync(
+          entier(Utils.timeToInt(e.currentTarget.value) / tempsParUnite),
+          "temps",
+          e.currentTarget.value,
+        ),
+      );
+      $("#input_cout_nourriture" + suffix).on("input", (e) =>
+        sync(
+          entier(numeral(e.currentTarget.value).value() / COUT_UNITE[iUnite]),
+          "nourriture",
+          e.currentTarget.value,
+        ),
+      );
       if (max7j < 1) return;
       $(input)
         .closest("form")
@@ -264,10 +237,8 @@ class PageReine {
         .prepend(
           `<tr><td colspan="2"><div id="${sliderId}" class="slider tooltip_haut" title="Vous pouvez aussi cliquer sur les nombres." style="margin:3px;margin-right:12px;"></div></td></tr>`,
         );
-      // 20 paliers visibles le long de la course. jQuery UI exige que
-      // (max - min) soit un multiple exact de step pour snapper proprement,
-      // donc on aligne `slidMax` sur `1 + 20*step`, et on remappe la
-      // dernière position vers `max7j` pour atteindre exactement 7 jours.
+      // 20 paliers : jQuery UI veut (max - min) multiple de step, d'où
+      // slidMax = 1 + 20 × step, le dernier cran valant max7j (7 jours)
       const PALIERS = 20;
       step = Math.max(1, Math.floor((max7j - 1) / PALIERS));
       slidMax = 1 + PALIERS * step;
@@ -276,15 +247,11 @@ class PageReine {
         max: slidMax,
         value: 1,
         step: step,
-        // Snap vers max7j dès qu'on est dans le dernier cran (pas seulement à
-        // la valeur exacte) : sur Firefox la barre s'arrête parfois un palier
-        // avant slidMax, ce qui empêchait l'égalité stricte de matcher et
-        // affichait ~6j au lieu de 7j sur le dernier cran.
+        // tout le dernier cran : sur Firefox la barre s'arrête parfois un
+        // palier avant slidMax, et le dernier cran affichait ~6 j
         slide: (event, ui) => sync(ui.value >= slidMax - step ? max7j : ui.value),
       });
-      // Sync initial : sans cet appel, les displays nombre/temps/nourriture
-      // gardent l'état natif (typiquement 0 ou la valeur courante de la ponte
-      // en cours) alors que le slider est posé à 1 — incohérence visuelle.
+      // le curseur part de 1 : les affichages aussi, pas de la valeur du jeu
       sync(1);
     });
   }

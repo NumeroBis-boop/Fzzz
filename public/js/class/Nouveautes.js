@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.166.1",
+    notes: [
+      "Lanceur de chasses sur téléphone : « Armée et niveaux utilisés » n'écrit plus ses unités et ses niveaux lettre par lettre ; l'armée et les niveaux s'affichent l'un sous l'autre quand l'écran est étroit.",
+    ],
+  },
+  {
     version: "1.166.0",
     notes: [
       "Page Convois : nouveau bloc « Vérification des convois ». Un clic sur « Vérifier » compare ce que le site de suivi a noté ces 7 derniers jours aux convois arrivés dans ta Messagerie, et met en tête ceux qui ne correspondent pas (aucun message, montant différent, convoi non déclaré ou annulé sur le site).",

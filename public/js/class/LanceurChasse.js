@@ -195,11 +195,11 @@ class LanceurChasse {
     $ancre[
       position
     ](`${this._cadre ? "<br/>" : ""}<div id='${this._p}o_prepaChasse' class='${this._cadre ? "boite_amelioration simulateur " : ""}centre'>${this._cadre ? "<h2>Lanceur de Chasses</h2>" : ""}
-            <div class='o_spoilerCadre o_marginT15' id='${this._p}o_chasseParamCadre'>
+            <div class='o_spoilerCadre o_chasseParamCadre o_marginT15' id='${this._p}o_chasseParamCadre'>
               <div class='o_spoilerBandeau' id='${this._p}o_chasseParamToggle' title='Voir ou modifier l&#39;armée et les niveaux que le lanceur utilise'><span class='o_fleche'>▶</span> Armée et niveaux utilisés <span class='small o_chasseParamAide'>(cliquer pour voir ou modifier)</span></div>
-              <div class='o_spoilerContenu'>Garder des JSN <input value='0' size='12' id='${this._p}o_chasseJSN'/> <span class='small'>max : <span id='${this._p}o_chasseJSNMax'>${numeral(this._armee.nbrJSN).format()}</span></span></div>
+              <div class='o_spoilerContenu'>Garder des JSN <input value='0' size='12' id='${this._p}o_chasseJSN'/> <span class='small o_chasseJSNMax'>max : <span id='${this._p}o_chasseJSNMax'>${numeral(this._armee.nbrJSN).format()}</span></span></div>
               <div id='${this._p}o_chasseParam' style='display:none' class='o_spoilerContenu'>
-                <table class='o_maxWidth'><tr><td valign='top'>
+                <div class='o_chasseParamColonnes'><div>
                   <table id='${this._p}o_chasseParamArmee'>
                     <tr class='gras entete'><td>Armée <span id='${this._p}o_chasseParamImporter' class='cursor' title='Importer une armée (texte collé : page Armée, rapport, « 30 jsn et 27 artilleuses »…)'>${IMG_COPY}</span></td><td></td></tr>
                     ${NOM_UNITE.slice(1)
@@ -209,7 +209,7 @@ class LanceurChasse {
                       )
                       .join("")}
                   </table>
-                </td><td valign='top'>
+                </div><div>
                   <table id='${this._p}o_chasseParamNiveau'>
                     <tr class='gras entete'><td colspan='2'>Niveaux</td></tr>
                     ${[
@@ -231,7 +231,7 @@ class LanceurChasse {
                     <tr><td colspan='2'><button type='button' id='${this._p}o_chasseParamRetablir' class='o_button'>Rétablir mes valeurs</button></td></tr>
                   </table>
                   <p class='small'><em>Modifiés, ces paramètres servent à simuler : le lancement est alors désactivé.</em></p>
-                </td></tr></table>
+                </div></div>
               </div>
             </div>
             <table id='${this._p}o_lanceurChasse' class='o_lanceurChasse o_maxWidth o_marginT15' cellspacing=0>

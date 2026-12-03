@@ -455,7 +455,11 @@ class AllianceFzzz {
   static _charger(api, tempsTrajet, ouverture) {
     let mesure = Journal.mesurer("Page Membres, vue « Floods et chasses en cours »");
     PartageChasses.charger()
-      .then((d) => AllianceFzzz._remplir(api, d, tempsTrajet, ouverture))
+      .then((d) =>
+        PartageChasses.tdcCibles(d, AllianceFzzz._tdcTableau(api)).then((cibles) =>
+          AllianceFzzz._remplir(api, d, tempsTrajet, ouverture, cibles),
+        ),
+      )
       .catch(() =>
         ALLIANCE_COLONNES_FZZZ.filter((c) => c.forum).forEach((c) => {
           let col = AllianceFzzz._colonne(api, c.cle);
@@ -463,6 +467,22 @@ class AllianceFzzz {
         }),
       )
       .then(mesure.fin);
+  }
+  /**
+   * TdC du tableau du jeu : pseudo → TdC actuel.
+   *
+   * @private
+   * @static
+   * @return {Object<string, Number>}
+   */
+  static _tdcTableau(api) {
+    /** @type {Object<string, Number>} */
+    let tdc = {};
+    api.rows()[0].forEach((/** @type {Number} */ r) => {
+      tdc[$(api.cell(r, 3).node()).text().trim()] =
+        numeral($(api.cell(r, 5).node()).text()).value() || 0;
+    });
+    return tdc;
   }
   /**
    * Variation signée et colorée ; « ~ » si une prise n'est qu'estimée au lancement.
@@ -477,19 +497,17 @@ class AllianceFzzz {
    * @private
    * @param {Function} tempsTrajet pseudo → temps de trajet (s), null si inconnu
    * @param {Object} ouverture heure (moment) d'une attaque lancée à l'ouverture de la page
+   * @param {Object} [cibles] {pseudo: TdC} des cibles hors alliance lues (PartageChasses.tdcCibles)
    */
-  static _remplir(api, d, tempsTrajet = () => null, ouverture = Horloge.clic()) {
+  static _remplir(api, d, tempsTrajet = () => null, ouverture = Horloge.clic(), cibles = {}) {
     let $info = $("#o_allInfobulle");
     if (!$info.length) $info = $("<div id='o_allInfobulle'></div>").appendTo("body").hide();
     // cellules lues par l'API : celles des colonnes masquées ne sont pas dans la page
     let cellule = (r, c) => $(api.cell(r, c).node()),
       colonne = (cle) => AllianceFzzz._colonne(api, cle),
-      connus = {};
-    // TdC actuels des membres (tableau du jeu) : base de la simulation des prises
-    api.rows()[0].forEach((r) => {
-      connus[cellule(r, 3).text().trim()] = numeral(cellule(r, 5).text()).value() || 0;
-    });
-    let sim = PartageChasses.simuler(d, connus),
+      // TdC actuels des membres (tableau du jeu) : base de la simulation des prises
+      connus = AllianceFzzz._tdcTableau(api);
+    let sim = PartageChasses.simuler(d, { ...cibles, ...connus }),
       monPseudo = String(monProfil.pseudo || "").toLowerCase(),
       monTerrain =
         Object.entries(connus).find(([p]) => p.toLowerCase() == monPseudo)?.[1] || Utils.terrain,
@@ -672,8 +690,12 @@ class AllianceFzzz {
     mf.partages = "lecture";
     PartageChasses.charger()
       .then((d) => {
-        mf.sim = PartageChasses.simuler(d, AllianceFzzz._tdcMF().tdc);
-        mf.partages = "lus";
+        let tdc = AllianceFzzz._tdcMF().tdc;
+        // cibles hors alliance lues une fois par page (déjà lues si la vue « Floods » l'a fait)
+        return PartageChasses.tdcCibles(d, tdc).then((cibles) => {
+          mf.sim = PartageChasses.simuler(d, { ...cibles, ...tdc });
+          mf.partages = "lus";
+        });
       })
       .catch((e) => {
         mf.partages = "echec";

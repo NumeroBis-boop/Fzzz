@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.166.3",
+    notes: [
+      "Floods sur un joueur hors alliance : son TdC est maintenant lu sur sa page à l'ouverture de la page (page Membres, page d'un membre, « Mes attaques en cours », TdC à l'impact, Multi-flood), au lieu du TdC noté au lancement du flood, pour calculer la prise et la portée à l'impact. Ses chasses et les attaques d'autres alliances restent inconnues.",
+    ],
+  },
+  {
     version: "1.166.2",
     notes: [
       "Site de suivi des convois : sur un navigateur qui ne garde pas ta connexion au site (vu sur iPhone et sur un téléphone Android), l'extension renvoie elle-même le cookie de connexion du site, comme le fait la page du site.",

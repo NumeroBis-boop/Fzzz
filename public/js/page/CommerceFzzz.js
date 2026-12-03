@@ -336,7 +336,7 @@ class CommerceFzzz {
           let site = OuafSuivi.site() || { url: "", hote: "" };
           CommerceFzzz.signalerSuiviOuaf(OUAF_PANNE);
           toast(
-            `Le site de suivi des convois ne répond pas : rien n'a été envoyé, réessaie plus tard. Si <a href='${Utils.echapper(site.url)}' target='_blank' rel='noopener'>${Utils.echapper(site.hote)}</a> s'ouvre normalement dans un onglet, c'est ton navigateur qui le bloque (Firefox, mode « HTTPS uniquement » : choisis « Continuer vers le site HTTP »).`,
+            `Le site de suivi des convois ne répond pas : rien n'a été envoyé, réessaie plus tard. Si <a href='${Utils.echapper(site.url)}' target='_blank' rel='noopener'>${Utils.echapper(site.hote)}</a> s'ouvre normalement dans un onglet, c'est ton navigateur qui le bloque${/^http:/i.test(site.url) ? " (Firefox, mode « HTTPS uniquement » : choisis « Continuer vers le site HTTP »)" : ""}.`,
             TOAST_ERROR,
           );
         } else

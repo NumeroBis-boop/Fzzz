@@ -144,8 +144,11 @@ class ProfilConvois {
     let jour = SuiviMembres.jour(),
       instant = Horloge.maintenant(),
       etat = ProfilConvois.etat();
-    // nouveau jour, ou profil mis à jour sur un autre site (réglages changés)
-    if (etat.jour != jour || (etat.fait && !(etat.envoi && etat.envoi.site == site.origine)))
+    // nouveau jour, ou profil mis à jour sur un autre site (réglages changés ;
+    // le même passé en https n'en est pas un autre)
+    let memeSite = (/** @type {any} */ envoi) =>
+      !!envoi && (envoi.site == site.origine || OuafSuivi.passeEnHttps(envoi.site, site.origine));
+    if (etat.jour != jour || (etat.fait && !memeSite(etat.envoi)))
       etat = { envoi: etat.envoi, prevenu: etat.prevenu, jour, fait: false, essais: 0, essai: 0 };
     if (
       etat.fait ||

@@ -228,6 +228,39 @@ describe("couche GM (userscript/shim.js)", () => {
     expect(envoyees).toEqual([["POST", "https://convois.example.org:8443/api/mes", '{"a":1}']]);
   });
 
+  test("site de suivi redirigé vers une autre origine (passé en https) : origine finale rendue, rien sinon", async () => {
+    let finalUrl: string | undefined;
+    const contexte = vm.createContext({
+      location: { hostname: "s5.fourmizzz.fr" },
+      GM_info: { script: { version: "9.9.9", resources: [] } },
+      GM_getValue: () => undefined,
+      GM_setValue: () => {},
+      GM_deleteValue: () => {},
+      GM_listValues: () => [],
+      GM_xmlhttpRequest: (d: any) =>
+        d.onload({ status: 200, responseText: '{"connecte":false}', finalUrl }),
+    });
+    vm.runInContext(readFileSync(join(RACINE, "userscript/shim.js"), "utf8"), contexte);
+    const chrome = vm.runInContext("chrome", contexte);
+    const envoyer = () =>
+      chrome.runtime.sendMessage({
+        type: "fzzz_ouaf",
+        site: "http://convois.example.org",
+        methode: "POST",
+        chemin: "/api/session",
+        corps: {},
+      });
+    finalUrl = "https://convois.example.org/api/session";
+    expect(await envoyer()).toEqual({
+      ok: true,
+      statut: 200,
+      donnees: { connecte: false },
+      redirection: "https://convois.example.org",
+    });
+    for (finalUrl of ["http://convois.example.org/api/session", undefined, "pas une adresse"])
+      expect(await envoyer()).toEqual({ ok: true, statut: 200, donnees: { connecte: false } });
+  });
+
   test("cookie de connexion envoyé par l'extension : en-tête Cookie (Violentmonkey) et option cookie (Tampermonkey), un seul « nom=valeur »", async () => {
     const envoyees: any[] = [];
     const contexte = vm.createContext({

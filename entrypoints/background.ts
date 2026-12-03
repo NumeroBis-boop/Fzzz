@@ -110,6 +110,7 @@ async function requeteOuaf(m: RequeteOuaf): Promise<{
   ok?: boolean;
   statut?: number;
   donnees?: unknown;
+  redirection?: string;
   erreur?: "permission" | "requete" | "reseau";
   detail?: string;
 }> {
@@ -129,7 +130,14 @@ async function requeteOuaf(m: RequeteOuaf): Promise<{
       body: m.corps === undefined ? undefined : JSON.stringify(m.corps),
     });
     const donnees = await r.json().catch(() => ({}));
-    return { ok: r.ok, statut: r.status, donnees };
+    // redirigée vers une autre origine (site passé en https) : dite à OuafSuivi
+    const redirection = r.redirected ? new URL(r.url).origin : "";
+    return {
+      ok: r.ok,
+      statut: r.status,
+      donnees,
+      ...(redirection && redirection != m.site ? { redirection } : {}),
+    };
   } catch (e) {
     // noté au journal : site bloqué, adresse introuvable, connexion refusée…
     return { erreur: "reseau", detail: String((e as Error)?.message || e) };

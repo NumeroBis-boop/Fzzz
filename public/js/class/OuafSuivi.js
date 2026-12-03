@@ -46,12 +46,15 @@ const CLE_SESSION_PREVENU = "fzzz_ouafSessionPrevenu";
 // fois accepté, il part dès la première requête (origine du site, par serveur)
 const COOKIE_OUAF = "ouaf_mdp";
 const CLE_COOKIE_OUAF = "fzzz_ouafCookieEnvoye";
+// site qui répond depuis une autre adresse (redirection, http vers https) :
+// les réglages de l'alliance ne donnent plus la bonne
+let redirectionOuaf = "";
 
 /**
  * Envoi des convois au site de suivi de l'alliance, au clic du joueur.
  *
- * Les requêtes passent par le script d'arrière-plan (le site est en http et
- * hors de fourmizzz.fr). Pour un convoi « Vous allez livrer » :
+ * Les requêtes passent par le script d'arrière-plan (le site est hors de
+ * fourmizzz.fr, parfois en http). Pour un convoi « Vous allez livrer » :
  *  - destinataire inconnu du site : rien, « joueur introuvable » ;
  *  - sinon, la part qui manque au convoi prévu est notée dans « Mes convois »
  *    (« Nouvel envoi » + Enregistrer), et le surplus (ou tout le convoi s'il
@@ -130,19 +133,56 @@ class OuafSuivi {
     }
   }
   /**
+   * Même site passé de http à https (même nom d'hôte, ports par défaut) : le
+   * joueur n'a pas à l'accepter de nouveau, son mot de passe n'y part plus en
+   * clair. Jamais dans l'autre sens.
+   *
+   * @static
+   * @method passeEnHttps
+   * @param {String} avant origine acceptée
+   * @param {String} apres origine des réglages
+   * @return {Boolean}
+   */
+  static passeEnHttps(avant, apres) {
+    try {
+      let a = new URL(avant),
+        b = new URL(apres);
+      return (
+        a.protocol == "http:" &&
+        b.protocol == "https:" &&
+        a.hostname == b.hostname &&
+        a.port == "" &&
+        b.port == "" &&
+        a.origin == avant &&
+        b.origin == apres
+      );
+    } catch (e) {
+      return false;
+    }
+  }
+  /**
+   * Site des réglages accepté par le joueur. Le site accepté passé en https
+   * le reste : l'accord et le cookie de connexion suivent la nouvelle adresse.
+   *
    * @static
    * @method siteAccepte
-   * @return {Promise<Boolean>} site des réglages accepté par le joueur
+   * @return {Promise<Boolean>}
    */
   static siteAccepte() {
     let s = OuafSuivi.site();
-    return s
-      ? OuafSuivi._lire(CLE_SITE_CONVOIS_ACCEPTE).then((a) => a == s.origine)
-      : Promise.resolve(false);
+    if (!s) return Promise.resolve(false);
+    return OuafSuivi._lire(CLE_SITE_CONVOIS_ACCEPTE).then((a) => {
+      if (a == s.origine) return true;
+      if (!OuafSuivi.passeEnHttps(a, s.origine)) return false;
+      if (OuafSuivi.cookieEnvoye(a)) OuafSuivi._noterCookie(s.origine);
+      Journal.info("Suivi des convois", `site accepté passé en https : ${s.hote}`);
+      return OuafSuivi._garder(CLE_SITE_CONVOIS_ACCEPTE, s.origine).then(() => true);
+    });
   }
   /**
    * Le joueur accepte le site des réglages. Un autre site accepté avant : son
-   * mot de passe est effacé, il ne partira pas vers le nouveau.
+   * mot de passe est effacé, il ne partira pas vers le nouveau (le même passé
+   * en https n'est pas un autre site).
    *
    * @static
    * @method accepterSite
@@ -152,9 +192,10 @@ class OuafSuivi {
     let s = OuafSuivi.site();
     if (!s) return Promise.resolve();
     return OuafSuivi._lire(CLE_SITE_CONVOIS_ACCEPTE).then((avant) =>
-      (avant && avant != s.origine ? OuafSuivi.enregistrerCode("") : Promise.resolve()).then(() =>
-        OuafSuivi._garder(CLE_SITE_CONVOIS_ACCEPTE, s.origine),
-      ),
+      (avant && avant != s.origine && !OuafSuivi.passeEnHttps(avant, s.origine)
+        ? OuafSuivi.enregistrerCode("")
+        : Promise.resolve()
+      ).then(() => OuafSuivi._garder(CLE_SITE_CONVOIS_ACCEPTE, s.origine)),
     );
   }
   /**
@@ -215,13 +256,15 @@ class OuafSuivi {
       e.name = "site";
       return Promise.reject(e);
     }
-    let avecCookie = chemin != "/api/session" && (essai == 2 || OuafSuivi.cookieEnvoye(s.origine));
+    // lu une fois le site accepté : l'accord passé en https y emmène le cookie
+    let avecCookie = false;
     let envoi = OuafSuivi.siteAccepte().then((ok) => {
       if (!ok) {
         let e = new Error(`site de suivi ${s.hote} pas encore accepté`);
         e.name = "site";
         throw e;
       }
+      avecCookie = chemin != "/api/session" && (essai == 2 || OuafSuivi.cookieEnvoye(s.origine));
       return (avecCookie ? OuafSuivi._lire(CLE_OUAF_CODE) : Promise.resolve("")).then((code) =>
         chrome.runtime.sendMessage({
           type: "fzzz_ouaf",
@@ -239,6 +282,13 @@ class OuafSuivi {
         new Promise((r) => setTimeout(() => r({ erreur: "delai" }), delai)),
       ]);
     return envoi.then((r) => {
+      if (r && r.redirection && r.redirection != s.origine && r.redirection != redirectionOuaf) {
+        redirectionOuaf = r.redirection;
+        Journal.erreur(
+          "Suivi des convois",
+          `${methode} ${chemin} : le site répond depuis ${r.redirection}, les réglages de l'alliance donnent ${s.origine}`,
+        );
+      }
       let sessionPerdue = !!r && r.statut == 401 && chemin != "/api/session" && sessionOuaf;
       if (sessionPerdue && essai == 0) {
         Journal.info("Suivi des convois", `${methode} ${chemin} : erreur 401, reconnexion`);
@@ -377,14 +427,26 @@ class OuafSuivi {
       }
       return OuafSuivi.requete("POST", "/api/session", { mot_de_passe: code }).then((s) => {
         if (!s.connecte) {
-          let e = new Error("mot de passe refusé par le site de suivi");
-          e.name = "refuse";
+          // redirigée (http vers https), la connexion part sans le mot de passe
+          let e = redirectionOuaf
+            ? new Error(OuafSuivi.texteRedirection(redirectionOuaf))
+            : new Error("mot de passe refusé par le site de suivi");
+          e.name = redirectionOuaf ? "site" : "refuse";
           throw e;
         }
         sessionOuaf = true;
         return s;
       });
     });
+  }
+  /**
+   * @static
+   * @method texteRedirection
+   * @param {String} origine adresse depuis laquelle le site répond
+   * @return {String}
+   */
+  static texteRedirection(origine) {
+    return `le site de suivi répond depuis ${origine} : un chef doit écrire cette adresse sur la ligne « Site de suivi des convois » du sujet « Réglages de l'extension »`;
   }
   /**
    * Convois envoyés en cours, lus dans la page Convois.

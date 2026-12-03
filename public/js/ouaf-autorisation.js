@@ -18,6 +18,9 @@
     return;
   }
   document.getElementById("site").textContent = site.replace(/^https?:\/\//, "");
+  // le site en https : rien ne circule en clair
+  if (/^https:/i.test(site))
+    for (const p of document.querySelectorAll(".avertissement")) p.remove();
   // Firefox : déclaration des données transmises (code de connexion, convois)
   if (navigator.userAgent.includes("Firefox"))
     demande.data_collection = ["authenticationInfo", "websiteContent"];

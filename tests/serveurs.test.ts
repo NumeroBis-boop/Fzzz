@@ -126,6 +126,103 @@ describe("site de suivi des convois : celui des réglages, accepté par le joueu
     expect(await p.lire(`OuafSuivi.codeEnregistre()`)).toBe("nouveau");
   });
 
+  test("même site passé en https : toujours accepté, mot de passe et cookie gardés, l'accord suit la nouvelle adresse", async () => {
+    const commun = stockageCommun(),
+      p = avecStockage(creerPage(SCRIPTS, "", S5), commun),
+      https = SITE.replace("http:", "https:");
+    reglagesLus(p, { siteConvois: SITE });
+    await p.lire(`OuafSuivi.accepterSite().then(() => OuafSuivi.enregistrerCode("code-invente"))`);
+    p.lire(`localStorage.setItem("fzzz_ouafCookieEnvoye", ${JSON.stringify(SITE)})`);
+    reglagesLus(p, { siteConvois: https + "/" });
+    expect(await p.lire(`OuafSuivi.siteAccepte()`)).toBe(true);
+    expect(await p.lire(`OuafSuivi.lireCode()`)).toBe("code-invente");
+    expect(commun.valeurs.fzzz_siteConvoisAccepte).toBe(https);
+    expect(p.lire(`localStorage.getItem("fzzz_ouafCookieEnvoye")`)).toBe(https);
+    // « Accepter ce site » ensuite (Préférences) : rien n'est effacé
+    await p.lire(`OuafSuivi.accepterSite()`);
+    expect(commun.valeurs.fzzz_ouafCode).toBe("code-invente");
+    // « Accepter ce site » avant toute autre lecture de l'accord : rien n'est effacé non plus
+    const q = avecStockage(creerPage(SCRIPTS, "", S5), stockageCommun());
+    reglagesLus(q, { siteConvois: SITE });
+    await q.lire(`OuafSuivi.accepterSite().then(() => OuafSuivi.enregistrerCode("code-invente"))`);
+    reglagesLus(q, { siteConvois: https });
+    await q.lire(`OuafSuivi.accepterSite()`);
+    expect(await q.lire(`OuafSuivi.lireCode()`)).toBe("code-invente");
+    // la requête part vers https
+    p.lire(
+      `window.ENVOIS = []; chrome.runtime = { sendMessage: (m) => { ENVOIS.push(m.site); return Promise.resolve({ ok: true, statut: 200, donnees: {} }); } }`,
+    );
+    await p.lire(`OuafSuivi.requete("GET", "/api/mes")`);
+    expect(p.lire(`ENVOIS`)).toEqual([https]);
+  });
+
+  test("jamais de https vers http, ni vers un autre hôte ou un autre port : à accepter de nouveau, mot de passe effacé", async () => {
+    const cas: Array<[string, string]> = [
+      ["https://convois.example.org", "http://convois.example.org"],
+      ["http://convois.example.org", "https://autre.example.org"],
+      ["http://convois.example.org", "https://convois.example.org:8443"],
+      ["http://convois.example.org:8080", "https://convois.example.org"],
+      ["http://convois.example.org", "https://www.convois.example.org"],
+    ];
+    for (const [avant, apres] of cas) {
+      const commun = stockageCommun(),
+        p = avecStockage(creerPage(SCRIPTS, "", S5), commun);
+      reglagesLus(p, { siteConvois: avant });
+      await p.lire(
+        `OuafSuivi.accepterSite().then(() => OuafSuivi.enregistrerCode("code-invente"))`,
+      );
+      reglagesLus(p, { siteConvois: apres });
+      expect([avant, apres, await p.lire(`OuafSuivi.siteAccepte()`)]).toEqual([
+        avant,
+        apres,
+        false,
+      ]);
+      expect(await p.lire(`OuafSuivi.lireCode()`)).toBe("");
+      expect(commun.valeurs.fzzz_siteConvoisAccepte).toBe(avant);
+      await p.lire(`OuafSuivi.accepterSite()`);
+      expect(commun.valeurs.fzzz_ouafCode).toBeUndefined();
+    }
+    const p = creerPage(SCRIPTS, "", S5);
+    expect(p.lire(`OuafSuivi.passeEnHttps("http://a.example", "https://a.example")`)).toBe(true);
+    for (const [a, b] of [
+      ["", "https://a.example"],
+      ["http://a.example", ""],
+      ["http://a.example/", "https://a.example"],
+      ["https://a.example", "https://a.example"],
+    ])
+      expect(p.lire(`OuafSuivi.passeEnHttps(${JSON.stringify(a)}, ${JSON.stringify(b)})`)).toBe(
+        false,
+      );
+  });
+
+  test("site qui répond depuis une autre adresse (http redirigé vers https) : noté au journal, connexion refusée expliquée", async () => {
+    const commun = stockageCommun(),
+      p = avecStockage(creerPage(SCRIPTS, "", S5), commun),
+      https = SITE.replace("http:", "https:");
+    commun.valeurs.fzzz_ouafCode = "code-invente";
+    p.lire(`Journal.installer(); Journal.vider()`);
+    reglagesLus(p, { siteConvois: SITE });
+    await p.lire(`OuafSuivi.accepterSite()`);
+    // 301 ou 302 : le POST de connexion arrive en GET, sans le mot de passe
+    p.lire(
+      `chrome.runtime = { sendMessage: (m) => Promise.resolve({ ok: true, statut: 200, donnees: { connecte: false }, redirection: ${JSON.stringify(https)} }) }`,
+    );
+    const e = await p.lire<{ nom: string; message: string }>(
+      `OuafSuivi.connecter().then(() => null, (e) => ({ nom: e.name, message: e.message }))`,
+    );
+    expect(e.nom).toBe("site");
+    expect(e.message).toBe(
+      `le site de suivi répond depuis ${https} : un chef doit écrire cette adresse sur la ligne « Site de suivi des convois » du sujet « Réglages de l'extension »`,
+    );
+    const notes = p.lire<any[]>(`Journal.entrees().filter((n) => n.s == "Suivi des convois")`);
+    expect(notes.map((n) => [n.n, n.m])).toEqual([
+      [
+        "erreur",
+        `POST /api/session : le site répond depuis ${https}, les réglages de l'alliance donnent ${SITE}`,
+      ],
+    ]);
+  });
+
   test("requête : vers l'origine du site accepté, jamais vers un site non accepté", async () => {
     const commun = stockageCommun(),
       p = avecStockage(creerPage(SCRIPTS, "", S5), commun);
@@ -202,6 +299,14 @@ describe("site de suivi des convois : celui des réglages, accepté par le joueu
     expect(accepte.lire(`lus`)).toEqual(["convois", "récapitulatif"]);
     // vérification des convois : le bloc, rien n'est lu avant son clic
     expect(accepte.lire(`$("#o_verifConvois #o_verifLancer").length`)).toBe(1);
+  });
+
+  test("page Convois : site accepté en http, réglages passés en https : le suivi sans nouvelle demande d'accord", async () => {
+    const p = page(S5, { siteConvois: SITE.replace("http:", "https:") + "/" }, SITE);
+    await p.lire(`CommerceFzzz.suivi()`);
+    expect(p.lire(`lus`)).toEqual(["convois", "récapitulatif"]);
+    expect(p.lire(`$(".o_convoisSite").length`)).toBe(0);
+    expect(p.lire(`$("#o_verifConvois").length`)).toBe(1);
   });
 
   test("Préférences → Convois : sans site, une phrase qui renvoie aux réglages de l'alliance", () => {

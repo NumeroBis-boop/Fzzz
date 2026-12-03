@@ -261,6 +261,21 @@ describe("une fois par jour, avec le relevé des stats membres", () => {
     expect(requetes()).toEqual(["POST /api/session"]);
     expect(etat().envoi.site).toBe(SITE);
   });
+
+  test("même site passé en https : pas refait le jour même ; l'accord et le mot de passe le suivent", async () => {
+    expect((await ouvrirPage()).profil).toBe("envoyé");
+    requetes();
+    const https = SITE.replace("http:", "https:");
+    reglages(`Site de suivi des convois : ${https}\n${FEUILLE}`);
+    avancer(2);
+    await lire(`ReglagesAlliance.charger({}, "tout")`);
+    expect(lire(`OuafSuivi.site().origine`)).toBe(https);
+    expect((await ouvrirPage()).profil).toBe("attente");
+    expect(requetes()).toEqual([]);
+    expect(await lire(`OuafSuivi.siteAccepte()`)).toBe(true);
+    expect(lire(`STOCKAGE.fzzz_siteConvoisAccepte`)).toBe(https);
+    expect(await lire(`OuafSuivi.lireCode()`)).toBe("mdp-invente");
+  });
 });
 
 describe("Champignonnière ou Étable à pucerons qui change de niveau", () => {

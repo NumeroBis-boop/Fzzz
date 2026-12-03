@@ -81,7 +81,7 @@ const REGLAGES_SIMULES = JSON.stringify({
   version: "",
   section: true,
   sujet: true,
-  reglages: { siteConvois: "http://convois.invalid/" },
+  reglages: { siteConvois: "https://convois.invalid/" },
 });
 
 (async () => {

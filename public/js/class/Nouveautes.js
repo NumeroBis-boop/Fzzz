@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.166.5",
+    notes: [
+      "Site de suivi des convois passé en https : tu n'as pas à l'accepter de nouveau ni à retaper ton mot de passe. Si le site répond depuis une autre adresse que celle des réglages de l'alliance, la page Convois le dit au lieu de « mot de passe refusé ».",
+    ],
+  },
+  {
     version: "1.166.4",
     notes: [
       "Page Reine sans Compte+ : l'Artilleuse et les unités suivantes affichaient le temps et la nourriture de l'unité d'à côté (un Tank ceux de la Soldate d'élite), et le clic sur le sablier ou la pomme n'ouvrait pas de champ quand une unité plus haut était bloquée. Corrigé.",

@@ -183,7 +183,15 @@ var chrome = (function () {
           } catch (e) {
             /* réponse vide ou non JSON */
           }
-          resoudre({ ok: r.status >= 200 && r.status < 300, statut: r.status, donnees });
+          // redirigée vers une autre origine (site passé en https) : dite à OuafSuivi
+          let finale = /^https?:\/\/[^/?#]+/i.exec(String(r.finalUrl || "")),
+            redirection = finale ? finale[0].toLowerCase() : "";
+          resoudre({
+            ok: r.status >= 200 && r.status < 300,
+            statut: r.status,
+            donnees,
+            ...(redirection && redirection != m.site ? { redirection } : {}),
+          });
         },
         // noté au journal : ce que le gestionnaire dit de l'échec
         onerror: (r) =>

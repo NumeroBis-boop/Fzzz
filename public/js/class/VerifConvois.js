@@ -229,6 +229,7 @@ class VerifConvois {
    * 3. même montant, arrivé dans les 24 h avant la déclaration (notée après coup) ;
    * 4. déclaration annulée sur le site, mais convoi arrivé ;
    * 5. même expéditeur et destinataire, montant différent.
+   * À chaque passe, les déclarations de la période passent avant celles des 24 h d'avant.
    * Restent les déclarations sans message (en route, ou absentes) et les
    * messages sans déclaration. Seuls les convois de la période sont rendus.
    *
@@ -245,7 +246,14 @@ class VerifConvois {
       bas = d.debut - VERIF_DELAI_MAX,
       par = (/** @type {any} */ a, /** @type {any} */ b) => a.t - b.t,
       decl = d.declarations.filter((x) => x.t >= bas).sort(par),
-      annulees = (d.annulees || []).filter((x) => x.t >= bas).sort(par),
+      // le jeu supprime les conversations lues au bout de 7 jours : une déclaration d'avant la période
+      // a pu perdre son message, elle ne prend que ceux qu'aucune déclaration de la période ne prend
+      periodeDabord = (/** @type {Array<any>} */ l) => [
+        ...l.filter((x) => x.t >= d.debut),
+        ...l.filter((x) => x.t < d.debut),
+      ],
+      ordre = periodeDabord(decl),
+      annulees = periodeDabord((d.annulees || []).filter((x) => x.t >= bas).sort(par)),
       libres = d.messages.filter((x) => x.t >= bas).sort(par),
       /** @type {Array<{decl: Array<any>, msg: any, etat: String}>} */
       paires = [],
@@ -264,16 +272,16 @@ class VerifConvois {
         VerifConvois.paire(x) == VerifConvois.paire(m),
       apres = (/** @type {Number} */ t, /** @type {any} */ m) =>
         m.t >= t - VERIF_AVANT && m.t <= t + VERIF_DELAI_MAX;
-    for (let x of decl) {
+    for (let x of ordre) {
       let m = libres.find((m) => memePaire(x, m) && m.montant == x.montant && apres(x.t, m));
       if (m) prendre([x], m, "recu");
     }
-    decl.forEach((x, i) => {
+    ordre.forEach((x) => {
       if (faites.has(x)) return;
       let groupe = [
         x,
         ...decl
-          .slice(i + 1)
+          .slice(decl.indexOf(x) + 1)
           .filter((y) => !faites.has(y) && memePaire(x, y) && y.t - x.t <= VERIF_SIMULTANES),
       ];
       if (groupe.length < 2) return;
@@ -281,7 +289,7 @@ class VerifConvois {
         m = libres.find((m) => memePaire(x, m) && m.montant == somme && apres(x.t, m));
       if (m) prendre(groupe, m, "recu");
     });
-    for (let x of decl) {
+    for (let x of ordre) {
       if (faites.has(x)) continue;
       let avant = libres.filter(
         (m) =>
@@ -296,7 +304,7 @@ class VerifConvois {
       let m = libres.find((m) => memePaire(x, m) && m.montant == x.montant && apres(x.t, m));
       if (m) prendre([x], m, "annule");
     }
-    for (let x of decl) {
+    for (let x of ordre) {
       if (faites.has(x)) continue;
       let m = libres.find((m) => memePaire(x, m) && apres(x.t, m));
       if (m) prendre([x], m, "different");

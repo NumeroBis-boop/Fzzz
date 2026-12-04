@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.166.6",
+    notes: [
+      "Vérification des convois : un convoi bien reçu au début des 7 jours pouvait passer en « Aucun message dans la Messagerie » quand le jeu avait supprimé la conversation d'un convoi identique plus ancien. Corrigé.",
+    ],
+  },
+  {
     version: "1.166.5",
     notes: [
       "Site de suivi des convois passé en https : tu n'as pas à l'accepter de nouveau ni à retaper ton mot de passe. Si le site répond depuis une autre adresse que celle des réglages de l'alliance, la page Convois le dit au lieu de « mot de passe refusé ».",

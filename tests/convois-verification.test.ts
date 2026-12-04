@@ -399,6 +399,42 @@ describe("rapprochement", () => {
     ).toEqual(["route route Convoi + avance Bravo 2050", "route route Convoi Alpha 1000"]);
   });
 
+  test("déclaration des 24 h d'avant la période dont le message a disparu : elle ne prend pas celui d'une suivante", () => {
+    // le jeu supprime les conversations lues au bout de 7 jours : le message de l'avance du 24/11
+    // n'est plus dans la Messagerie (cas du 04/12/2026, chiffres inventés)
+    preparer();
+    const avance = (quand: string) => ({
+      action: "avance",
+      de: "Bravo",
+      vers: "Moi",
+      montant: 5000,
+      quand,
+    });
+    expect(
+      rapprocher(
+        [
+          avance("2026-11-24 18:00:00"),
+          avance("2026-11-25 13:00:00"),
+          avance("2026-11-25 18:00:00"),
+        ],
+        [
+          { de: "Bravo", vers: "Moi", montant: 5000, t: "2026-11-25 13:40" },
+          { de: "Bravo", vers: "Moi", montant: 5000, t: "2026-11-25 18:40" },
+        ],
+      ),
+    ).toEqual(["ok recu Avance Bravo 5000", "ok recu Avance Bravo 5000"]);
+    // celle d'avant la période garde le message de la période qui reste
+    expect(
+      rapprocher(
+        [avance("2026-11-25 11:50:00"), avance("2026-11-25 12:05:00")],
+        [
+          { de: "Bravo", vers: "Moi", montant: 5000, t: "2026-11-25 12:30" },
+          { de: "Bravo", vers: "Moi", montant: 5000, t: "2026-11-25 12:45" },
+        ],
+      ),
+    ).toEqual(["ok recu Avance Bravo 5000", "ok recu Avance Bravo 5000"]);
+  });
+
   test("message arrivé sans déclaration, et déclaration hors période ignorée", () => {
     preparer();
     expect(

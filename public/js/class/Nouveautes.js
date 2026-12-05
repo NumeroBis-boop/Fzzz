@@ -11,7 +11,7 @@ const NOUVEAUTES = [
   {
     version: "1.169.0",
     notes: [
-      "Tutoriels refaits : quatre parcours courts (bases, Grenier, Passeur, Chasseur), une phrase par étape, et ils avancent seuls dès que tu as fait l'action montrée. Ils restent dans Préférences → Général → Tutoriel, celui de ton rôle en bleu.",
+      "Tutoriels refaits : quatre parcours courts (bases, Grenier, Passeur, Chasseur), une ou deux phrases par étape, et ils avancent seuls dès que tu as fait l'action montrée. Ils restent dans Préférences → Général → Tutoriel, celui de ton rôle en bleu.",
     ],
   },
   {

@@ -67,14 +67,14 @@ beforeEach(() => {
 describe("étapes conditionnelles", () => {
   test("site accepté et mot de passe enregistré : leurs étapes sont passées, dans les deux sens", async () => {
     preparer(convois, RECAP);
-    lire(`Tutoriel.demarrer("grenier"); $("#o_tutoBulle .o_tutoSuivant").trigger("click")`);
+    lire(`Tutoriel.demarrer("grenier")`);
     await attendre();
     await attendre();
     expect(titre()).toBe("Crée ta liste");
+    // rien avant : « Précédent » la remontre
     lire(`$("#o_tutoBulle .o_tutoPrecedent").trigger("click")`);
-    await attendre();
-    await attendre();
-    expect(titre()).toBe("Parcours Grenier");
+    for (let k = 0; k < 6; k++) await attendre();
+    expect(titre()).toBe("Crée ta liste");
   });
 
   test("site pas encore accepté : l'étape le montre", async () => {
@@ -83,7 +83,7 @@ describe("étapes conditionnelles", () => {
       convois,
       `<p class="o_convoisSite">… <button class="o_button">Accepter ce site</button></p>`,
     );
-    lire(`Tutoriel.demarrer("grenier"); $("#o_tutoBulle .o_tutoSuivant").trigger("click")`);
+    lire(`Tutoriel.demarrer("grenier")`);
     await attendre();
     expect(titre()).toBe("Accepte le site de suivi");
     // accepté : le bouton disparaît, l'étape est faite
@@ -96,15 +96,16 @@ describe("étapes conditionnelles", () => {
     lire(`OuafSuivi.site = () => null`);
     try {
       preparer(convois, RECAP);
-      lire(`Tutoriel.demarrer("grenier")`);
-      expect(lire(`$("#o_tutoBulle .o_tutoTexte").text()`)).toContain("pas de site de suivi");
       lire(`window.ouvertes = []; Tutoriel._ouvrirPage = (p) => ouvertes.push(p.adresse);
-        $("#o_tutoBulle .o_tutoSuivant").trigger("click")`);
+        Tutoriel.demarrer("grenier")`);
       for (let k = 0; k < 12; k++) await attendre();
       // jamais de changement de page sans clic : la bulle propose d'y aller
       expect(lire(`ouvertes`)).toEqual([]);
-      expect(lire(`Tutoriel.etat().etape`)).toBe(rang("Monter ton Étable à pucerons ?"));
+      expect(lire(`Tutoriel.etat().etape`)).toBe(rang("Monter ton étable ?"));
+      expect(lire(`$("#o_tutoBulle .o_tutoTexte").text()`)).toContain("page Construction");
       expect(lire(`$("#o_tutoBulle .o_tutoAller").length`)).toBe(1);
+      lire(`$("#o_tutoBulle .o_tutoAller").trigger("click")`);
+      expect(lire(`ouvertes`)).toEqual(["/construction.php"]);
     } finally {
       lire(`OuafSuivi.site = () => ({ url: "https://convois.example.org" })`);
     }
@@ -126,7 +127,7 @@ describe("actions du joueur attendues", () => {
     await attendre();
     expect(note()).toBe("✓ Liste complétée.");
     await attendre(lire(`MS_BRAVO_TUTORIEL`) + 50);
-    expect(titre()).toBe("Ce que montre ta liste");
+    expect(titre()).toBe("Trie ta liste");
   });
 
   test("tri : un titre touché change son icône, l'étape est faite", async () => {
@@ -237,7 +238,7 @@ describe("sans convoi à faire : avance d'essai", () => {
   test("sans ligne dans les réglages, ou ligne à son propre pseudo : pas d'avance proposée", async () => {
     await sansMontant();
     expect(lire(`$("#o_tutoBulle .o_tutoAction").length`)).toBe(0);
-    expect(lire(`$("#o_tutoBulle .o_tutoTexte").text()`)).toContain("Quand ce sera le cas");
+    expect(lire(`$("#o_tutoBulle .o_tutoTexte").text()`)).toContain("passe à la suite");
     lire(`essai = ["alpha"]`);
     await sansMontant();
     expect(lire(`$("#o_tutoBulle .o_tutoAction").length`)).toBe(0);
@@ -245,15 +246,50 @@ describe("sans convoi à faire : avance d'essai", () => {
 });
 
 describe("lancer puis noter", () => {
+  test("« Lancer le convoi » touché pendant le « ✓ » du convoi prêt : l'étape d'après est gardée", async () => {
+    preparer(
+      convois,
+      RECAP.replace(
+        "<tbody></tbody>",
+        "<tbody><tr data-pseudo='Bravo'><td><a class='o_convoisMembreMontant'>12 000</a></td></tr></tbody>",
+      ) + FORMULAIRE,
+    );
+    lire(`Tutoriel.demarrer("grenier"); Tutoriel.aller(${rang("Prépare ton convoi")}, 1)`);
+    await attendre();
+    lire(`CommerceFzzz.remplirDestinataire("Bravo"); CommerceFzzz.ecrireConvoi(3000, 50000);
+      document.body.dispatchEvent(new Event("click", { bubbles: true }))`);
+    await attendre();
+    expect(note()).toBe("✓ Convoi prêt.");
+    lire(
+      `$("input[name='convoi']")[0].dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))`,
+    );
+    expect(lire(`Tutoriel.etat().etape`)).toBe(rang("Note-le sur le site"));
+    // le « ✓ » fini ne ramène pas à « Lance le convoi » avant le changement de page
+    await attendre(lire(`MS_BRAVO_TUTORIEL`) + 50);
+    expect(lire(`Tutoriel.etat().etape`)).toBe(rang("Note-le sur le site"));
+    expect(titre()).toBe("Prépare ton convoi");
+  });
+
+  test("formulaire vide : rien à lancer, l'étape est passée", async () => {
+    preparer(convois, FORMULAIRE);
+    lire(`$("#input_nbNourriture").val(""); Tutoriel.demarrer("grenier");
+      Tutoriel.aller(${rang("Lance le convoi")}, 1)`);
+    await attendre();
+    expect(titre()).toBe("Note-le sur le site");
+  });
+
   test("clic du joueur sur « Lancer le convoi » : l'étape suivante est gardée pour la page qui suit", async () => {
     preparer(convois, FORMULAIRE);
-    lire(`Tutoriel.demarrer("grenier"); Tutoriel.aller(${rang("Lance le convoi")}, 1)`);
+    lire(`$("#pseudo_convoi").val("Bravo"); Tutoriel.demarrer("grenier");
+      Tutoriel.aller(${rang("Lance le convoi")}, 1)`);
+    await attendre();
+    expect(titre()).toBe("Lance le convoi");
     await attendre();
     expect(lire(`Tutoriel._cible.tagName`)).toBe("FORM");
     lire(
       `$("input[name='convoi']")[0].dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))`,
     );
-    expect(lire(`Tutoriel.etat().etape`)).toBe(rang("Note-le sur le site de suivi"));
+    expect(lire(`Tutoriel.etat().etape`)).toBe(rang("Note-le sur le site"));
   });
 
   test("« 📤 Envoyer au suivi » puis « ✅ Enregistré » : l'étape est faite", async () => {
@@ -261,9 +297,7 @@ describe("lancer puis noter", () => {
       convois,
       `<span class="o_ouafLigne"><span class="o_ouafOui" style="display:none">✅ Enregistré</span><button class="o_button o_ouafEnvoyer" disabled>⏳ Vérification…</button></span>`,
     );
-    lire(
-      `Tutoriel.demarrer("grenier"); Tutoriel.aller(${rang("Note-le sur le site de suivi")}, 1)`,
-    );
+    lire(`Tutoriel.demarrer("grenier"); Tutoriel.aller(${rang("Note-le sur le site")}, 1)`);
     await attendre();
     // forum pas encore lu : bouton désactivé, rien d'encadré
     expect(lire(`Tutoriel._cible`)).toBeNull();
@@ -275,7 +309,7 @@ describe("lancer puis noter", () => {
     expect(note()).toBe("");
     lire(`$(".o_ouafEnvoyer").hide(); $(".o_ouafOui").show()`);
     await attendre();
-    expect(note()).toBe("✓ Convoi enregistré sur le site de suivi.");
+    expect(note()).toBe("✓ Convoi noté sur le site.");
   });
 });
 
@@ -286,15 +320,16 @@ describe("conseil de l'Étable à pucerons (page Construction)", () => {
       `<table><tr id="o_rentabiliteEtableLigne"><td><div class="o_spoilerBandeau">▶ Estimer…</div>
         <div class="o_spoilerContenu" style="display:none"><table><tr><td>Puceron 7</td></tr></table></div></td></tr></table>`,
     );
-    const i = rang("Monter ton Étable à pucerons ?");
+    const i = rang("Monter ton étable ?");
     construction.lire(`Tutoriel.demarrer("grenier"); Tutoriel.aller(${i}, 1)`);
     await attendre();
     expect(construction.lire(`$("#o_tutoBulle .o_tutoTitre").text()`)).toBe(etapes[i].titre);
     construction.lire(`$(".o_spoilerBandeau").addClass("o_ouvert"); $(".o_spoilerContenu").show()`);
     await attendre();
     await attendre(construction.lire(`MS_BRAVO_TUTORIEL`) + 50);
-    expect(construction.lire(`$("#o_tutoBulle .o_tutoTitre").text()`)).toBe("Lis le conseil");
+    expect(construction.lire(`$("#o_tutoBulle .o_tutoTitre").text()`)).toBe("Le verdict");
     expect(construction.lire(`Tutoriel._cible.tagName`)).toBe("TABLE");
+    expect(construction.lire(`$("#o_tutoBulle .o_tutoTexte").text()`)).toContain("Vérifier");
     expect(construction.lire(`requetes`)).toBe(0);
   });
 });

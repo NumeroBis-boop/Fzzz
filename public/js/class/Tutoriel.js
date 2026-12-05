@@ -58,64 +58,46 @@ const PAGES_TUTORIEL = {
 /**
  * Parcours. Une étape : `titre`, `texte` (HTML, ou fonction qui le rend), et
  * au besoin `page` (clé de PAGES_TUTORIEL ; sans : la page où l'on est),
- * `cible` (sélecteurs essayés dans l'ordre, le premier élément visible est
- * encadré), `proche` (encadrer son ancêtre le plus proche), `prefs` (onglet des
- * Préférences à ouvrir), `absent` (texte quand l'élément n'est pas affiché),
- * `telephone` (élément de la colonne de gauche, cachée par le jeu sur
- * téléphone), `parcours` (boutons vers d'autres parcours), `si` (fonction
- * rendant un booléen ou sa promesse : faux, l'étape est passée), `fait`
- * (fonction (cible, départ) : vraie une fois l'action montrée faite par le
- * joueur, l'étape suivante vient alors seule, après `bravo` ; `depart`
- * (fonction (cible)) donne l'état de départ), `clic` (sélecteur : le clic du
- * joueur dessus, qui peut changer de page, garde l'étape suivante), `sinon`
- * (étape de remplacement quand la cible n'apparaît pas, ou dès que `sinonSi`
- * est vraie) et `action` (fonction
- * rendant {libelle, faire} ou null : un bouton de la bulle).
+ * `groupe` (groupe de Préférences → Pages dont l'étape dépend en plus de sa
+ * page), `cible` (sélecteurs essayés dans l'ordre, le premier élément visible
+ * est encadré), `proche` (encadrer son ancêtre le plus proche), `prefs` (onglet
+ * des Préférences à ouvrir), `absent` (texte, ou fonction, quand l'élément
+ * n'est pas affiché), `telephone` (élément de la colonne de gauche, cachée par
+ * le jeu sur téléphone), `parcours` (boutons vers d'autres parcours), `si`
+ * (fonction rendant un booléen ou sa promesse : faux, l'étape est passée ;
+ * aussi appelée avant d'ouvrir sa page, d'où elle doit répondre vrai quand
+ * elle ne peut pas savoir), `fait` (fonction (cible, départ) : vraie une fois
+ * l'action montrée faite par le joueur, l'étape suivante vient alors seule,
+ * après `bravo` ; `depart` (fonction (cible)) donne l'état de départ), `clic`
+ * (sélecteur : le clic du joueur dessus, qui peut changer de page, garde
+ * l'étape suivante), `sinon` (étape de remplacement quand la cible n'apparaît
+ * pas, ou dès que `sinonSi` est vraie) et `action` (fonction rendant
+ * {libelle, faire} ou null : un bouton de la bulle). Un texte tient en 25 mots
+ * au plus (tests/tutoriel.test.ts).
  */
 const TUTORIELS = {
   base: {
     titre: "Les bases",
     etapes: [
       {
-        titre: "Bienvenue dans l'Extension OUAF",
-        texte:
-          "Ce tutoriel te montre les outils de l'extension, étape par étape. Il ne clique sur rien et n'envoie rien au jeu : c'est toujours toi qui agis. Tu peux le quitter à tout moment et le reprendre dans <b>Préférences → Général → Tutoriel</b>.",
-      },
-      {
-        titre: "La boîte Extension OUAF",
-        cible: "#o_boiteExtension",
+        titre: "Les Préférences",
+        cible: "#o_itemParametre",
+        proche: ".o_toolbarOutil",
         telephone: true,
         texte:
-          "Dans la colonne de gauche : la version installée (verte si elle est à jour, rouge s'il en existe une plus récente, avec le lien pour mettre à jour), puis trois outils : <b>Préférences</b>, <b>Chasse</b> (outils pour chasseur) et <b>Combat</b>.",
-      },
-      {
-        titre: "L'horloge du serveur",
-        cible: "#o_horloge",
-        absent: "L'horloge est décochée dans Préférences → Général.",
-        texte:
-          "Toutes les heures de l'extension sont celles du serveur du jeu, à la seconde, même si l'horloge de ton appareil est fausse. Sa croix la masque une heure ; elle revient toujours sur la page d'attaque.",
-      },
-      {
-        titre: "Les Préférences",
-        prefs: "General",
-        cible: "#o_rechercheParam",
-        texte:
-          "Un onglet par page du jeu (Ressources, Armée, Attaque, Convois…), puis Partage de données et Pages. Le champ <b>Rechercher un réglage</b> trouve un réglage par son nom.",
+          "Touche <b>Préférences</b>, dans la boîte Extension OUAF : tous les réglages de l'extension sont là.",
+        fait: () => $("#o_boiteParametre").is(":visible"),
+        bravo: "Préférences ouvertes.",
       },
       {
         titre: "Ton rôle",
+        si: () => !Tutoriel.parcoursRole(),
         prefs: "General",
         cible: "#role",
         proche: ".o_sectionParam",
-        texte:
-          "Grenier, Passeur ou Chasseur : il est posé d'office pour les joueurs des listes des réglages de l'alliance, et tu peux le changer ici. Il choisit ton parcours du tutoriel ; en Chasseur, il fait aussi exporter tes chasses deux fois par semaine.",
-      },
-      {
-        titre: "Pages",
-        prefs: "Pages",
-        cible: "#o_tabsParametrePages",
-        texte:
-          "Décoche une page pour la retrouver telle que le jeu l'affiche, sans rien de l'extension. « Toutes les pages » coupe aussi ce qu'elle ajoute partout.",
+        texte: "Choisis ton rôle dans l'alliance : il décide de ton parcours du tutoriel.",
+        fait: () => !!Tutoriel.parcoursRole(),
+        bravo: "Rôle choisi.",
       },
       {
         titre: "Un problème ?",
@@ -123,13 +105,13 @@ const TUTORIELS = {
         cible: "#o_copierJournal",
         proche: ".o_sectionParam",
         texte:
-          "Touche <b>Copier le journal de débug</b> et colle-le dans ton message à celui qui s'occupe de l'extension dans ton alliance : il dit ce qui s'est passé, sans mot de passe ni adresse de fichier.",
+          "Touche <b>Copier le journal de débug</b> et colle-le à celui qui s'occupe de l'extension dans ton alliance.",
       },
       {
-        titre: "Et ensuite ?",
+        titre: "À toi de jouer",
         parcours: ["grenier", "passeur", "chasseur"],
         texte:
-          "Chaque rôle a son parcours. Ils restent aussi dans <b>Préférences → Général → Tutoriel</b>.",
+          "Suis maintenant le parcours de ton rôle. Ils restent tous dans <b>Préférences → Général → Tutoriel</b>.",
       },
     ],
   },
@@ -137,32 +119,23 @@ const TUTORIELS = {
     titre: "Grenier",
     etapes: [
       {
-        titre: "Parcours Grenier",
-        page: "convois",
-        texte: () =>
-          Tutoriel.siteConvois()
-            ? "Tu vas créer ta liste de livraisons, la trier, faire un vrai convoi et le noter sur le site de suivi, puis voir quand monter ton Étable à pucerons. Tu fais chaque action toi-même : le tutoriel te montre où toucher et passe à la suite quand c'est fait."
-            : "Les réglages de ton alliance ne donnent pas de site de suivi des convois : ce parcours montre seulement quand monter ton Étable à pucerons.",
-      },
-      {
         titre: "Accepte le site de suivi",
         page: "convois",
         si: () => Tutoriel.siteConvois() && OuafSuivi.siteAccepte().then((a) => !a),
         cible: ".o_convoisSite .o_button",
-        texte:
-          "Touche <b>Accepter ce site</b> : rien ne part vers le site de suivi des convois sans ton accord.",
+        texte: "Touche <b>Accepter ce site</b> : rien n'y part sans ton accord.",
         fait: (cible) => !document.contains(cible),
         bravo: "Site accepté.",
       },
       {
-        titre: "Ton mot de passe du site",
+        titre: "Ton mot de passe",
         page: "convois",
         si: () => Tutoriel.siteConvois() && OuafSuivi.codeEnregistre().then((c) => !c),
         prefs: "Convois",
         cible: "#o_ouafCode",
         proche: "p",
         texte:
-          "Tape ton mot de passe du site de suivi, touche <b>Enregistrer</b>, puis recharge la page : ta liste affichera tes convois à faire. Il reste dans ce navigateur.",
+          "Tape ton mot de passe du site de suivi, touche <b>Enregistrer</b>, puis recharge la page.",
       },
       {
         titre: "Crée ta liste",
@@ -172,19 +145,13 @@ const TUTORIELS = {
         proche: "td",
         texte: () => {
           let n = Tutoriel.suivis();
-          return `Ta liste, ce sont les membres à qui tu livres. Touche <b>+ Ajouter tous les membres</b> pour suivre toute l'alliance d'un coup, ou <b>+ Ajouter un membre à suivre</b> puis choisis-le.${n ? ` Tu en suis déjà ${numeral(n).format()} : ajoute-en ou passe à la suite.` : ""}`;
+          return n
+            ? `Tu suis ${numeral(n).format()} membre(s). Ajoute-en avec <b>+ Ajouter…</b>, ou passe à la suite.`
+            : "Touche <b>+ Ajouter tous les membres</b>, ou <b>+ Ajouter un membre à suivre</b> pour un seul.";
         },
         depart: () => Tutoriel.suivis(),
         fait: (cible, n) => Tutoriel.suivis() > n,
         bravo: "Liste complétée.",
-      },
-      {
-        titre: "Ce que montre ta liste",
-        page: "convois",
-        si: () => Tutoriel.siteConvois(),
-        cible: ".o_convoisMembres thead",
-        texte:
-          "<b>Convoi à faire</b> : ce que tu dois encore livrer à ce membre, d'après le site. <b>Temps de trajet</b> et <b>Horaire de retour</b> : pour un convoi lancé maintenant. Le <b>✕</b> retire un membre ; <b>Total</b> : tout ce qui te reste à livrer.",
       },
       {
         titre: "Trie ta liste",
@@ -192,29 +159,19 @@ const TUTORIELS = {
         si: () => Tutoriel.siteConvois(),
         cible: "th[data-tri='reste']",
         texte:
-          "Touche le <b>⇅</b> de <b>Convoi à faire</b> : les plus gros convois passent en tête (touche encore : ordre inverse). Le ⇅ de <b>Temps de trajet</b> met les plus proches d'abord. Ton tri reste la prochaine fois.",
+          "Touche le <b>⇅</b> de <b>Convoi à faire</b> : les plus gros convois passent en tête.",
         depart: () => Tutoriel.tri(),
         fait: (cible, t) => Tutoriel.tri() != t,
         bravo: "Liste triée.",
       },
       {
-        titre: "Repère qui ne veut pas de convois",
+        titre: "Qui ne veut pas de convois",
         page: "convois",
         si: () => Tutoriel.siteConvois(),
         cible: ".o_convoisStatutTete",
-        absent: "Colonne décochée : l'étape suivante montre où la remettre.",
+        absent: "Colonne « Statut des stocks » décochée dans Préférences → Convois.",
         texte:
-          "Colonne <b>Statut des stocks</b> : <b>⚠️ Plein ⚠️</b> (et sa ligne barrée en rouge) = il ne veut pas recevoir de convois, ne lui envoie rien. <b>(+avance)</b> = il demande une avance. <b>✅</b> = il accepte les convois.",
-      },
-      {
-        titre: "Choisis tes repères",
-        page: "convois",
-        si: () => Tutoriel.siteConvois(),
-        prefs: "Convois",
-        cible: "input[data-affichage='convoisSansReceptionColonne']",
-        proche: ".o_sectionParam",
-        texte:
-          "Ici, coche comment repérer ces membres : ligne barrée, ligne en rouge, colonne Statut des stocks. Ton choix s'applique au prochain chargement de la page.",
+          "<b>⚠️ Plein ⚠️</b> : il ne veut pas de convois, ne lui envoie rien. <b>(+avance)</b> : il demande une avance.",
       },
       {
         titre: "Prépare ton convoi",
@@ -229,8 +186,7 @@ const TUTORIELS = {
             erreur: "Le site de suivi n'a pas répondu : pas de montant à toucher pour l'instant.",
             code: "Sans ton mot de passe du site de suivi (Préférences → Convois), ta liste n'a pas de montant.",
           })[Tutoriel.etatListe()] || "Ta liste se charge depuis le site de suivi…",
-        texte:
-          "Touche le montant d'un membre dans <b>Convoi à faire</b> : il devient le destinataire et les matériaux se remplissent, au plus ton stock et ce que tes ouvrières libres peuvent porter.",
+        texte: "Touche un montant de ta liste : le destinataire et les matériaux se remplissent.",
         depart: () => Tutoriel.formulaire(),
         fait: (cible, f) => Tutoriel.convoiPret(f),
         bravo: "Convoi prêt.",
@@ -240,8 +196,8 @@ const TUTORIELS = {
           texte: () => {
             let d = Tutoriel.destinataireEssai();
             return d
-              ? `Personne n'attend de convoi de toi en ce moment. Pour t'entraîner, envoie une avance de 1 matériau à <b>${Utils.echapper(d)}</b> : touche <b>Préparer l'avance d'essai</b>, le destinataire et le montant se remplissent (rien ne part).`
-              : "Personne n'attend de convoi de toi en ce moment. Quand ce sera le cas, touche son montant dans ta liste : destinataire et matériaux se remplissent.";
+              ? `Personne n'attend de convoi de toi. Entraîne-toi : 1 matériau à <b>${Utils.echapper(d)}</b>.`
+              : "Personne n'attend de convoi de toi pour l'instant : passe à la suite.";
           },
           action: () =>
             Tutoriel.destinataireEssai()
@@ -252,59 +208,44 @@ const TUTORIELS = {
       {
         titre: "Lance le convoi",
         page: "convois",
-        si: () => Tutoriel.siteConvois(),
+        // formulaire vide (pas de convoi préparé) : rien à lancer
+        si: () => Tutoriel.siteConvois() && Tutoriel.convoiPret(""),
         cible: "input[name='convoi']",
         proche: "form",
-        texte:
-          "Vérifie le destinataire et les matériaux, puis touche <b>Lancer le convoi</b>. C'est toujours toi qui lances : l'extension ne clique jamais à ta place.",
+        texte: "Vérifie, puis touche <b>Lancer le convoi</b> : c'est toujours toi qui lances.",
         clic: "input[name='convoi']",
       },
       {
-        titre: "Note-le sur le site de suivi",
+        titre: "Note-le sur le site",
         page: "convois",
         si: () => Tutoriel.siteConvois(),
         cible: ".o_ouafEnvoyer:visible:not(:disabled)",
         absent:
-          "Le bouton 📤 Envoyer au suivi n'est pas (encore) là. Si ton convoi manque dans « Convois en cours », le jeu l'a refusé (message en haut de la page) : « Précédent » pour recommencer.",
-        texte:
-          "Ton convoi est parti. Touche <b>📤 Envoyer au suivi</b> à côté de lui : il est noté sur le site (en avance si rien n'était prévu vers ce membre) et dans le forum, et ta liste se met à jour. Une fois <b>✅ Enregistré</b>, ne le renvoie pas.",
+          "Aucun convoi à noter pour l'instant. Après « Lancer le convoi », le bouton 📤 Envoyer au suivi apparaît à côté de lui.",
+        texte: "Touche <b>📤 Envoyer au suivi</b> à côté de ton convoi : il est noté sur le site.",
         fait: (cible) =>
           !$(cible).is(":visible") &&
           $(cible).closest(".o_ouafLigne").find(".o_ouafOui").is(":visible"),
-        bravo: "Convoi enregistré sur le site de suivi.",
+        bravo: "Convoi noté sur le site.",
       },
       {
-        titre: "Contrôle tes livraisons",
-        page: "convois",
-        si: () => Tutoriel.siteConvois(),
-        cible: "#o_verifConvois",
-        texte:
-          "De temps en temps, touche <b>Vérifier</b> : les convois notés sur le site ces 7 derniers jours sont comparés aux messages de ta Messagerie, et ce qui ne colle pas passe en tête, en rouge.",
-      },
-      {
-        titre: "Monter ton Étable à pucerons ?",
+        titre: "Monter ton étable ?",
         page: "construction",
         cible: "#o_rentabiliteEtableLigne .o_spoilerBandeau",
-        absent: "Bandeau absent : il s'affiche sous l'Étable à pucerons de cette page.",
-        texte:
-          "Chaque niveau d'étable fait porter ½ ressource de plus à chaque ouvrière, mais demande Communication avec les animaux deux niveaux au-dessus, payée en ouvrières. Touche ce bandeau pour savoir si le niveau suivant vaut le coup pour toi.",
+        absent: "Le calcul s'affiche sous l'Étable à pucerons de cette page.",
+        texte: "Touche ce bandeau : il dit si le niveau suivant d'Étable à pucerons vaut le coup.",
         fait: (cible) => $(cible).hasClass("o_ouvert"),
         bravo: "Calcul ouvert.",
       },
       {
-        titre: "Lis le conseil",
+        titre: "Le verdict",
         page: "construction",
         cible: "#o_rentabiliteEtableLigne .o_spoilerContenu table",
-        absent:
-          "Calcul pas encore affiché : il vient dans le bandeau « Estimer le niveau de rentabilité du niveau supérieur », une fois ouvert et tes ouvrières lues.",
-        texte:
-          "Une ligne par niveau. <b>Ouvrières sacrifiées</b> : le prix de Communication avec les animaux. <b>Gain de capacité</b> : ce que chaque convoi portera en plus. En vert, <b>rentable</b> : monte-le. En rouge : les ouvrières qu'il te manque pour qu'il le devienne.",
-      },
-      {
-        titre: "Parcours Grenier terminé",
-        page: "construction",
+        absent: "Le calcul vient dans le bandeau ouvert, une fois tes ouvrières lues.",
         parcours: ["base", "passeur", "chasseur"],
-        texte: "Les autres parcours restent dans <b>Préférences → Général → Tutoriel</b>.",
+        texte: () =>
+          "En vert, <b>rentable</b> : monte-la. En rouge : les ouvrières qui te manquent pour qu'elle le soit." +
+          (Tutoriel.siteConvois() ? " Pense aussi à <b>Vérifier</b>, page Convois." : ""),
       },
     ],
   },
@@ -312,90 +253,71 @@ const TUTORIELS = {
     titre: "Passeur",
     etapes: [
       {
-        titre: "Parcours Passeur",
-        page: "membres",
-        texte:
-          "Le passeur fait circuler le TdC entre membres par des floods. Ce parcours montre la page Membres, le Multi-flood opti, puis comment trouver l'heure à laquelle lancer pour arriver juste après le retour de chasse d'un membre.",
-      },
-      {
-        titre: "Floods et chasses en cours",
+        titre: "Les mouvements partagés",
         page: "membres",
         cible: ".o_allVue[data-vue='floods']",
         absent:
           "Vue absente : affichage « Floods et chasses en cours » décoché dans Préférences → Alliance, ou case « Sans config alliance » cochée.",
         texte:
-          "Touche cette vue : pour chaque membre, son dernier mouvement partagé, la variation totale et son TdC final. Survole (ou touche) une ligne : l'info-bulle détaille ses chasses et floods à venir, dit s'il sera « à portée le … » et donne la colonne <b>Synchro</b>.",
+          "Touche <b>Floods et chasses en cours</b> : les chasses et floods partagés de chaque membre.",
+        fait: (cible) => $(cible).hasClass("o_allVueActive"),
+        bravo: "Vue ouverte.",
+      },
+      {
+        titre: "L'heure de synchro",
+        page: "membres",
+        cible: "#tabMembresAlliance tbody tr:not(.o_allMoi)",
+        texte:
+          "Survole ou touche un membre : colonne <b>Synchro</b>, l'heure où lancer pour arriver juste après chacun de ses mouvements.",
+        fait: () => $("#o_allInfobulle").is(":visible"),
+        bravo: "Info-bulle ouverte.",
+      },
+      {
+        titre: "Exemple de synchro",
+        page: "membres",
+        texte:
+          "Exemple fictif : chasse « Arrivée à 21h43 », rapport à <b>21h44</b>. Trajet 1 h 12 min 30 s : lance à <b>20h31m30s</b>.",
+      },
+      {
+        titre: "Lancer à la seconde",
+        page: "membres",
+        texte:
+          "Sur la page d'attaque, touche <b>Synchroniser</b> dans la minute avant cette heure. À zéro, clique toi-même sur le bouton du jeu.",
       },
       {
         titre: "Gérer MF",
         page: "membres",
+        groupe: "Attaque",
         cible: ".o_allMFGerer",
-        absent: "Bouton absent : la page Attaque est décochée dans Préférences → Pages.",
-        texte:
-          "Touche <b>Gérer MF</b>, puis « Ajouter » jusqu'à 5 cibles à portée (les lignes atténuées sont hors de portée). Le tableau du haut donne la prise max actuelle et à l'impact ; <b>Valider la sélection</b> ouvre le Multi-flood opti avec elles.",
+        texte: "Touche <b>Gérer MF</b> pour choisir les cibles de ton multi-flood.",
+        fait: () => $(".o_allMFQuitter").is(":visible"),
+        bravo: "Gestion MF ouverte.",
       },
       {
-        titre: "Multi-flood opti",
-        page: "multiflood",
-        cible: "#o_mfoForm",
-        texte:
-          "Un champ « Pseudo » par cible ; « Options ▼ » permet de corriger un TdC, de fixer un terrain final, une prise max ou l'arrondi. Les cibles sont prises de la plus proche à la plus lointaine.",
+        titre: "Choisis tes cibles",
+        page: "membres",
+        groupe: "Attaque",
+        cible: ".o_allMFChoix:not(:disabled)",
+        texte: "Touche <b>Ajouter</b> sur une à cinq cibles. Les lignes pâles sont hors de portée.",
+        fait: () => !$(".o_allMFValider").prop("disabled"),
+        bravo: "Cible ajoutée.",
       },
       {
-        titre: "Méthode",
-        page: "multiflood",
-        cible: ".o_mfoChoixMethode",
-        texte:
-          "<b>Optimisée</b> : la série du Flood TdC du Compte+. <b>Dégressive</b> : celle du Lanceur de Flood, réglée dans Préférences → Attaque, avec « Ajouter / Supprimer une attaque » sous chaque cible.",
+        titre: "Valide",
+        page: "membres",
+        groupe: "Attaque",
+        cible: ".o_allMFValider",
+        texte: "Touche <b>Valider la sélection</b> : le Multi-flood opti s'ouvre avec tes cibles.",
+        clic: ".o_allMFValider",
       },
       {
-        titre: "TdC à l'impact",
-        page: "multiflood",
-        cible: "#o_mfoImpact",
-        proche: "label",
-        texte:
-          "Cochée, chaque TdC est celui qu'aura le joueur à l'arrivée de tes attaques : chasses et floods partagés, tes chasses et tes attaques en cours. La ligne sous chaque tableau dit d'où vient l'écart avec le TdC actuel.",
-      },
-      {
-        titre: "Attaques cochées",
+        titre: "Tes attaques",
         page: "multiflood",
         cible: "#o_mfoResultats",
-        absent: "Les attaques s'affichent ici une fois les cibles ajoutées.",
-        texte:
-          "Les attaques sont cochées tant que ton armée et tes places d'attaque suffisent ; tu peux en décocher. Une ligne rouge prévient si elles mettraient hors de portée un flood que tu as déjà lancé.",
-      },
-      {
-        titre: "Lancer + partager",
-        page: "multiflood",
-        cible: "#o_mfoLancerPartager",
-        texte:
-          "Un clic, après confirmation, lance toutes les attaques cochées, une par seconde, et les partage dans le forum. Rien ne part sans ce clic.",
-      },
-      {
-        titre: "Synchroniser un retour de chasse",
-        page: "multiflood",
-        texte: `Exemple fictif, le même pour tous :
-          <table class='o_tutoExemple'>
-            <tr><td>Chasse partagée par « Exemple »</td><td>« Arrivée à 21h43 » : rapport à <b>21h44</b></td></tr>
-            <tr><td>Ton temps de trajet vers lui</td><td>1 h 12 min 30 s</td></tr>
-            <tr><td>Synchro : 21h44 − 1 h 12 min 30 s</td><td><b>20h31m30s</b></td></tr>
-            <tr><td>Te connecter</td><td>vers <b>20h25</b>, le temps de tout préparer</td></tr>
-          </table>
-          Lancée à 20h31m30s, ton attaque arrive à 21h44, juste après la chasse : elle compte avec son TdC chassé. Le jeu écrit l'arrivée sans les secondes, d'où la minute suivante. La colonne <b>Synchro</b> (info-bulle de la vue « Floods et chasses en cours », tableau « Évolution du TdC » de sa page) fait ce calcul pour chaque mouvement ; « HdP » : il sera hors de portée à ce moment.`,
-      },
-      {
-        titre: "Lancer à la seconde",
-        page: "multiflood",
-        cible: "#o_horloge",
-        texte:
-          "Ouvre la page d'attaque de la cible quelques minutes avant. Moins d'une minute avant l'heure de synchro, touche <b>Synchroniser</b> : un compte à rebours mène au moment où ton attaque arrivera sur une minute pleine, et à zéro tu cliques toi-même sur le bouton du jeu. L'horloge de l'extension donne l'heure du serveur.",
-      },
-      {
-        titre: "Bon à savoir",
-        page: "multiflood",
+        absent: "Les attaques s'affichent ici une fois tes cibles lues.",
         parcours: ["base", "grenier", "chasseur"],
         texte:
-          "Seuls les mouvements partagés dans le forum sont connus : une attaque ennemie n'y est pas. Un membre peut retarder l'heure publiée de ses chasses (Préférences → Général, 0 par défaut) : ton attaque arrive alors un peu plus tard après sa chasse, jamais avant.",
+          "Vérifie les attaques cochées. <b>Lancer + partager</b> les envoie toutes, après confirmation.",
       },
     ],
   },
@@ -403,122 +325,43 @@ const TUTORIELS = {
     titre: "Chasseur",
     etapes: [
       {
-        titre: "Parcours Chasseur : le lanceur de chasses",
+        titre: "Pertes acceptées : 40 %",
         page: "ressources",
-        texte:
-          "Le lanceur de la page Ressources prépare toute une série de chasses et l'envoie en un clic. Réglage conseillé : <b>tout en Auto, sauf les pertes acceptées, fixées vers 40 %</b>, le Ratio restant en Auto. Il est posé une fois pour les joueurs de la liste « Chasseurs » de l'alliance.",
-      },
-      {
-        titre: "Les réglages",
-        page: "ressources",
-        cible: "#o_lanceurChasse",
-        absent: "Lanceur décoché dans Préférences → Ressources.",
-        texte:
-          "Chaque ligne a sa case <b>Auto</b> : cochée, le lanceur calcule la valeur ; décochée, il garde la tienne. Ratio, pertes et rendement ne peuvent pas être tous les trois en Auto.",
-      },
-      {
-        titre: "Nombre et taille des chasses",
-        page: "ressources",
-        cible: "#o_chasseNbr",
-        proche: "tr",
-        texte:
-          "Laisse le nombre de chasses et le terrain par chasse en Auto : ils suivent ton armée, ton TdC et tes places de chasse libres. « Retour le » fixe à la place l'heure de retour.",
-      },
-      {
-        titre: "Ratio en Auto",
-        page: "ressources",
-        cible: "#o_chasseDiff",
-        proche: "tr",
-        texte:
-          "Le ratio (attaque de ton armée / difficulté) fixe les pertes et la réplique. En Auto, c'est le plus bas que tes pertes acceptées permettent, jamais sous le ratio plancher (7,2 par défaut, Préférences → Ressources).",
-      },
-      {
-        titre: "Pertes acceptées : vers 40 %",
-        page: "ressources",
+        si: () => !Tutoriel.chasseConseillee(),
         cible: "#o_chasseBudget",
         proche: "tr",
+        absent: "Lanceur de chasses pas affiché : il se coche dans Préférences → Ressources.",
         texte:
-          "La part du temps de ponte de JSN consacrée à remplacer les pertes. Décoche Auto et mets <b>40</b> : c'est le réglage conseillé. Le lanceur garde tes réglages d'une fois sur l'autre.",
+          "Coche <b>Auto</b> partout, sauf pour les pertes acceptées : décoche leur Auto et mets <b>40</b>.",
+        fait: () => Tutoriel.chasseConseillee(),
+        bravo: "Réglage conseillé posé.",
       },
       {
-        titre: "Rendement en Auto",
-        page: "ressources",
-        cible: "#o_chasseRendement",
-        proche: "tr",
-        texte:
-          "Le TdC chassé par heure : en Auto, le lanceur le pousse au plus haut dans les limites fixées.",
-      },
-      {
-        titre: "La simulation",
+        titre: "Ta simulation",
         page: "ressources",
         cible: "#o_simuChasse",
         absent: "La simulation s'affiche quand ton armée est lue.",
-        texte:
-          "Chaque chasse prévue : terrain, unités, pertes, XP estimée. Vérifie-la avant d'envoyer.",
+        texte: "Tes chasses prévues : terrain, unités, pertes et XP. Vérifie-les avant d'envoyer.",
       },
       {
-        titre: "Marge et rééquilibrage",
-        page: "ressources",
-        cible: "#o_chasseMarge",
-        proche: "div",
-        texte:
-          "Les JSN qui partent en tampon avec chaque chasse (marge × pertes max) et leur répartition entre JSN, SN et NE. Les valeurs par défaut conviennent.",
-      },
-      {
-        titre: "Intervalle",
-        page: "ressources",
-        cible: "#o_chasseInt",
-        proche: "div",
-        texte: "Le temps entre deux chasses de la série : 2 secondes par défaut.",
-      },
-      {
-        titre: "Envoyer + partager",
+        titre: "Lance la série",
         page: "ressources",
         cible: ["#o_chasseEnvoyerPartager", "#o_chasseEnvoyer"],
         proche: ".o_pile",
-        texte:
-          "Un clic envoie toute la série. <b>Envoyer + partager</b> publie aussi tes chasses dans le forum de l'alliance : les passeurs s'en servent pour synchroniser leurs floods. Reste sur la page le temps du lancement.",
+        texte: () =>
+          Utils.sansConfigAlliance()
+            ? "Quand tu es prêt, touche <b>Envoyer</b> et reste sur la page le temps du lancement."
+            : "Quand tu es prêt, touche <b>Envoyer + partager</b> et reste sur la page : les passeurs verront tes chasses.",
+        clic: "#o_chasseEnvoyerPartager, #o_chasseEnvoyer",
       },
       {
-        titre: "Chasses en cours",
+        titre: "Tes chasses en cours",
         page: "ressources",
         cible: "#o_syntheseChasses",
-        absent: "Aucune chasse en cours pour l'instant.",
-        texte:
-          "La synthèse de tes chasses en cours, par minute de retour, avec ton TdC après chacune.",
-      },
-      {
-        titre: "Floods qui arrivent sur toi",
-        page: "ressources",
-        cible: "#o_alerteFloods",
-        absent: "Aucun flood partagé n'arrive sur toi pour l'instant.",
-        texte:
-          "Quand un flood partagé arrive sur toi d'ici 3 h, un avertissement s'affiche sous les boutons, avec son lanceur, son heure et la prise estimée (délai réglable dans Préférences → Ressources).",
-      },
-      {
-        titre: "XP et ratio plancher",
-        page: "ressources",
-        prefs: "Ressources",
-        cible: "#ordreXpChasse",
-        proche: ".o_sectionParam",
-        texte:
-          "Dans Préférences → Ressources : l'ordre des unités envoyées en priorité pour l'XP, la répartition « Normale » ou « Mélangée » entre les chasses, et le ratio plancher.",
-      },
-      {
-        titre: "Outils pour Chasseur",
-        page: "ressources",
-        cible: "#o_itemChasse",
-        proche: ".o_toolbarOutil",
-        telephone: true,
-        texte:
-          "Cette icône ouvre les outils pour chasseur : le lanceur (onglet « Lancer »), le bestiaire et la <b>Synthèse</b>, tes statistiques de chasse tirées du fichier de l'alliance.",
-      },
-      {
-        titre: "Export de tes chasses",
-        page: "ressources",
+        absent: "Tes chasses s'affichent ici une fois lancées.",
         parcours: ["base", "grenier", "passeur"],
         texte:
-          "Rôle Chasseur : deux fois par semaine (après mercredi et dimanche 22h), ton clic sur « Envoyer » ou « Envoyer + partager » déclenche l'export de tes rapports de chasse vers le fichier de l'alliance, à la page suivante. « Exporter mes chasses » (Préférences → Partage de données) le fait aussi.",
+          "Tes chasses en cours, par minute de retour. Rôle Chasseur : deux fois par semaine, ton clic sur Envoyer exporte aussi tes rapports.",
       },
     ],
   },
@@ -578,7 +421,7 @@ class Tutoriel {
     let etat = Tutoriel.etat();
     etat.propose = true;
     Tutoriel._garder(etat);
-    let role = PARCOURS_ROLE[parseInt(monProfil.parametre?.["role"]?.valeur)];
+    let role = Tutoriel.parcoursRole();
     $.toast({
       ...TOAST_INFO,
       heading: "Découvrir l'extension",
@@ -603,7 +446,7 @@ class Tutoriel {
    */
   static boutons() {
     let etat = Tutoriel.etat(),
-      role = PARCOURS_ROLE[parseInt(monProfil?.parametre?.["role"]?.valeur)];
+      role = Tutoriel.parcoursRole();
     return Object.entries(TUTORIELS)
       .map(
         ([id, p]) =>
@@ -654,16 +497,30 @@ class Tutoriel {
     let etat = Tutoriel.etat();
     if (!etat.parcours) return;
     Tutoriel._sens = sens;
-    let j = Tutoriel.etapePossible(etat.parcours, i, sens);
+    let vers = ++Tutoriel._vers,
+      j = Tutoriel.etapePossible(etat.parcours, i, sens);
     if (j < 0) {
       if (sens > 0) Tutoriel.terminer();
       return;
     }
-    etat.etape = j;
-    Tutoriel._garder(etat);
-    let page = PAGES_TUTORIEL[TUTORIELS[etat.parcours].etapes[j].page];
-    if (page && !page.est(location)) Tutoriel._ouvrirPage(page);
-    else Tutoriel.afficher();
+    let etape = TUTORIELS[etat.parcours].etapes[j],
+      page = PAGES_TUTORIEL[etape.page],
+      ouvrir = () => {
+        let garde = Tutoriel.etat();
+        if (garde.parcours != etat.parcours) return;
+        garde.etape = j;
+        Tutoriel._garder(garde);
+        if (page && !page.est(location)) Tutoriel._ouvrirPage(page);
+        else Tutoriel.afficher();
+      };
+    // étape d'une autre page qui serait passée : sa page ne s'ouvre pas pour rien
+    if (page && !page.est(location) && etape.si)
+      return Tutoriel._quand(etape, (oui) => {
+        if (vers != Tutoriel._vers) return;
+        if (oui) ouvrir();
+        else Tutoriel.aller(j + sens, sens);
+      });
+    ouvrir();
   }
   /**
    * @static
@@ -676,8 +533,9 @@ class Tutoriel {
   static etapePossible(parcours, i, sens) {
     let etapes = TUTORIELS[parcours].etapes;
     for (let j = i; j >= 0 && j < etapes.length; j += sens) {
-      let page = PAGES_TUTORIEL[etapes[j].page];
-      if (!page || !Utils.origine(page.groupe)) return j;
+      let page = PAGES_TUTORIEL[etapes[j].page],
+        groupe = etapes[j].groupe;
+      if ((!page || !Utils.origine(page.groupe)) && (!groupe || !Utils.origine(groupe))) return j;
     }
     return -1;
   }
@@ -722,25 +580,41 @@ class Tutoriel {
     if (!etape.si) return Tutoriel._afficherEtape(parcours, etat.etape, etape);
     let numero = ++Tutoriel._numero,
       sens = Tutoriel._sens;
-    Promise.resolve()
-      .then(() => etape.si())
-      .then(
-        (oui) => !!oui,
-        () => false,
-      )
-      .then((oui) => {
-        if (numero != Tutoriel._numero) return;
-        if (oui) return Tutoriel._afficherEtape(parcours, etat.etape, etape);
-        let j = Tutoriel.etapePossible(etat.parcours, etat.etape + sens, sens);
-        if (j < 0) return sens > 0 ? Tutoriel.terminer() : Tutoriel.aller(etat.etape + 1, 1);
-        let page = PAGES_TUTORIEL[parcours.etapes[j].page];
-        if (!page || page.est(location)) return Tutoriel.aller(j, sens);
-        // jamais un changement de page sans le clic du joueur : « Aller à la page … »
-        let garde = Tutoriel.etat();
-        garde.etape = j;
-        Tutoriel._garder(garde);
-        Tutoriel.afficher();
-      });
+    Tutoriel._quand(etape, (oui) => {
+      if (numero != Tutoriel._numero) return;
+      if (oui) return Tutoriel._afficherEtape(parcours, etat.etape, etape);
+      let j = Tutoriel.etapePossible(etat.parcours, etat.etape + sens, sens);
+      if (j < 0) return sens > 0 ? Tutoriel.terminer() : Tutoriel.aller(etat.etape + 1, 1);
+      let page = PAGES_TUTORIEL[parcours.etapes[j].page];
+      if (!page || page.est(location)) return Tutoriel.aller(j, sens);
+      // jamais un changement de page sans le clic du joueur : « Aller à la page … »
+      let garde = Tutoriel.etat();
+      garde.etape = j;
+      Tutoriel._garder(garde);
+      Tutoriel.afficher();
+    });
+  }
+  /**
+   * Appelle `suite` avec la réponse du `si` de l'étape : tout de suite quand il
+   * rend un booléen, à sa réponse quand il rend une promesse ; une erreur vaut faux.
+   *
+   * @static
+   * @method _quand
+   * @param {any} etape
+   * @param {Function} suite (oui: Boolean)
+   */
+  static _quand(etape, suite) {
+    let r;
+    try {
+      r = etape.si();
+    } catch (e) {
+      r = false;
+    }
+    if (!r || typeof r.then != "function") return suite(!!r);
+    Promise.resolve(r).then(
+      (oui) => suite(!!oui),
+      () => suite(false),
+    );
   }
   static _afficherEtape(parcours, i, etape) {
     if (etape.prefs) {
@@ -873,10 +747,14 @@ class Tutoriel {
   static _attendre(etape, cible) {
     Tutoriel._arreterAttente();
     if (!etape.fait && !etape.clic) return;
-    let i = Tutoriel.etat().etape,
+    let { parcours, etape: i } = Tutoriel.etat(),
       numero = Tutoriel._numero,
       depart = etape.depart ? etape.depart(cible) : null,
       fini = false,
+      parti = false,
+      // pendant le « ✓ » de l'étape faite, le clic attendu par la suivante compte déjà
+      suivante = Tutoriel.etapePossible(parcours, i + 1, 1),
+      clicSuivant = suivante >= 0 ? TUTORIELS[parcours].etapes[suivante].clic : null,
       verifier = () => {
         if (fini || numero != Tutoriel._numero || !etape.fait) return;
         let ok = false;
@@ -887,26 +765,27 @@ class Tutoriel {
         }
         if (!ok) return;
         fini = true;
-        Tutoriel._arreterAttente();
         $("#o_tutoBulle .o_tutoNote")
           .addClass("o_tutoBravo")
           .text("✓ " + (etape.bravo || "C'est fait."))
           .show();
         Tutoriel.placer();
         setTimeout(() => {
-          if (numero == Tutoriel._numero) Tutoriel.aller(i + 1, 1);
+          if (numero == Tutoriel._numero && !parti) Tutoriel.aller(i + 1, 1);
         }, MS_BRAVO_TUTORIEL);
       },
       apres = () => setTimeout(verifier, 0),
       // bouton du jeu qui change de page : l'étape suivante est gardée avant
       clic = (/** @type {Event} */ e) => {
         let t = /** @type {Element} */ (e.target);
-        if (!etape.clic || numero != Tutoriel._numero || !t || !t.closest) return;
-        let vise = e.type == "submit" ? t.querySelector(etape.clic) : t.closest(etape.clic);
-        if (!vise) return;
+        if (numero != Tutoriel._numero || !t || !t.closest) return;
+        let vise = (sel) => !!sel && !!(e.type == "submit" ? t.querySelector(sel) : t.closest(sel)),
+          k = vise(etape.clic) ? i : fini && vise(clicSuivant) ? suivante : -1;
+        if (k < 0) return;
         let etat = Tutoriel.etat(),
-          j = Tutoriel.etapePossible(etat.parcours, i + 1, 1);
+          j = Tutoriel.etapePossible(etat.parcours, k + 1, 1);
         if (j < 0) return;
+        parti = true;
         etat.etape = j;
         Tutoriel._garder(etat);
       },
@@ -965,10 +844,11 @@ class Tutoriel {
           : pageSuivante && !pageSuivante.est(location)
             ? `Suivant : page ${pageSuivante.nom} →`
             : "Suivant",
+      role = Tutoriel.parcoursRole(),
       autres = (etape.parcours || [])
         .map(
           (id) =>
-            `<button type='button' class='o_button o_tutoDemarrer' data-parcours='${id}'>Parcours ${TUTORIELS[id].titre}</button>`,
+            `<button type='button' class='o_button o_tutoDemarrer${id == role ? " f_info" : ""}' data-parcours='${id}'>Parcours ${TUTORIELS[id].titre}</button>`,
         )
         .join(" ");
     $("#o_tutoBulle").remove();
@@ -1122,6 +1002,38 @@ class Tutoriel {
     });
   }
   /**
+   * Parcours du rôle du joueur : celui choisi dans les Préférences ouvertes,
+   * sinon celui enregistré.
+   *
+   * @static
+   * @method parcoursRole
+   * @return {String} clé de TUTORIELS, "" sans rôle
+   */
+  static parcoursRole() {
+    let role = $("#role").val() ?? monProfil?.parametre?.["role"]?.valeur;
+    return PARCOURS_ROLE[parseInt(role)] || "";
+  }
+  /**
+   * Lanceur de chasses de la page au réglage conseillé : Ratio en Auto, pertes
+   * acceptées fixées à PERTES_CONSEILLEES. Faux sans lanceur affiché.
+   *
+   * @static
+   * @method chasseConseillee
+   * @return {Boolean}
+   */
+  static chasseConseillee() {
+    let $auto = $("#o_chasseBudgetAuto");
+    if (!$auto.length || typeof PERTES_CONSEILLEES == "undefined") return false;
+    let pertes = parseFloat(
+      String($("#o_chasseBudget").val() || "")
+        .replace(/\s/g, "")
+        .replace(",", "."),
+    );
+    return (
+      $("#o_chasseDiffAuto").is(":checked") && !$auto.is(":checked") && pertes == PERTES_CONSEILLEES
+    );
+  }
+  /**
    * Parcours Grenier : site de suivi des convois donné par les réglages de l'alliance.
    *
    * @static
@@ -1246,3 +1158,4 @@ Tutoriel._sondes = SONDES_CIBLE_TUTORIEL;
 Tutoriel._attente = null;
 Tutoriel._verifier = null;
 Tutoriel._defile = -1;
+Tutoriel._vers = 0;

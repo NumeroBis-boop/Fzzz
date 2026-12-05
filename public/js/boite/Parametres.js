@@ -564,7 +564,7 @@ class BoiteParametre extends Boite {
         `<p id='o_tutoParcours' class='left o_reglage'>${Tutoriel.boutons()}</p>
         ${this.aide(
           "Une visite guidée des outils de l'extension : les bases, puis un parcours par rôle (le tien en bleu, ✓ quand tu l'as fini).",
-          "Le tutoriel encadre un élément de la page et l'explique, étape par étape. Il ne clique sur rien et n'envoie rien au jeu : « Suivant » ouvre seulement la page de l'étape suivante. Il est proposé une fois ; « Quitter » ou la touche Échap l'arrête.",
+          "Le tutoriel encadre un élément de la page : fais l'action indiquée, il passe seul à l'étape suivante (ou touche « Suivant »). Il ne clique sur rien et n'envoie rien au jeu : « Suivant » ouvre seulement la page de l'étape suivante. Il est proposé une fois ; « Quitter » ou la touche Échap l'arrête.",
         )}`,
       )}
       ${this.section(

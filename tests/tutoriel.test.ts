@@ -133,6 +133,33 @@ describe("parcours", () => {
     expect(lire(`Tutoriel.boutons()`)).toContain("Les bases ✓");
   });
 
+  test("bases : Préférences ouvertes par le joueur, étape du rôle passée s'il en a un", async () => {
+    lire(`document.body.innerHTML = "<div class='o_toolbarOutil'><span id='o_itemParametre'></span></div>";
+      $(".o_toolbarOutil")[0].getBoundingClientRect = () =>
+        ({ left: 10, top: 100, right: 210, bottom: 140, width: 200, height: 40 });
+      Tutoriel.demarrer("base")`);
+    expect(titre()).toBe("Les Préférences");
+    expect(lire(`$("#o_tutoBulle .o_tutoNote").text()`)).toBe("");
+    lire(`$("<div id='o_boiteParametre'></div>").appendTo(document.body)`);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(lire(`$("#o_tutoBulle .o_tutoNote").text()`)).toBe("✓ Préférences ouvertes.");
+    lire(`Tutoriel.fermer(); monProfil.parametre.role.valeur = 3; Tutoriel.demarrer("base")`);
+    bouton(".o_tutoSuivant");
+    expect(titre()).toBe("Un problème ?");
+    // le rôle choisi dans les Préférences ouvertes compte avant d'être enregistré
+    lire(`monProfil.parametre.role.valeur = 0;
+      $("<select id='role'><option value='0'>Aucun</option><option value='2' selected>Grenier</option></select>").appendTo(document.body)`);
+    expect(lire(`Tutoriel.parcoursRole()`)).toBe("grenier");
+  });
+
+  test("fin de parcours : celui du rôle du joueur mis en avant", () => {
+    lire(`monProfil.parametre.role.valeur = 1; Tutoriel.demarrer("base");
+      Tutoriel.aller(${etapes("base").length - 1}, 1)`);
+    expect(
+      lire(`$("#o_tutoBulle .o_tutoAutres .f_info").map((i, b) => $(b).data("parcours")).get()`),
+    ).toEqual(["passeur"]);
+  });
+
   test("autre parcours lancé depuis la dernière étape : le parcours en cours est fini", () => {
     lire(`Tutoriel.demarrer("base"); Tutoriel.aller(${etapes("base").length - 2}, 1)`);
     lire(
@@ -166,33 +193,47 @@ describe("parcours", () => {
   });
 
   test("élément hors de l'écran (menu du jeu fermé sur téléphone) : note, puis encadré dès qu'il vient, défilé une fois", async () => {
-    lire(`document.body.innerHTML = "<div id='o_boiteExtension'></div>";
+    lire(`document.body.innerHTML = "<div class='o_toolbarOutil'><div class='o_toolbarItem'><span id='o_itemParametre'></span></div></div>";
       window.haut = -1000; window.defile = 0;
-      const boite = $("#o_boiteExtension")[0];
+      const boite = $(".o_toolbarOutil")[0];
       boite.getBoundingClientRect = () => ({ left: 10, top: haut, right: 210, bottom: haut + 100, width: 200, height: 100 });
       boite.scrollIntoView = () => defile++;
-      Tutoriel._sondes = 1; Tutoriel.demarrer("base"); $("#o_tutoBulle .o_tutoSuivant").trigger("click")`);
-    expect(titre()).toBe("La boîte Extension OUAF");
+      Tutoriel._sondes = 1; Tutoriel.demarrer("base")`);
+    expect(titre()).toBe("Les Préférences");
     expect(lire(`$("#o_tutoBulle .o_tutoNote").text()`)).toContain("première icône");
     expect(lire(`Tutoriel._cible`)).toBeNull();
     // le joueur ouvre le menu : la boîte entre dans l'écran
     lire(`haut = 48`);
     await new Promise((r) => setTimeout(r, lire(`MS_SONDE_LENTE_TUTORIEL`) + 50));
-    expect(lire(`Tutoriel._cible && Tutoriel._cible.id`)).toBe("o_boiteExtension");
+    expect(lire(`Tutoriel._cible && Tutoriel._cible.className`)).toBe("o_toolbarOutil");
     expect(lire(`$("#o_tutoBulle .o_tutoNote").css("display")`)).toBe("none");
     expect(lire(`defile`)).toBe(1);
     lire(`Tutoriel._sondes = SONDES_CIBLE_TUTORIEL`);
   });
 
   test("étape d'une autre page : ouverte au clic, jamais d'elle-même", () => {
-    lire(`Tutoriel.demarrer("grenier")`);
-    expect(lire(`ouvertes`)).toEqual(["/commerce.php"]);
+    lire(`Tutoriel.demarrer("passeur")`);
+    expect(lire(`ouvertes`)).toEqual(["/alliance.php?Membres"]);
     // revenu sur une autre page en cours de parcours : la bulle propose d'y aller
     lire(`ouvertes = []; Tutoriel.lancer()`);
     expect(lire(`ouvertes`)).toEqual([]);
-    expect(lire(`$("#o_tutoBulle .o_tutoTexte").text()`)).toContain("page Convois");
+    expect(lire(`$("#o_tutoBulle .o_tutoTexte").text()`)).toContain("page Membres de l'alliance");
     lire(`$("#o_tutoBulle .o_tutoAller").trigger("click")`);
+    expect(lire(`ouvertes`)).toEqual(["/alliance.php?Membres"]);
+  });
+
+  test("étape d'une autre page passée d'avance (`si` faux) : sa page ne s'ouvre pas pour rien", async () => {
+    // sans site de suivi : droit à la page Construction, sans passer par Convois
+    lire(`Tutoriel.demarrer("grenier")`);
+    expect(lire(`ouvertes`)).toEqual(["/construction.php"]);
+    // site accepté, mot de passe enregistré (réponses attendues) : la liste, page Convois
+    lire(`ouvertes = []; window.OuafSuivi = { site: () => ({}),
+      siteAccepte: () => Promise.resolve(true), codeEnregistre: () => Promise.resolve("x") };
+      Tutoriel.demarrer("grenier")`);
+    for (let k = 0; k < 6; k++) await new Promise((r) => setTimeout(r, 0));
     expect(lire(`ouvertes`)).toEqual(["/commerce.php"]);
+    expect(lire(`TUTORIELS.grenier.etapes[Tutoriel.etat().etape].titre`)).toBe("Crée ta liste");
+    lire(`delete window.OuafSuivi`);
   });
 
   test("page décochée dans Préférences → Pages : ses étapes sont passées", () => {
@@ -206,11 +247,15 @@ describe("parcours", () => {
     lire(`Tutoriel.demarrer("grenier")`);
     expect(lire(`ouvertes`)).toEqual([]);
     expect(lire(`Tutoriel.etat().parcours`)).toBeNull();
+    // page Attaque décochée : ni Multi-flood opti ni « Gérer MF » (page Membres)
     lire(`localStorage.setItem("fzzz_origine_Attaque", "1")`);
-    const passeur = etapes("passeur");
-    expect(lire(`Tutoriel.etapePossible("passeur", 3, 1)`)).toBe(-1);
-    expect(passeur[2].page).toBe("membres");
-    expect(lire(`Tutoriel.etapePossible("passeur", 5, -1)`)).toBe(2);
+    const passeur = etapes("passeur"),
+      rangP = (t: string) => passeur.findIndex((e) => e.titre == t);
+    expect(passeur[rangP("Gérer MF")].page).toBe("membres");
+    expect(lire(`Tutoriel.etapePossible("passeur", ${rangP("Gérer MF")}, 1)`)).toBe(-1);
+    expect(lire(`Tutoriel.etapePossible("passeur", ${passeur.length - 1}, -1)`)).toBe(
+      rangP("Lancer à la seconde"),
+    );
   });
 
   test("« Toutes les pages » décochée : rien, sinon une notification", () => {
@@ -275,14 +320,47 @@ describe("contenu des parcours", () => {
   test("le réglage conseillé du parcours Chasseur est celui que pose le lanceur", () => {
     const lanceur = readFileSync(join(PUBLIC, "js/class/LanceurChasse.js"), "utf8");
     const conseil = Number(/const PERTES_CONSEILLEES = (\d+);/.exec(lanceur)![1]);
-    const textes = tous.chasseur!.etapes.map((e) => e.texte).join(" ");
-    expect(textes).toContain(`vers ${conseil} %`);
-    expect(textes).toContain(`<b>${conseil}</b>`);
+    const etape = tous.chasseur!.etapes[0];
+    expect(etape.titre).toContain(`${conseil} %`);
+    expect(etape.texte).toContain(`<b>${conseil}</b>`);
+    // l'étape est faite (et passée) une fois le lanceur à ce réglage
+    lire(`window.PERTES_CONSEILLEES = ${conseil};
+      document.body.innerHTML = "<input type='checkbox' id='o_chasseDiffAuto' checked>" +
+        "<input id='o_chasseBudget' value='30'><input type='checkbox' id='o_chasseBudgetAuto' checked>"`);
+    expect(lire(`Tutoriel.chasseConseillee()`)).toBe(false);
+    lire(
+      `$("#o_chasseBudgetAuto").prop("checked", false); $("#o_chasseBudget").val("${conseil},0")`,
+    );
+    expect(lire(`Tutoriel.chasseConseillee()`)).toBe(true);
+    lire(`$("#o_chasseDiffAuto").prop("checked", false)`);
+    expect(lire(`Tutoriel.chasseConseillee()`)).toBe(false);
+    lire(`delete window.PERTES_CONSEILLEES`);
+  });
+
+  test("textes courts : 25 mots au plus par étape", () => {
+    const textes = lire<[string, string][]>(`Object.entries(TUTORIELS).flatMap(([id, p]) =>
+      p.etapes.flatMap((e) => [e, e.sinon].filter(Boolean).map((x) =>
+        [id + " · " + e.titre, typeof x.texte == "function" ? x.texte() : x.texte])))`);
+    const longs = textes
+      .map(
+        ([e, t]) =>
+          [
+            e,
+            t
+              .replace(/<[^>]*>/g, " ")
+              .split(/\s+/)
+              .filter((m) => /[\p{L}\d]/u.test(m)).length,
+          ] as const,
+      )
+      .filter(([, n]) => n > 25);
+    expect(longs).toEqual([]);
   });
 
   test("exemple de synchro du parcours Passeur : calcul juste", () => {
     // arrivée 21h43 → rapport 21h44 ; 21h44 − 1 h 12 min 30 s = 20h31m30s
-    const exemple = tous.passeur!.etapes.find((e) => e.texte.includes("o_tutoExemple"))!.texte;
+    const exemple = tous.passeur!.etapes.find(
+      (e) => typeof e.texte == "string" && e.texte.includes("21h43"),
+    )!.texte;
     const rapport = 21 * 3600 + 44 * 60,
       trajet = 3600 + 12 * 60 + 30,
       lancement = rapport - trajet;

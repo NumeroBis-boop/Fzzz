@@ -12,6 +12,7 @@ import { creerPage } from "./harnais";
 const avant = `var TOAST_INFO = {}, toasts = [], requetes = 0, prefs = [];
   var monProfil = { pseudo: "Alpha", niveauConstruction: { 11: 20 }, parametre: { role: { valeur: 2 } } };
   var BoiteParametre = { ouvrirOnglet: (id) => prefs.push(id) };
+  var Horloge = { maintenant: () => Date.UTC(2026, 11, 7) };
   var essai = [], accepte = true, code = "x";
   var OuafSuivi = {
     site: () => ({ url: "https://convois.example.org" }),

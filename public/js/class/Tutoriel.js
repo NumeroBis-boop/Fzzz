@@ -6,6 +6,13 @@
  * Récapitulatif. Une étape d'une autre page s'ouvre au clic sur « Suivant ».
  */
 const CLE_TUTORIEL = "fzzz_tutoriel";
+/**
+ * Ouverture aux joueurs : dimanche 6 décembre 2026, 16h à Paris, à l'horloge du
+ * serveur (demande du mainteneur, 05/12/2026). Une proposition plus ancienne,
+ * montrée par les versions 1.167 à 1.169.0, ne compte pas : le tutoriel est
+ * proposé une fois à partir de cette heure.
+ */
+const ACTIVATION_TUTORIEL = Date.UTC(2026, 11, 6, 15, 0, 0);
 /** Attente d'un élément affiché après des lectures (Récapitulatif, Multi-flood…). */
 const SONDES_CIBLE_TUTORIEL = 32;
 const MS_SONDE_CIBLE_TUTORIEL = 250;
@@ -381,7 +388,7 @@ class Tutoriel {
    * nouveautés est affichée sur cette page (la proposition attend la suivante)
    */
   static lancer(options = {}) {
-    if (!Tutoriel._cle()) return;
+    if (!Tutoriel._cle() || !Tutoriel.actif()) return;
     Tutoriel.brancher();
     // page décochée dans Préférences → Pages : telle que le jeu l'affiche ; le parcours reprend ailleurs
     if (document.documentElement.classList.contains("o_originePage")) return;
@@ -420,6 +427,7 @@ class Tutoriel {
   static proposer() {
     let etat = Tutoriel.etat();
     etat.propose = true;
+    etat.proposeLe = Horloge.maintenant();
     Tutoriel._garder(etat);
     let role = Tutoriel.parcoursRole();
     $.toast({
@@ -435,6 +443,16 @@ class Tutoriel {
       hideAfter: false,
       allowToastClose: true,
     });
+  }
+  /**
+   * Le tutoriel est ouvert aux joueurs (ACTIVATION_TUTORIEL passée).
+   *
+   * @static
+   * @method actif
+   * @return {Boolean}
+   */
+  static actif() {
+    return typeof Horloge != "undefined" && Horloge.maintenant() >= ACTIVATION_TUTORIEL;
   }
   /**
    * Boutons des parcours, pour Préférences → Général (✓ : parcours terminé ;
@@ -460,7 +478,7 @@ class Tutoriel {
    * @param {String} id clé de TUTORIELS
    */
   static demarrer(id) {
-    if (!TUTORIELS[id] || !Tutoriel._cle()) return;
+    if (!TUTORIELS[id] || !Tutoriel._cle() || !Tutoriel.actif()) return;
     if (document.documentElement.classList.contains("o_origineGenerale")) {
       $.toast({
         ...TOAST_INFO,
@@ -476,6 +494,7 @@ class Tutoriel {
       !etat.termines.includes(etat.parcours)
     )
       etat.termines.push(etat.parcours);
+    if (!etat.propose) etat.proposeLe = Horloge.maintenant();
     etat.propose = true;
     etat.parcours = id;
     etat.etape = 0;
@@ -1117,20 +1136,23 @@ class Tutoriel {
       Tutoriel._note("Pas de matériau en stock : l'avance d'essai attendra ta prochaine récolte.");
   }
   /**
-   * État du joueur : `propose` (notification déjà montrée), `termines`,
-   * `parcours` en cours et son `etape`.
+   * État du joueur : `propose` (notification déjà montrée, `proposeLe` à
+   * l'horloge du serveur), `termines`, `parcours` en cours et son `etape`.
+   * Proposition et parcours d'avant l'ouverture (sans `proposeLe`) oubliés.
    *
    * @static
    * @method etat
-   * @return {{propose: Boolean, termines: Array<String>, parcours: String|null, etape: Number}}
+   * @return {{propose: Boolean, proposeLe: Number, termines: Array<String>, parcours: String|null, etape: Number}}
    */
   static etat() {
-    let t = Utils.lireStockage(CLE_TUTORIEL, {})[Tutoriel._cle()] || {};
+    let t = Utils.lireStockage(CLE_TUTORIEL, {})[Tutoriel._cle()] || {},
+      ouvert = Number.isFinite(t.proposeLe) && t.proposeLe >= ACTIVATION_TUTORIEL;
     return {
-      propose: !!t.propose,
+      propose: ouvert && !!t.propose,
+      proposeLe: ouvert ? t.proposeLe : 0,
       termines: Array.isArray(t.termines) ? t.termines.filter((id) => TUTORIELS[id]) : [],
-      parcours: TUTORIELS[t.parcours] ? t.parcours : null,
-      etape: Number.isInteger(t.etape) && t.etape >= 0 ? t.etape : 0,
+      parcours: ouvert && TUTORIELS[t.parcours] ? t.parcours : null,
+      etape: ouvert && Number.isInteger(t.etape) && t.etape >= 0 ? t.etape : 0,
     };
   }
   static _garder(etat) {

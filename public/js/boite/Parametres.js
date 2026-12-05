@@ -561,11 +561,13 @@ class BoiteParametre extends Boite {
       </form>
       ${this.section(
         "Tutoriel",
-        `<p id='o_tutoParcours' class='left o_reglage'>${Tutoriel.boutons()}</p>
+        Tutoriel.actif()
+          ? `<p id='o_tutoParcours' class='left o_reglage'>${Tutoriel.boutons()}</p>
         ${this.aide(
           "Une visite guidée des outils de l'extension : les bases, puis un parcours par rôle (le tien en bleu, ✓ quand tu l'as fini).",
           "Le tutoriel encadre un élément de la page : fais l'action indiquée, il passe seul à l'étape suivante (ou touche « Suivant »). Il ne clique sur rien et n'envoie rien au jeu : « Suivant » ouvre seulement la page de l'étape suivante. Il est proposé une fois ; « Quitter » ou la touche Échap l'arrête.",
-        )}`,
+        )}`
+          : `<p class='left o_reglage'>Disponible à partir du dimanche 6 décembre à 16h (heure du jeu) : il te sera proposé à la première page ouverte ensuite.</p>`,
       )}
       ${this.section(
         `Mise à jour (v${VERSION})`,

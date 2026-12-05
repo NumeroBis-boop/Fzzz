@@ -61,6 +61,20 @@ function construire(stockage: Record<string, string> = {}) {
   })()`);
 }
 
+describe("Général : section « Tutoriel » (ouverture le 06/12/2026 à 16h, demande du mainteneur)", () => {
+  test("avant l'ouverture, une phrase ; après, les boutons des parcours", () => {
+    const section = `$("#o_tabsParametreGeneral .o_titreParam").filter((i, e) => $(e).text() == "Tutoriel").closest(".o_sectionParam")`;
+    construire();
+    expect(lire(`${section}.find(".o_tutoDemarrer").length`)).toBe(0);
+    expect(lire(`${section}.text()`)).toContain("dimanche 6 décembre à 16h");
+    const avant = lire(`heure`);
+    lire(`heure = ACTIVATION_TUTORIEL`);
+    construire();
+    expect(lire(`${section}.find(".o_tutoDemarrer").length`)).toBe(4);
+    lire(`heure = ${avant}`);
+  });
+});
+
 describe("Partage de données : case « Sans config alliance » (demande du mainteneur, 26/11/2026)", () => {
   test("dans « Fonctionnement sur les autres serveurs », décochée par défaut, gardée par serveur ; cochée : « Relire les réglages » bloqué", () => {
     construire();

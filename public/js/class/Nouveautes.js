@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.169.1",
+    notes: [
+      "Le tutoriel ouvre le dimanche 6 décembre à 16h (heure du jeu) : il te sera proposé à la première page ouverte ensuite, puis restera dans Préférences → Général → Tutoriel.",
+    ],
+  },
+  {
     version: "1.169.0",
     notes: [
       "Tutoriels refaits : quatre parcours courts (bases, Grenier, Passeur, Chasseur), une ou deux phrases par étape, et ils avancent seuls dès que tu as fait l'action montrée. Ils restent dans Préférences → Général → Tutoriel, celui de ton rôle en bleu.",

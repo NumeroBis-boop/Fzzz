@@ -10,11 +10,14 @@ import { creerPage } from "./harnais";
  * emprises et la visibilité sont simulées.
  */
 const PUBLIC = join(import.meta.dir, "..", "public");
+/** Ouverture du tutoriel : dimanche 6 décembre 2026, 16h à Paris (demande du mainteneur). */
+const ACTIVATION = Date.UTC(2026, 11, 6, 15, 0, 0);
 const page = creerPage(
   ["js/class/Utils.js", "js/class/Tutoriel.js"],
-  `var TOAST_INFO = { icon: "info" }, toasts = [], requetes = 0, ouvertes = [], prefs = [];
+  `var ACTIVATION = ${ACTIVATION}, TOAST_INFO = { icon: "info" }, toasts = [], requetes = 0, ouvertes = [], prefs = [];
    var monProfil = { pseudo: "Alpha", parametre: { role: { valeur: 0 } } };
-   var BoiteParametre = { ouvrirOnglet: (id) => prefs.push(id) };`,
+   var BoiteParametre = { ouvrirOnglet: (id) => prefs.push(id) };
+   var heure = ACTIVATION + 3600000, Horloge = { maintenant: () => heure };`,
   "https://s5.fourmizzz.fr/Reine.php",
 );
 const lire = <T = any>(e: string) => page.lire<T>(e);
@@ -29,10 +32,61 @@ const bouton = (c: string) => lire(`$("#o_tutoBulle ${c}").trigger("click")`);
 
 beforeEach(() => {
   simuler();
-  lire(`localStorage.clear(); toasts = []; requetes = 0; ouvertes = []; prefs = [];
+  lire(`localStorage.clear(); toasts = []; requetes = 0; ouvertes = []; prefs = []; heure = ACTIVATION + 3600000;
     Tutoriel.fermer(); document.body.innerHTML = "";
     monProfil = { pseudo: "Alpha", parametre: { role: { valeur: 0 } } };
     document.documentElement.classList.remove("o_origineGenerale");`);
+});
+
+describe("ouverture le dimanche 6 décembre à 16h (demande du mainteneur, 05/12/2026)", () => {
+  test("avant : ni proposition, ni parcours repris, ni démarrage", () => {
+    lire(`heure = ACTIVATION - 1`);
+    expect(lire(`Tutoriel.actif()`)).toBe(false);
+    lire(`Tutoriel.lancer()`);
+    expect(lire(`toasts.length`)).toBe(0);
+    lire(`Tutoriel.demarrer("base")`);
+    expect(lire(`$("#o_tutoBulle").length`)).toBe(0);
+    expect(lire(`Tutoriel.etat().parcours`)).toBeNull();
+    // à l'heure, à la page suivante
+    lire(`heure = ACTIVATION; Tutoriel.lancer()`);
+    expect(lire(`toasts.length`)).toBe(1);
+    expect(lire(`Tutoriel.etat().proposeLe`)).toBe(lire(`ACTIVATION`));
+  });
+
+  test("sans horloge du serveur : fermé", () => {
+    const sans = creerPage(
+      ["js/class/Utils.js", "js/class/Tutoriel.js"],
+      `var TOAST_INFO = {}, toasts = []; var monProfil = { pseudo: "Alpha", parametre: {} };`,
+    );
+    expect(sans.lire(`Tutoriel.actif()`)).toBe(false);
+  });
+
+  test("proposition et parcours des versions 1.167 à 1.169.0 oubliés : proposé une fois à l'ouverture", () => {
+    lire(
+      `localStorage.setItem(CLE_TUTORIEL, JSON.stringify({ alpha: { propose: true, termines: ["base"], parcours: "grenier", etape: 3 } }))`,
+    );
+    expect(lire(`Tutoriel.etat()`)).toEqual({
+      propose: false,
+      proposeLe: 0,
+      termines: ["base"],
+      parcours: null,
+      etape: 0,
+    });
+    lire(`Tutoriel.lancer()`);
+    expect(lire(`toasts.length`)).toBe(1);
+    expect(lire(`$("#o_tutoBulle").length`)).toBe(0);
+    lire(`Tutoriel.lancer()`);
+    expect(lire(`toasts.length`)).toBe(1);
+  });
+
+  test("lancé depuis les Préférences sans proposition : compté comme proposé", () => {
+    lire(`Tutoriel.demarrer("base")`);
+    expect(lire(`Tutoriel.etat().propose`)).toBe(true);
+    expect(lire(`Tutoriel.etat().proposeLe`)).toBe(lire(`heure`));
+    lire(`Tutoriel.fermer(); Tutoriel.lancer()`);
+    expect(titre()).toBe(etapes("base")[0].titre);
+    expect(lire(`toasts.length`)).toBe(0);
+  });
 });
 
 describe("proposition", () => {
@@ -54,7 +108,8 @@ describe("proposition", () => {
     expect(lire(`Tutoriel.etat().propose`)).toBe(false);
     const armee = creerPage(
       ["js/class/Utils.js", "js/class/Tutoriel.js"],
-      `var TOAST_INFO = {}, toasts = []; var monProfil = { pseudo: "Alpha", parametre: {} };`,
+      `var TOAST_INFO = {}, toasts = []; var monProfil = { pseudo: "Alpha", parametre: {} };
+       var Horloge = { maintenant: () => ${ACTIVATION} };`,
       "https://s5.fourmizzz.fr/Armee.php",
     );
     armee.lire(`$.toast = (o) => toasts.push(o); Tutoriel.lancer()`);
@@ -101,6 +156,7 @@ describe("parcours", () => {
     expect(lire(`$("#o_tutoBulle, #o_tutoCadre").length`)).toBe(0);
     expect(lire(`Tutoriel.etat()`)).toEqual({
       propose: true,
+      proposeLe: lire(`ACTIVATION + 3600000`),
       termines: [],
       parcours: null,
       etape: 0,

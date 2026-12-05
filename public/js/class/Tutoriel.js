@@ -158,7 +158,8 @@ const TUTORIELS = {
         titre: "Statut des stocks",
         page: "convois",
         cible: ".o_convoisMembreStatut",
-        absent: "Colonne décochée dans Préférences → Convois.",
+        absent:
+          "Aucun membre suivi pour l'instant, ou colonne décochée dans Préférences → Convois.",
         texte:
           "<b>⚠️ Plein ⚠️</b> : le membre ne veut pas recevoir de convois (sa ligne est aussi barrée et en rouge). <b>(+avance)</b> : il a demandé une avance sur le site, à titre indicatif. Ces repères se règlent dans Préférences → Convois.",
       },
@@ -269,6 +270,7 @@ const TUTORIELS = {
         titre: "Attaques cochées",
         page: "multiflood",
         cible: "#o_mfoResultats",
+        absent: "Les attaques s'affichent ici une fois les cibles ajoutées.",
         texte:
           "Les attaques sont cochées tant que ton armée et tes places d'attaque suffisent ; tu peux en décocher. Une ligne rouge prévient si elles mettraient hors de portée un flood que tu as déjà lancé.",
       },
@@ -448,6 +450,8 @@ class Tutoriel {
   static lancer(options = {}) {
     if (!Tutoriel._cle()) return;
     Tutoriel.brancher();
+    // page décochée dans Préférences → Pages : telle que le jeu l'affiche ; le parcours reprend ailleurs
+    if (document.documentElement.classList.contains("o_originePage")) return;
     let etat = Tutoriel.etat();
     if (etat.parcours) Tutoriel.afficher();
     else if (!etat.propose && !options.nouveautes && !Utils.pageSansAlertePonte(location))
@@ -532,6 +536,13 @@ class Tutoriel {
       return;
     }
     let etat = Tutoriel.etat();
+    // autre parcours lancé depuis la dernière étape de celui en cours : ce dernier est fini
+    if (
+      etat.parcours &&
+      Tutoriel.etapePossible(etat.parcours, etat.etape + 1, 1) < 0 &&
+      !etat.termines.includes(etat.parcours)
+    )
+      etat.termines.push(etat.parcours);
     etat.propose = true;
     etat.parcours = id;
     etat.etape = 0;
@@ -646,14 +657,39 @@ class Tutoriel {
    */
   static trouver(etape) {
     for (let s of [].concat(etape.cible || [])) {
-      let $e = $(s).filter(":visible").first();
-      if ($e.length) return (etape.proche && $e.closest(etape.proche)[0]) || $e[0];
+      let $e = $(s).filter(":visible").first(),
+        e = $e.length && ((etape.proche && $e.closest(etape.proche)[0]) || $e[0]);
+      // vide (résultats pas encore calculés) : rien à montrer
+      if (e && Tutoriel.emprise(e).height >= 4) return e;
     }
     return null;
   }
+  /**
+   * Emprise à l'écran ; un conteneur dont les enfants sont placés en absolu
+   * (boîte « Extension OUAF ») n'a pas de hauteur : celle de ses enfants.
+   *
+   * @static
+   * @method emprise
+   * @param {Element} e
+   * @return {{left: Number, top: Number, right: Number, bottom: Number, width: Number, height: Number}}
+   */
+  static emprise(e) {
+    let r = e.getBoundingClientRect(),
+      rects = [r];
+    if (r.width < 4 || r.height < 4)
+      for (let enfant of e.children) {
+        let q = enfant.getBoundingClientRect();
+        if (q.width && q.height) rects.push(q);
+      }
+    let left = Math.min(...rects.map((q) => q.left)),
+      top = Math.min(...rects.map((q) => q.top)),
+      right = Math.max(...rects.map((q) => q.right)),
+      bottom = Math.max(...rects.map((q) => q.bottom));
+    return { left, top, right, bottom, width: right - left, height: bottom - top };
+  }
   static _montrer(cible, etape) {
     Tutoriel._cible = cible;
-    let r = cible.getBoundingClientRect(),
+    let r = Tutoriel.emprise(cible),
       dehors = (r) =>
         r.bottom <= 0 || r.top >= window.innerHeight || r.right <= 0 || r.left >= window.innerWidth;
     if ((dehors(r) || r.top < 0 || r.bottom > window.innerHeight) && cible.scrollIntoView) {
@@ -661,7 +697,7 @@ class Tutoriel {
         block: r.height > window.innerHeight ? "start" : "center",
         behavior: "instant",
       });
-      r = cible.getBoundingClientRect();
+      r = Tutoriel.emprise(cible);
     }
     // la colonne de gauche du jeu, hors de l'écran sur téléphone tant que son menu est fermé
     if (dehors(r)) {
@@ -732,7 +768,7 @@ class Tutoriel {
     let largeur = window.innerWidth,
       hauteur = window.innerHeight,
       cible = Tutoriel._cible && document.contains(Tutoriel._cible) ? Tutoriel._cible : null,
-      r = cible && cible.getBoundingClientRect(),
+      r = cible && Tutoriel.emprise(cible),
       panneau = largeur < LARGEUR_PANNEAU_TUTORIEL;
     if (r) {
       let m = MARGE_CADRE_TUTORIEL;

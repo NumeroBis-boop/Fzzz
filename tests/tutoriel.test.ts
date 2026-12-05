@@ -61,6 +61,16 @@ describe("proposition", () => {
     expect(armee.lire(`toasts.length`)).toBe(0);
   });
 
+  test("page décochée dans Préférences → Pages : ni proposition ni bulle", () => {
+    lire(`document.documentElement.classList.add("o_originePage"); Tutoriel.lancer()`);
+    expect(lire(`toasts.length`)).toBe(0);
+    lire(`document.documentElement.classList.remove("o_originePage"); Tutoriel.demarrer("base");
+      Tutoriel.fermer(); document.documentElement.classList.add("o_originePage"); Tutoriel.lancer()`);
+    expect(lire(`$("#o_tutoBulle").length`)).toBe(0);
+    lire(`document.documentElement.classList.remove("o_originePage"); Tutoriel.lancer()`);
+    expect(titre()).toBe(etapes("base")[0].titre);
+  });
+
   test("« Plus tard » ferme la notification ; « Commencer » lance les bases", () => {
     lire(`document.body.innerHTML = "<div class='jq-toast-single'><span class='close-jq-toast-single'></span>" +
       "<button class='o_tutoDemarrer' data-parcours='base'></button><button class='o_tutoPlusTard'></button></div>";
@@ -121,6 +131,38 @@ describe("parcours", () => {
     bouton(".o_tutoSuivant");
     expect(lire(`Tutoriel.etat().termines`)).toEqual(["base"]);
     expect(lire(`Tutoriel.boutons()`)).toContain("Les bases ✓");
+  });
+
+  test("autre parcours lancé depuis la dernière étape : le parcours en cours est fini", () => {
+    lire(`Tutoriel.demarrer("base"); Tutoriel.aller(${etapes("base").length - 2}, 1)`);
+    lire(
+      `$("<button class='o_tutoDemarrer' data-parcours='chasseur'>").appendTo(document.body).trigger("click")`,
+    );
+    expect(lire(`Tutoriel.etat().termines`)).toEqual([]);
+    lire(`Tutoriel.demarrer("base"); Tutoriel.aller(${etapes("base").length - 1}, 1)`);
+    lire(
+      `$("#o_tutoBulle .o_tutoAutres .o_tutoDemarrer[data-parcours='grenier']").trigger("click")`,
+    );
+    expect(lire(`Tutoriel.etat()`)).toMatchObject({ termines: ["base"], parcours: "grenier" });
+  });
+
+  test("élément vide (sans hauteur) : pas encadré ; conteneur aux enfants placés en absolu : leur emprise", () => {
+    lire(`document.body.innerHTML = "<div id='vide'></div><div id='boite'><p></p><p></p></div>";
+      const rect = (l, t, w, h) => () => ({ left: l, top: t, right: l + w, bottom: t + h, width: w, height: h });
+      $("#vide")[0].getBoundingClientRect = rect(10, 100, 500, 0);
+      $("#boite")[0].getBoundingClientRect = rect(10, 300, 200, 0);
+      $("#boite p")[0].getBoundingClientRect = rect(10, 300, 200, 30);
+      $("#boite p")[1].getBoundingClientRect = rect(20, 330, 150, 90);`);
+    expect(lire(`Tutoriel.trouver({ cible: "#vide" })`)).toBeNull();
+    expect(lire(`Tutoriel.trouver({ cible: ["#vide", "#boite"] }).id`)).toBe("boite");
+    expect(lire(`Tutoriel.emprise($("#boite")[0])`)).toEqual({
+      left: 10,
+      top: 300,
+      right: 210,
+      bottom: 420,
+      width: 200,
+      height: 120,
+    });
   });
 
   test("étape d'une autre page : ouverte au clic, jamais d'elle-même", () => {

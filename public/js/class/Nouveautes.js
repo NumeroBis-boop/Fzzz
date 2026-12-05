@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.167.0",
+    notes: [
+      "Tutoriel : une visite guidée des outils de l'extension, les bases puis un parcours par rôle (Grenier, Passeur, Chasseur), proposée une fois et toujours disponible dans Préférences → Général → Tutoriel. Les chasseurs de la liste de l'alliance reçoivent une fois le réglage conseillé du lanceur (Ratio en Auto, pertes acceptées à 40 %), et une ligne « Passeurs » rejoint les réglages de l'alliance.",
+    ],
+  },
+  {
     version: "1.166.6",
     notes: [
       "Vérification des convois : un convoi bien reçu au début des 7 jours pouvait passer en « Aucun message dans la Messagerie » quand le jeu avait supprimé la conversation d'un convoi identique plus ancien. Corrigé.",

@@ -4326,9 +4326,11 @@ html:not(.o_desactivee):not(.o_originePage)
   box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
   pointer-events: none;
 }
+/* au-dessus des notifications (toasts.css) : sur téléphone, elles s'affichent en
+   bas de l'écran, sur le panneau du tutoriel et ses boutons */
 #o_tutoBulle {
   position: fixed;
-  z-index: 99991;
+  z-index: 100000001;
   box-sizing: border-box;
   width: min(380px, calc(100vw - 16px));
   max-height: calc(100vh - 16px);

@@ -47,7 +47,8 @@ const FORMULAIRE = `<div id="nb_materiaux">5000</div><div id="nb_ouvrieres">1000
   <input type="submit" name="convoi" value="Lancer le convoi"></form>`;
 const RECAP = `<div id="o_convoisMembres"><div class="o_convoisMembresDefile"><table><thead><tr>
   <th data-tri="joueur">Joueur <span class="o_triIcone">⇅</span></th><th data-tri="reste">Convoi à faire <span class="o_triIcone">⇅</span></th></tr></thead>
-  <tbody></tbody><tfoot><tr><td><a id="o_convoisMembreAjouter">+ Ajouter un membre à suivre</a><a id="o_convoisMembresTous">+ Ajouter tous les membres</a></td></tr></tfoot></table></div></div>`;
+  <tbody></tbody><tfoot><tr class="o_convoisTotal"><td>Total</td><td class="o_convoisTotalMontant">0</td></tr>
+  <tr><td><a id="o_convoisMembreAjouter">+ Ajouter un membre à suivre</a><a id="o_convoisMembresTous">+ Ajouter tous les membres</a></td></tr></tfoot></table></div></div>`;
 
 // le harnais charge toujours la vraie classe ReglagesAlliance
 for (const p of [convois, construction])
@@ -185,22 +186,52 @@ describe("sans convoi à faire : avance d'essai", () => {
     expect(lire(`requetes`)).toBe(0);
   });
 
+  // la ligne Total du Récapitulatif dit où en est la lecture du site
+  const liste = (total: string, contenu = total) =>
+    RECAP.replace(
+      "<tbody></tbody>",
+      `<tbody><tr data-pseudo='Bravo'><td>Bravo</td><td>${contenu}</td></tr></tbody>`,
+    ).replace(">0</td>", `>${total}</td>`) + FORMULAIRE;
+
   test("liste lue sans montant : la variante vient tout de suite ; encore en lecture : elle attend", async () => {
     lire(`essai = ["Delta"]`);
-    const ligne = (contenu: string) =>
-      RECAP.replace(
-        "<tbody></tbody>",
-        `<tbody><tr data-pseudo='Bravo'><td>Bravo</td><td>${contenu}</td></tr></tbody>`,
-      ) + FORMULAIRE;
-    preparer(convois, ligne("<span class='small'>…</span>"));
+    preparer(convois, liste("<span class='small'>…</span>"));
     lire(`Tutoriel.demarrer("grenier"); Tutoriel.aller(${rang("Prépare ton convoi")}, 1)`);
     await attendre();
     expect(lire(`$("#o_tutoBulle .o_tutoAction").length`)).toBe(0);
     lire(`Tutoriel.fermer()`);
-    preparer(convois, ligne("<span class='small'>—</span>"));
+    preparer(convois, liste("0", "<span class='small'>—</span>"));
     lire(`Tutoriel.aller(${rang("Prépare ton convoi")}, 1)`);
     await attendre();
     expect(lire(`$("#o_tutoBulle .o_tutoAction").length`)).toBe(1);
+  });
+
+  test("site en erreur ou sans mot de passe : jamais « personne n'attend de convoi », on attend la liste", async () => {
+    lire(`essai = ["Delta"]`);
+    const cas: [string, string][] = [
+      ["<span class='small'>?</span>", "n'a pas répondu"],
+      ["<span class='small' title='Mot de passe'>—</span>", "Sans ton mot de passe"],
+      ["<span class='small'>…</span>", "se charge"],
+    ];
+    for (const [total, attendu] of cas) {
+      lire(`Tutoriel.fermer()`);
+      preparer(convois, liste(total));
+      lire(
+        `Tutoriel._sondes = 1; Tutoriel.demarrer("grenier"); Tutoriel.aller(${rang("Prépare ton convoi")}, 1)`,
+      );
+      await attendre();
+      await attendre();
+      expect(lire(`$("#o_tutoBulle .o_tutoAction").length`)).toBe(0);
+      expect(lire(`$("#o_tutoBulle .o_tutoTexte").text()`)).not.toContain("Personne n'attend");
+      expect(note()).toContain(attendu);
+    }
+    // la liste se lit ensuite : son montant est encadré, la note disparaît
+    lire(`$(".o_convoisTotalMontant").text("12 000");
+      $("#o_convoisMembres tbody td:eq(1)").html("<a class='o_convoisMembreMontant'>12 000</a>")
+        .find("a")[0].getBoundingClientRect = () => ({ left: 10, top: 100, right: 210, bottom: 140, width: 200, height: 40 })`);
+    await attendre(lire(`MS_SONDE_LENTE_TUTORIEL`) + 50);
+    expect(lire(`Tutoriel._cible && Tutoriel._cible.className`)).toBe("o_convoisMembreMontant");
+    expect(lire(`$("#o_tutoBulle .o_tutoNote").is(":visible")`)).toBe(false);
   });
 
   test("sans ligne dans les réglages, ou ligne à son propre pseudo : pas d'avance proposée", async () => {

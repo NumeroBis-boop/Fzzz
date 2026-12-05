@@ -9,6 +9,8 @@ const CLE_TUTORIEL = "fzzz_tutoriel";
 /** Attente d'un élément affiché après des lectures (Récapitulatif, Multi-flood…). */
 const SONDES_CIBLE_TUTORIEL = 32;
 const MS_SONDE_CIBLE_TUTORIEL = 250;
+/** Recherche continuée, plus lente, d'un élément toujours absent après l'attente. */
+const MS_SONDE_LENTE_TUTORIEL = 1000;
 /** Mise en page téléphone du jeu (41em) : la bulle devient un panneau pleine largeur. */
 const LARGEUR_PANNEAU_TUTORIEL = 656;
 /** Écart entre l'élément montré et son cadre, en px. */
@@ -106,7 +108,7 @@ const TUTORIELS = {
         cible: "#role",
         proche: ".o_sectionParam",
         texte:
-          "Grenier, Passeur ou Chasseur : il est posé d'office pour les joueurs des listes des réglages de l'alliance, et tu peux le changer ici. Il donne des réglages par défaut et dit quel parcours du tutoriel suivre.",
+          "Grenier, Passeur ou Chasseur : il est posé d'office pour les joueurs des listes des réglages de l'alliance, et tu peux le changer ici. Il choisit ton parcours du tutoriel ; en Chasseur, il fait aussi exporter tes chasses deux fois par semaine.",
       },
       {
         titre: "Pages",
@@ -219,8 +221,14 @@ const TUTORIELS = {
         page: "convois",
         si: () => Tutoriel.siteConvois(),
         cible: ".o_convoisMembreMontant",
-        // liste lue sans montant à livrer : la variante tout de suite, sans attendre
-        sinonSi: () => Tutoriel.listeLue() && !$(".o_convoisMembreMontant:visible").length,
+        // liste lue sans montant à livrer : la variante ; site pas lu : on attend
+        sinonSi: () =>
+          Tutoriel.etatListe() == "lue" && !$(".o_convoisMembreMontant:visible").length,
+        absent: () =>
+          ({
+            erreur: "Le site de suivi n'a pas répondu : pas de montant à toucher pour l'instant.",
+            code: "Sans ton mot de passe du site de suivi (Préférences → Convois), ta liste n'a pas de montant.",
+          })[Tutoriel.etatListe()] || "Ta liste se charge depuis le site de suivi…",
         texte:
           "Touche le montant d'un membre dans <b>Convoi à faire</b> : il devient le destinataire et les matériaux se remplissent, au plus ton stock et ce que tes ouvrières libres peuvent porter.",
         depart: () => Tutoriel.formulaire(),
@@ -257,7 +265,7 @@ const TUTORIELS = {
         si: () => Tutoriel.siteConvois(),
         cible: ".o_ouafEnvoyer:visible:not(:disabled)",
         absent:
-          "Aucun convoi à noter. S'il n'est pas dans tes convois en cours, le jeu l'a refusé (message en haut de la page) : « Précédent » pour recommencer.",
+          "Le bouton 📤 Envoyer au suivi n'est pas (encore) là. Si ton convoi manque dans « Convois en cours », le jeu l'a refusé (message en haut de la page) : « Précédent » pour recommencer.",
         texte:
           "Ton convoi est parti. Touche <b>📤 Envoyer au suivi</b> à côté de lui : il est noté sur le site (en avance si rien n'était prévu vers ce membre) et dans le forum, et ta liste se met à jour. Une fois <b>✅ Enregistré</b>, ne le renvoie pas.",
         fait: (cible) =>
@@ -288,7 +296,7 @@ const TUTORIELS = {
         page: "construction",
         cible: "#o_rentabiliteEtableLigne .o_spoilerContenu table",
         absent:
-          "Calcul pas encore affiché : ouvre le bandeau « Estimer le niveau de rentabilité du niveau supérieur » sous l'Étable à pucerons.",
+          "Calcul pas encore affiché : il vient dans le bandeau « Estimer le niveau de rentabilité du niveau supérieur », une fois ouvert et tes ouvrières lues.",
         texte:
           "Une ligne par niveau. <b>Ouvrières sacrifiées</b> : le prix de Communication avec les animaux. <b>Gain de capacité</b> : ce que chaque convoi portera en plus. En vert, <b>rentable</b> : monte-le. En rouge : les ouvrières qu'il te manque pour qu'il le devienne.",
       },
@@ -314,7 +322,7 @@ const TUTORIELS = {
         page: "membres",
         cible: ".o_allVue[data-vue='floods']",
         absent:
-          "Vue absente : pas de mouvements partagés dans le forum, ou case « Sans config alliance » cochée.",
+          "Vue absente : affichage « Floods et chasses en cours » décoché dans Préférences → Alliance, ou case « Sans config alliance » cochée.",
         texte:
           "Touche cette vue : pour chaque membre, son dernier mouvement partagé, la variation totale et son TdC final. Survole (ou touche) une ligne : l'info-bulle détaille ses chasses et floods à venir, dit s'il sera « à portée le … » et donne la colonne <b>Synchro</b>.",
       },
@@ -745,14 +753,18 @@ class Tutoriel {
     if (!etape.cible) return Tutoriel.placer();
     let essais = 0,
       numero = ++Tutoriel._numero,
+      // après l'attente, l'élément peut encore venir (forum ou site lent, menu du
+      // jeu ouvert sur téléphone) : on le cherche encore, plus lentement
       chercher = () => {
         if (numero != Tutoriel._numero) return;
         let cible = Tutoriel.trouver(etape);
-        if (cible) return Tutoriel._montrer(cible, etape);
-        let sinon = etape.sinon && etape.sinonSi && etape.sinonSi();
-        if (!sinon && ++essais < Tutoriel._sondes) setTimeout(chercher, MS_SONDE_CIBLE_TUTORIEL);
-        else if (etape.sinon)
-          Tutoriel._afficherEtape(parcours, i, {
+        if (cible && Tutoriel._montrer(cible, etape, numero)) return;
+        // sans `sinonSi`, la variante remplace l'étape quand l'élément ne vient pas
+        let sinon =
+          etape.sinon &&
+          (etape.sinonSi ? etape.sinonSi() : !cible && essais + 1 >= Tutoriel._sondes);
+        if (sinon)
+          return Tutoriel._afficherEtape(parcours, i, {
             ...etape,
             cible: undefined,
             proche: undefined,
@@ -760,7 +772,9 @@ class Tutoriel {
             sinonSi: undefined,
             ...etape.sinon,
           });
-        else Tutoriel._note(etape.absent || "Cet élément n'est pas affiché ici en ce moment.");
+        if (++essais < Tutoriel._sondes) return setTimeout(chercher, MS_SONDE_CIBLE_TUTORIEL);
+        if (!cible) Tutoriel._note(Tutoriel._absent(etape));
+        setTimeout(chercher, MS_SONDE_LENTE_TUTORIEL);
       };
     Tutoriel.placer();
     chercher();
@@ -805,12 +819,27 @@ class Tutoriel {
       bottom = Math.max(...rects.map((q) => q.bottom));
     return { left, top, right, bottom, width: right - left, height: bottom - top };
   }
-  static _montrer(cible, etape) {
+  /**
+   * Encadre l'élément (défilé jusqu'à lui une seule fois par étape).
+   *
+   * @static
+   * @method _montrer
+   * @param {Element} cible
+   * @param {any} etape
+   * @param {Number} numero affichage de l'étape
+   * @return {Boolean} faux : élément hors de l'écran
+   */
+  static _montrer(cible, etape, numero) {
     Tutoriel._cible = cible;
     let r = Tutoriel.emprise(cible),
       dehors = (r) =>
         r.bottom <= 0 || r.top >= window.innerHeight || r.right <= 0 || r.left >= window.innerWidth;
-    if ((dehors(r) || r.top < 0 || r.bottom > window.innerHeight) && cible.scrollIntoView) {
+    if (
+      Tutoriel._defile != numero &&
+      (dehors(r) || r.top < 0 || r.bottom > window.innerHeight) &&
+      cible.scrollIntoView
+    ) {
+      Tutoriel._defile = numero;
       cible.scrollIntoView({
         block: r.height > window.innerHeight ? "start" : "center",
         behavior: "instant",
@@ -823,12 +852,14 @@ class Tutoriel {
       Tutoriel._note(
         etape.telephone
           ? "Sur téléphone, cette boîte est dans le menu du jeu : touche sa première icône, en haut à gauche."
-          : etape.absent || "Cet élément n'est pas affiché ici en ce moment.",
+          : Tutoriel._absent(etape),
       );
-      return;
+      return false;
     }
+    $("#o_tutoBulle .o_tutoNote:not(.o_tutoBravo)").hide();
     Tutoriel.placer();
     Tutoriel._attendre(etape, cible);
+    return true;
   }
   /**
    * Attend que le joueur fasse l'action montrée (`fait`, `clic`) : écoute la
@@ -909,8 +940,15 @@ class Tutoriel {
     Tutoriel._verifier = null;
   }
   static _note(texte) {
-    $("#o_tutoBulle .o_tutoNote").text(texte).show();
+    let $note = $("#o_tutoBulle .o_tutoNote");
+    if ($note.is(":visible") && $note.text() == texte) return;
+    $note.text(texte).show();
     Tutoriel.placer();
+  }
+  /** Texte d'un élément pas (encore) affiché : sans en deviner la cause. */
+  static _absent(etape) {
+    let a = typeof etape.absent == "function" ? etape.absent() : etape.absent;
+    return a || "Pas encore affiché ici : il apparaîtra dès qu'il sera là.";
   }
   static _bulle(parcours, i, etape, action = "") {
     let bouton = typeof etape.action == "function" ? etape.action() : null,
@@ -1097,17 +1135,20 @@ class Tutoriel {
     return $("#o_convoisMembres tbody tr[data-pseudo]").length;
   }
   /**
-   * Récapitulatif affiché et lu (plus de « … » d'attente du site de suivi).
+   * Lecture du Récapitulatif, d'après sa ligne Total : « … » en lecture, « ? »
+   * site en erreur, « — » sans mot de passe, un nombre une fois lu.
    *
    * @static
-   * @method listeLue
-   * @return {Boolean}
+   * @method etatListe
+   * @return {String} "lue", "attente", "erreur", "code" ; "" sans Récapitulatif
    */
-  static listeLue() {
-    let $cases = $("#o_convoisMembres tbody td");
-    return (
-      !!$cases.length && !$cases.find("span.small").filter((i, e) => $(e).text() == "…").length
-    );
+  static etatListe() {
+    let $total = $("#o_convoisMembres .o_convoisTotalMontant");
+    if (!$total.length) return "";
+    let $p = $total.children("span.small");
+    if (!$p.length) return "lue";
+    let t = $p.text().trim();
+    return t == "…" ? "attente" : t == "?" ? "erreur" : "code";
   }
   static tri() {
     return $("#o_convoisMembres .o_triIcone").text();
@@ -1204,3 +1245,4 @@ Tutoriel._sens = 1;
 Tutoriel._sondes = SONDES_CIBLE_TUTORIEL;
 Tutoriel._attente = null;
 Tutoriel._verifier = null;
+Tutoriel._defile = -1;

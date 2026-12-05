@@ -165,6 +165,25 @@ describe("parcours", () => {
     });
   });
 
+  test("élément hors de l'écran (menu du jeu fermé sur téléphone) : note, puis encadré dès qu'il vient, défilé une fois", async () => {
+    lire(`document.body.innerHTML = "<div id='o_boiteExtension'></div>";
+      window.haut = -1000; window.defile = 0;
+      const boite = $("#o_boiteExtension")[0];
+      boite.getBoundingClientRect = () => ({ left: 10, top: haut, right: 210, bottom: haut + 100, width: 200, height: 100 });
+      boite.scrollIntoView = () => defile++;
+      Tutoriel._sondes = 1; Tutoriel.demarrer("base"); $("#o_tutoBulle .o_tutoSuivant").trigger("click")`);
+    expect(titre()).toBe("La boîte Extension OUAF");
+    expect(lire(`$("#o_tutoBulle .o_tutoNote").text()`)).toContain("première icône");
+    expect(lire(`Tutoriel._cible`)).toBeNull();
+    // le joueur ouvre le menu : la boîte entre dans l'écran
+    lire(`haut = 48`);
+    await new Promise((r) => setTimeout(r, lire(`MS_SONDE_LENTE_TUTORIEL`) + 50));
+    expect(lire(`Tutoriel._cible && Tutoriel._cible.id`)).toBe("o_boiteExtension");
+    expect(lire(`$("#o_tutoBulle .o_tutoNote").css("display")`)).toBe("none");
+    expect(lire(`defile`)).toBe(1);
+    lire(`Tutoriel._sondes = SONDES_CIBLE_TUTORIEL`);
+  });
+
   test("étape d'une autre page : ouverte au clic, jamais d'elle-même", () => {
     lire(`Tutoriel.demarrer("grenier")`);
     expect(lire(`ouvertes`)).toEqual(["/commerce.php"]);

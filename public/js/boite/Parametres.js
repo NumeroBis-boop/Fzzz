@@ -1041,8 +1041,10 @@ class BoiteParametre extends Boite {
       feuilleStats: "adresse du script du Google Sheet du relevé quotidien des stats membres",
       chefs:
         "pseudos des chefs : dans la vue « Stats membres » (menu Alliance), ils voient le pseudo de chaque joueur et son TdC ; les autres membres, les mêmes informations sans pseudo, sauf le leur",
-      chasseurs: "pseudos des chasseurs : rôle Chasseur par défaut",
+      chasseurs:
+        "pseudos des chasseurs : rôle Chasseur et réglage conseillé du lanceur de chasses (Ratio en Auto, pertes acceptées à 40 %) par défaut",
       greniers: "pseudos des greniers : rôle Grenier et réglages des greniers par défaut",
+      passeurs: "pseudos des passeurs : rôle Passeur par défaut",
       journal:
         "pseudos de ceux qui ont le journal de l'extension et les boutons qui rangent le forum",
     };

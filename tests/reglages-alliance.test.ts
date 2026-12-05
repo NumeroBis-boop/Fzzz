@@ -43,6 +43,7 @@ const MESSAGE = [
   "Chefs : Bravo, Echo",
   "Chasseurs : Alpha ; Charlie",
   "Greniers : Delta",
+  "Passeurs : Echo",
   "Journal : Alpha",
 ].join("<br/>");
 
@@ -64,6 +65,7 @@ describe("lecture du premier message", () => {
       chefs: ["Bravo", "Echo"],
       chasseurs: ["Alpha", "Charlie"],
       greniers: ["Delta"],
+      passeurs: ["Echo"],
       journal: ["Alpha"],
       lignes: [
         "siteConvois",
@@ -73,6 +75,7 @@ describe("lecture du premier message", () => {
         "chefs",
         "chasseurs",
         "greniers",
+        "passeurs",
         "journal",
       ],
       fichiers: [],
@@ -113,6 +116,7 @@ describe("lecture du premier message", () => {
       chefs: ["Alpha", "Charlie"],
       chasseurs: ["Alpha", "Delta"],
       greniers: ["Bravo", "Echo"],
+      passeurs: [],
       journal: ["Alpha"],
       lignes: [
         "siteConvois",
@@ -415,7 +419,7 @@ describe("ce qu'en montrent les Préférences", () => {
     lire(`heure += 3 * 60000`);
     const resume = lire<string>(`ReglagesAlliance.resume()`);
     expect(resume).toBe(
-      "Lus il y a 3 min : site de suivi des convois convois.example.org ; Google Sheet des RC renseigné (2 joueur(s) autorisé(s)) ; Google Sheet des stats membres renseigné ; 2 chef(s), 2 chasseur(s), 1 grenier(s), 1 au journal.",
+      "Lus il y a 3 min : site de suivi des convois convois.example.org ; Google Sheet des RC renseigné (2 joueur(s) autorisé(s)) ; Google Sheet des stats membres renseigné ; 2 chef(s), 2 chasseur(s), 1 grenier(s), 1 passeur(s), 1 au journal.",
     );
     expect(resume).not.toContain("script.google.com");
     lire(`localStorage.clear()`);
@@ -498,6 +502,34 @@ describe("greniers de la liste : rôle et réglages des greniers, une fois par n
     expect(ouvrir("Echo")).toEqual({ role: 0, cases: [false, false, false] });
     expect(lire(`localStorage.getItem("fzzz_profilGrenier")`)).toBeNull();
     expect(affichages().lanceurChasse).toBe(true);
+  });
+});
+
+describe("passeurs de la liste : rôle Passeur, une fois par navigateur", () => {
+  const ouvrir = (pseudo: string, enregistres: Record<string, unknown> | null = null) =>
+    lire<number>(`(() => {
+      localStorage.setItem("fzzz_reglagesAlliance", JSON.stringify({ lu: 0, section: true, sujet: true, reglages: { passeurs: ["Foxtrot", "Alpha"], chasseurs: ["Alpha"] } }));
+      localStorage.setItem("fzzz_reserveEnPlus", "1");
+      localStorage.setItem("fzzz_methodeDegressive", "1");
+      ${enregistres ? `localStorage.setItem("outiiil_parametre", ${JSON.stringify(JSON.stringify(enregistres))});` : ""}
+      return parseInt(new Joueur({ pseudo: ${JSON.stringify(pseudo)} }).getParametre().parametre.role.valeur);
+    })()`);
+
+  test("« Aucun » devient Passeur une fois ; le rôle choisi ensuite reste", () => {
+    lire(`localStorage.clear()`);
+    expect(ouvrir("foxtrot")).toBe(1);
+    expect(lire(`localStorage.getItem("fzzz_rolePasseurDefaut")`)).toBe("1");
+    expect(ouvrir("Foxtrot", { role: 0 })).toBe(0);
+  });
+
+  test("rôle déjà choisi gardé ; dans les listes Chasseurs et Passeurs : Chasseur ; hors liste : rien", () => {
+    lire(`localStorage.clear()`);
+    expect(ouvrir("Foxtrot", { role: 2 })).toBe(2);
+    lire(`localStorage.clear()`);
+    expect(ouvrir("Alpha")).toBe(3);
+    lire(`localStorage.clear()`);
+    expect(ouvrir("Golf")).toBe(0);
+    expect(lire(`localStorage.getItem("fzzz_rolePasseurDefaut")`)).toBeNull();
   });
 });
 

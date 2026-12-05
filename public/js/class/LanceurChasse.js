@@ -12,6 +12,14 @@
 const CLE_LANCEUR_CHASSE = "fzzz_lanceurChasse";
 
 /**
+ * Réglage conseillé aux joueurs de la ligne « Chasseurs » des réglages de
+ * l'alliance (règle du mainteneur, 05/12/2026) : Ratio en Auto, pertes
+ * acceptées fixées ; posé une fois par navigateur, le joueur peut le changer.
+ */
+const CLE_CHASSE_CONSEILLEE = "fzzz_reglageChasseConseille";
+const PERTES_CONSEILLEES = 40;
+
+/**
  * Info-bulle de l'XP prévue (SimulationChasse.tauxXp), dans un attribut entre
  * guillemets doubles.
  */
@@ -148,6 +156,7 @@ class LanceurChasse {
    * @method reglages
    */
   static reglages() {
+    LanceurChasse.conseiller();
     let r = {};
     try {
       r = JSON.parse(localStorage.getItem(CLE_LANCEUR_CHASSE)) || {};
@@ -166,6 +175,27 @@ class LanceurChasse {
       reequilibrer: r.reequilibrer == null ? true : !!r.reequilibrer,
       jsn: r.jsn > 0 ? r.jsn : 0,
     };
+  }
+  /**
+   * Pose une fois par navigateur le réglage conseillé (CLE_CHASSE_CONSEILLEE)
+   * pour un joueur de la liste « Chasseurs », par-dessus ses réglages mémorisés.
+   *
+   * @static
+   * @method conseiller
+   */
+  static conseiller() {
+    try {
+      if (localStorage.getItem(CLE_CHASSE_CONSEILLEE)) return;
+      if (typeof monProfil == "undefined" || !monProfil) return;
+      if (!Joueur.chasseurParDefaut(monProfil.pseudo)) return;
+      let r = JSON.parse(localStorage.getItem(CLE_LANCEUR_CHASSE) || "null") || {};
+      r.auto = { ...r.auto, ratio: true, budget: false };
+      r.budget = PERTES_CONSEILLEES;
+      localStorage.setItem(CLE_LANCEUR_CHASSE, JSON.stringify(r));
+      localStorage.setItem(CLE_CHASSE_CONSEILLEE, "1");
+    } catch (e) {
+      /* stockage indisponible ou réglages illisibles : rien n'est posé */
+    }
   }
   set reglagesLanceur(r) {
     try {

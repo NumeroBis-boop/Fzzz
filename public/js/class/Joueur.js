@@ -29,6 +29,7 @@ const REPARTITION_MELANGEE = 1;
 const CLE_MARQUES_RECOCHEES = "fzzz_marquesSansReceptionRecochees";
 const ROLE_CHASSEUR = 3;
 const ROLE_GRENIER = 2;
+const ROLE_PASSEUR = 1;
 // retard au hasard de l'heure de mes chasses et floods partagés
 // (PartageChasses.decaler) : 0 pour tout le monde (règle du mainteneur,
 // 21/11/2026) ; les chasses y sont remises tant que le joueur n'a pas réglé
@@ -38,6 +39,8 @@ const DECALAGE_DEFAUT = 0;
 const CLE_DECALAGE_CHASSES_CHOISI = "fzzz_decalageChassesChoisi";
 // rôle Chasseur posé une fois par navigateur (liste « Chasseurs » des réglages de l'alliance)
 const CLE_ROLE_CHASSEUR_DEFAUT = "fzzz_roleChasseurDefaut";
+// rôle Passeur posé une fois par navigateur (liste « Passeurs » des réglages de l'alliance)
+const CLE_ROLE_PASSEUR_DEFAUT = "fzzz_rolePasseurDefaut";
 // réglages des greniers (liste « Greniers » des réglages de l'alliance), posés
 // une fois par navigateur : tout coché sauf ces affichages (règle du mainteneur,
 // 18/11/2026) ; une case déjà réglée par le joueur garde son choix
@@ -741,6 +744,14 @@ class Joueur {
         }
         localStorage.setItem(CLE_PROFIL_GRENIER, "1");
       }
+      // passeur de la liste : rôle Passeur depuis « Aucun », une fois par navigateur
+      if (!localStorage.getItem(CLE_ROLE_PASSEUR_DEFAUT) && Joueur.passeurParDefaut(this.pseudo)) {
+        if (!parseInt(this._parametre["role"].valeur)) {
+          this._parametre["role"].valeur = ROLE_PASSEUR;
+          localStorage.setItem("outiiil_parametre", JSON.stringify(this._parametre));
+        }
+        localStorage.setItem(CLE_ROLE_PASSEUR_DEFAUT, "1");
+      }
       if (!localStorage.getItem(CLE_DECALAGE_CHASSES_CHOISI))
         this._parametre["decalageChasses"].valeur = DECALAGE_DEFAUT;
     } catch (e) {
@@ -782,6 +793,15 @@ class Joueur {
    */
   static grenierParDefaut(pseudo) {
     return ReglagesAlliance.contient("greniers", pseudo);
+  }
+  /**
+   * @static
+   * @method passeurParDefaut
+   * @param {String} pseudo
+   * @return {Boolean} joueur de la liste « Passeurs » des réglages de l'alliance, casse ignorée
+   */
+  static passeurParDefaut(pseudo) {
+    return ReglagesAlliance.contient("passeurs", pseudo);
   }
   /**
    *

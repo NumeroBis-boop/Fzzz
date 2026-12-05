@@ -19,6 +19,7 @@ const REGLAGES_ALLIANCE = {
   chefs: { nom: "Chefs", type: "liste" },
   chasseurs: { nom: "Chasseurs", type: "liste" },
   greniers: { nom: "Greniers", type: "liste" },
+  passeurs: { nom: "Passeurs", type: "liste" },
   journal: { nom: "Journal", type: "liste" },
 };
 // lecture gardée relue au plus une fois par heure, à l'ouverture d'une page
@@ -31,7 +32,7 @@ class ReglagesAlliance {
   /**
    * @static
    * @method vides
-   * @return {{siteConvois: String, feuilleRc: String, autorisesRc: Array<String>, feuilleStats: String, chefs: Array<String>, chasseurs: Array<String>, greniers: Array<String>, journal: Array<String>, lignes: Array<String>, fichiers: Array<String>}}
+   * @return {{siteConvois: String, feuilleRc: String, autorisesRc: Array<String>, feuilleStats: String, chefs: Array<String>, chasseurs: Array<String>, greniers: Array<String>, passeurs: Array<String>, journal: Array<String>, lignes: Array<String>, fichiers: Array<String>}}
    *   fichiers : lignes de Google Sheet qui donnent l'adresse du fichier au lieu de celle de son script
    */
   static vides() {
@@ -43,6 +44,7 @@ class ReglagesAlliance {
       chefs: [],
       chasseurs: [],
       greniers: [],
+      passeurs: [],
       journal: [],
       lignes: [],
       fichiers: [],
@@ -296,7 +298,7 @@ class ReglagesAlliance {
   /**
    * @static
    * @method contient
-   * @param {"chasseurs"|"greniers"|"journal"|"autorisesRc"|"chefs"} cle
+   * @param {"chasseurs"|"greniers"|"passeurs"|"journal"|"autorisesRc"|"chefs"} cle
    * @param {String} pseudo
    * @return {Boolean} pseudo dans cette liste de la dernière lecture, casse ignorée
    */
@@ -372,7 +374,7 @@ class ReglagesAlliance {
           : ReglagesAlliance.fichier(cle)
             ? "à corriger : adresse du fichier au lieu de celle de son script (…/exec)"
             : "absent";
-    return `Lus ${quand} : site de suivi des convois ${r.siteConvois ? r.siteConvois.replace(/^https?:\/\//, "").replace(/\/.*$/, "") : "absent"} ; Google Sheet des RC ${feuille("feuilleRc")} (${liste(r.autorisesRc)} joueur(s) autorisé(s)) ; Google Sheet des stats membres ${feuille("feuilleStats")} ; ${liste(r.chefs)} chef(s), ${liste(r.chasseurs)} chasseur(s), ${liste(r.greniers)} grenier(s), ${liste(r.journal)} au journal.`;
+    return `Lus ${quand} : site de suivi des convois ${r.siteConvois ? r.siteConvois.replace(/^https?:\/\//, "").replace(/\/.*$/, "") : "absent"} ; Google Sheet des RC ${feuille("feuilleRc")} (${liste(r.autorisesRc)} joueur(s) autorisé(s)) ; Google Sheet des stats membres ${feuille("feuilleStats")} ; ${liste(r.chefs)} chef(s), ${liste(r.chasseurs)} chasseur(s), ${liste(r.greniers)} grenier(s), ${liste(r.passeurs)} passeur(s), ${liste(r.journal)} au journal.`;
   }
   /**
    * Relit les réglages à l'ouverture d'une page, au plus une fois par heure

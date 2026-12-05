@@ -12,6 +12,7 @@ const page = creerPage(
     "js/class/Armee.js",
     "js/class/UnitesGardees.js",
     "js/boite/Boite.js",
+    "js/class/Tutoriel.js",
     "js/boite/Parametres.js",
   ],
   `var METHODE_FLOOD = ["Standard", "Optimisée", "Uniforme", "Dégressive"],

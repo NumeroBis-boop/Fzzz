@@ -1198,6 +1198,7 @@ describe("Préférences → Partage de données", () => {
       "js/class/ExportRapports.js",
       "js/class/ExportAuto.js",
       "js/boite/Boite.js",
+      "js/class/Tutoriel.js",
       "js/boite/Parametres.js",
     ],
     `var METHODE_FLOOD = [], AFFECTATION_RESSOURCE = [], RATIO_RECOLTE = {};

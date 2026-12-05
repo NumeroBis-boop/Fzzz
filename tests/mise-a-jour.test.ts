@@ -12,6 +12,7 @@ const page = creerPage(
     "js/class/MiseAJour.js",
     "js/boite/Boite.js",
     "js/boite/Dock.js",
+    "js/class/Tutoriel.js",
     "js/boite/Parametres.js",
   ],
   `var VERSION = "1.85.1", NOM_EXTENSION = "Extension OUAF";

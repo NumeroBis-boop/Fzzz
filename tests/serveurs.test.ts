@@ -311,7 +311,13 @@ describe("site de suivi des convois : celui des réglages, accepté par le joueu
 
   test("Préférences → Convois : sans site, une phrase qui renvoie aux réglages de l'alliance", () => {
     const p = creerPage(
-      ["js/class/Utils.js", "js/class/OuafSuivi.js", "js/boite/Boite.js", "js/boite/Parametres.js"],
+      [
+        "js/class/Utils.js",
+        "js/class/OuafSuivi.js",
+        "js/boite/Boite.js",
+        "js/class/Tutoriel.js",
+        "js/boite/Parametres.js",
+      ],
       "",
       S1,
     );

@@ -560,6 +560,14 @@ class BoiteParametre extends Boite {
         )}
       </form>
       ${this.section(
+        "Tutoriel",
+        `<p id='o_tutoParcours' class='left o_reglage'>${Tutoriel.boutons()}</p>
+        ${this.aide(
+          "Une visite guidée des outils de l'extension : les bases, puis un parcours par rôle (le tien en bleu, ✓ quand tu l'as fini).",
+          "Le tutoriel encadre un élément de la page et l'explique, étape par étape. Il ne clique sur rien et n'envoie rien au jeu : « Suivant » ouvre seulement la page de l'étape suivante. Il est proposé une fois ; « Quitter » ou la touche Échap l'arrête.",
+        )}`,
+      )}
+      ${this.section(
         `Mise à jour (v${VERSION})`,
         `<p class='left o_reglage'><button type='button' id='o_majFzzz' class='o_button f_success'>Mettre à jour l'extension</button></p>
         <p id='o_majFzzzEtat' class='left small'></p>`,
@@ -573,6 +581,7 @@ class BoiteParametre extends Boite {
           `Le journal garde, dans ce navigateur et pour ce serveur, les 200 dernières notes de l'extension : notifications, erreurs, étapes des lectures et des envois. Les adresses des fichiers Google et les mots de passe y sont masqués. Les jours où il contient une erreur, il est aussi envoyé une fois au Google Sheet des stats membres de l'alliance (${this.lienOnglet("Partage", "onglet Partage de données")}).`,
         )}`,
       )}`);
+    Tutoriel.brancher();
     $("#o_majFzzz").on("click", (e) => {
       e.preventDefault();
       BoiteParametre.mettreAJour($(e.currentTarget), $("#o_majFzzzEtat"));

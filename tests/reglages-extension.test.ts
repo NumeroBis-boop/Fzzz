@@ -23,6 +23,7 @@ const page = creerPage(
     "js/class/EnvoiJournal.js",
     "js/class/ExportAuto.js",
     "js/boite/Boite.js",
+    "js/class/Tutoriel.js",
     "js/boite/Parametres.js",
     "js/class/EnvoiReglages.js",
   ],

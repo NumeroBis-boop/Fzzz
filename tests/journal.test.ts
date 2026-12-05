@@ -98,7 +98,12 @@ describe("boîte réservée aux joueurs de la ligne « Journal » des réglages 
   });
 
   test("boîte toujours affichée pour son joueur : pas de case dans les Préférences (liste du mainteneur)", () => {
-    const p = creerPage(["js/class/Utils.js", "js/boite/Boite.js", "js/boite/Parametres.js"]);
+    const p = creerPage([
+      "js/class/Utils.js",
+      "js/boite/Boite.js",
+      "js/class/Tutoriel.js",
+      "js/boite/Parametres.js",
+    ]);
     p.lire(`document.body.innerHTML = '<span id="pseudo">DoggyBag</span>'`);
     const toutes = p.lire<string>(
       `ONGLETS_PARAMETRE.map((o) => BoiteParametre.prototype.cases.call(BoiteParametre.prototype, o.id)).join("")`,

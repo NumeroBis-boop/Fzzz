@@ -640,11 +640,13 @@ const DATEPICKER_OPTION = {
 
         // Nouveautés au premier chargement après une mise à jour
         const LAST_SEEN_VERSION_KEY = "outiiil_lastSeenVersion";
-        let versionVue = localStorage.getItem(LAST_SEEN_VERSION_KEY);
+        let versionVue = localStorage.getItem(LAST_SEEN_VERSION_KEY),
+          nouveautesAffichees = false;
         if (versionVue !== VERSION) {
           // vue dès l'affichage : la notification ne revient pas à chaque page
           localStorage.setItem(LAST_SEEN_VERSION_KEY, VERSION);
-          if (Utils.affichage("nouveautes"))
+          nouveautesAffichees = Utils.affichage("nouveautes");
+          if (nouveautesAffichees)
             $.toast({
               heading: `${NOM_EXTENSION} mise à jour`,
               text: Nouveautes.html(versionVue, VERSION),
@@ -847,6 +849,14 @@ const DATEPICKER_OPTION = {
             text: `${NOM_EXTENSION} : une erreur a empêché certains outils de s'afficher sur cette page.`,
           });
         }
+        // tutoriel : reprise du parcours en cours, ou proposition une fois par joueur
+        // (après la notification des nouveautés, à une autre page)
+        if (!origineGenerale)
+          try {
+            Tutoriel.lancer({ nouveautes: nouveautesAffichees });
+          } catch (e) {
+            console.error("Fzzz : tutoriel", e);
+          }
         // partages et retraits de floods laissés en suspens par une page quittée trop tôt
         try {
           PartageChasses.reprendre();

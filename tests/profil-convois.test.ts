@@ -532,6 +532,7 @@ describe("Préférences → Convois", () => {
         "js/class/EnvoiJournal.js",
         "js/class/ProfilConvois.js",
         "js/boite/Boite.js",
+        "js/class/Tutoriel.js",
         "js/boite/Parametres.js",
         "js/content.js",
       ],

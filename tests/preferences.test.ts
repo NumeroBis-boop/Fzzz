@@ -27,6 +27,7 @@ const page = creerPage(
     "js/class/ExportRapports.js",
     "js/class/ExportAuto.js",
     "js/boite/Boite.js",
+    "js/class/Tutoriel.js",
     "js/boite/Parametres.js",
   ],
   `var METHODE_FLOOD = ["Standard", "Optimisée", "Uniforme", "Dégressive"], AFFECTATION_RESSOURCE = [], RATIO_RECOLTE = {};

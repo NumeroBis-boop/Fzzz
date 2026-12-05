@@ -492,9 +492,9 @@ class AttaqueLancee {
   }
   /**
    * Liste du jeu (pages Armée et d'attaque) : date et heure de retour de chaque attaque,
-   * celles de son arrivée (les survivantes sont alors de nouveau en garnison) :
-   * Compte+, sous « Arrivée à … » du détail ; sans Compte+, sous la ligne, qui
-   * n'a qu'un compte à rebours.
+   * celles de son arrivée (les survivantes sont alors de nouveau en garnison), sous
+   * la ligne quand le jeu n'en donne que le compte à rebours (sans Compte+) ; le
+   * détail du Compte+ écrit déjà « Arrivée … à HHhMM », la même heure.
    *
    * @static
    * @method afficherRetours
@@ -511,6 +511,7 @@ class AttaqueLancee {
         if (!fin) return;
         let detail = fin.nextSibling;
         if (detail && detail.nodeType == 1 && detail.nodeName == "SMALL") {
+          if (AttaqueLancee.ARRIVEE_COMPTE_PLUS.test($(detail).text())) return;
           let $em = $(detail).find("em").last();
           ($em.length ? $em : $(detail)).append(
             `<br/><span class="o_retourAttaque">${texte}</span>`,
@@ -540,6 +541,10 @@ class AttaqueLancee {
         );
     });
     return listeAttaque;
+  }
+  /** « Arrivée à 23h30 », « Arrivée demain à 03h18 » du détail Compte+ d'une attaque. */
+  static get ARRIVEE_COMPTE_PLUS() {
+    return /Arriv[ée]e\b[^\n]*?\d{1,2}\s*h\s*\d{2}/i;
   }
   static get ENTETE() {
     return `<thead><tr><th>#</th><th>Arrivée</th><th>Lanceur → cible</th><th>Unités</th><th title="Lieu attaqué ; au dôme et en loge, le TdC est pris comme au terrain de chasse">Lieu</th><th title="Chasse : TdC conquis. Flood : estimé à l'impact, au plus 20 % du TdC de la cible à ce moment, rien hors de portée, d'après les TdC actuels et les mouvements en cours">Variation</th><th title="Mon TdC après ce mouvement">TdC après</th><th></th></tr></thead>`;

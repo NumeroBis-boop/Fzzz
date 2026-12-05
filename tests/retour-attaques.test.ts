@@ -6,9 +6,10 @@ import { creerPage } from "./harnais";
  * attaque (demande du mainteneur, 21/11/2026, toujours affichées ; page
  * d'attaque signalée par un joueur le même jour : rien après un lancement). Les
  * survivantes sont de nouveau en garnison à l'arrivée de l'attaque (modèle de
- * TroupesDehors) : le retour est l'arrivée, datée. Compte+ : sous « Arrivée à
- * … » du détail (ligne relevée sur la page enregistrée du mainteneur) ; sans
- * Compte+ : sous la ligne, qui n'a qu'un compte à rebours. Joueurs inventés.
+ * TroupesDehors) : le retour est l'arrivée, datée. Sans Compte+ : sous la ligne,
+ * qui n'a qu'un compte à rebours. Compte+ : rien, son détail donne déjà
+ * « Arrivée à … », la même heure (doublon signalé par des joueurs le 05/12/2026).
+ * Joueurs inventés.
  */
 const page = creerPage(
   [
@@ -44,13 +45,24 @@ const afficher = (html: string) =>
   })()`);
 
 describe("retour des attaques sur la liste du jeu", () => {
-  test("Compte+ : sous « Arrivée à … », avec la date", () => {
-    const r = afficher(
-      `<h3>Attaque(s) en cours</h3>${ligne(7, 1800, true)}${ligne(8, 7200, true)}`,
+  test("Compte+ : rien, le détail du jeu donne déjà l'heure d'arrivée", () => {
+    const html = `<h3>Attaque(s) en cours</h3>${ligne(7, 1800, true)}${ligne(8, 7200, true)}`;
+    const r = afficher(html);
+    expect(r.retours).toEqual([]);
+    expect(r.texte).toContain("Arrivée à 23h30- Vous allez attaquer");
+    // « Arrivée demain à 03h18 » (capture d'un joueur, 05/12/2026)
+    const demain = afficher(
+      `<h3>Attaque(s) en cours</h3>${ligne(7, 15480, true).replace("Arrivée à", "Arrivée demain à")}`,
     );
-    expect(r.retours).toEqual(["Retour le 21 nov. à 23h30", "Retour le 22 nov. à 01h00"]);
-    // .text() ne met rien pour un saut de ligne
-    expect(r.texte).toContain("Arrivée à 23h30Retour le 21 nov. à 23h30- Vous allez attaquer");
+    expect(demain.retours).toEqual([]);
+  });
+
+  test("détail sans heure d'arrivée : le retour y est ajouté", () => {
+    const r = afficher(
+      `<h3>Attaque(s) en cours</h3>${ligne(7, 1800, true).replace(/<br \/> Arrivée à \d+h\d+/, "")}`,
+    );
+    expect(r.retours).toEqual(["Retour le 21 nov. à 23h30"]);
+    expect(r.texte).toContain("1 Jeune Soldate Naine.Retour le 21 nov. à 23h30");
   });
 
   test("sans Compte+ : sous la ligne du compte à rebours", () => {
@@ -99,11 +111,17 @@ describe("retour des attaques sur la page d'attaque", () => {
     expect(r).toEqual(["Retour le 22 nov. à 00h00"]);
   });
 
-  test("Compte+ : lignes séparées par deux sauts de ligne, comme la page du jeu", () => {
+  test("lignes séparées par deux sauts de ligne, comme la page du jeu", () => {
     const r = afficher(
-      `<h3>Attaque(s) en cours</h3>${ligne(7, 1800, true)}<br />${ligne(8, 1830, true)}<br />`,
+      `<h3>Attaque(s) en cours</h3>${ligne(7, 1800, false)}<br />${ligne(8, 1830, false)}<br />`,
     );
     expect(r.retours).toEqual(["Retour le 21 nov. à 23h30", "Retour le 21 nov. à 23h30"]);
-    expect(r.texte).toContain("Arrivée à 23h30Retour le 21 nov. à 23h30- Vous allez attaquer");
+    expect(r.texte).toMatch(
+      /Cible7.*AnnulerRetour le 21 nov\. à 23h30- Vous allez attaquer.*Cible8/,
+    );
+    const cp = afficher(
+      `<h3>Attaque(s) en cours</h3>${ligne(7, 1800, true)}<br />${ligne(8, 1830, true)}<br />`,
+    );
+    expect(cp.retours).toEqual([]);
   });
 });

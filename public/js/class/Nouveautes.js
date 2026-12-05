@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.167.1",
+    notes: [
+      "Pages Armée et d'attaque : la ligne « Retour le » sous chaque attaque n'est plus ajoutée avec le Compte+, dont le détail donne déjà l'heure d'arrivée, qui est celle du retour. Sans Compte+, elle reste.",
+    ],
+  },
+  {
     version: "1.167.0",
     notes: [
       "Tutoriel : une visite guidée des outils de l'extension, les bases puis un parcours par rôle (Grenier, Passeur, Chasseur), proposée une fois et toujours disponible dans Préférences → Général → Tutoriel. Les chasseurs de la liste de l'alliance reçoivent une fois le réglage conseillé du lanceur (Ratio en Auto, pertes acceptées à 40 %), et une ligne « Passeurs » rejoint les réglages de l'alliance.",

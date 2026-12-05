@@ -53,6 +53,32 @@ describe("ouverture le dimanche 6 décembre à 16h (demande du mainteneur, 05/12
     expect(lire(`Tutoriel.etat().proposeLe`)).toBe(lire(`ACTIVATION`));
   });
 
+  test("avant, ouvert aux joueurs de la ligne « Journal » des réglages de l'alliance, sans reproposition ensuite", () => {
+    lire(`heure = ACTIVATION - 86400000; window.liste = { journal: ["ALPHA"] };
+      window.contientVrai = ReglagesAlliance.contient;
+      ReglagesAlliance.contient = (cle, p) => (liste[cle] || []).some((j) => j.toLowerCase() == p)`);
+    try {
+      expect(lire(`Tutoriel.actif()`)).toBe(true);
+      lire(`Tutoriel.lancer()`);
+      expect(lire(`toasts.length`)).toBe(1);
+      lire(`Tutoriel.demarrer("base")`);
+      expect(titre()).toBe(etapes("base")[0].titre);
+      lire(`Tutoriel.fermer(); Tutoriel.lancer()`);
+      expect(titre()).toBe(etapes("base")[0].titre);
+      // un autre joueur du même navigateur, hors de la liste : fermé
+      lire(`Tutoriel.fermer(); monProfil.pseudo = "Bravo"`);
+      expect(lire(`Tutoriel.actif()`)).toBe(false);
+      lire(`Tutoriel.lancer()`);
+      expect(lire(`toasts.length`)).toBe(1);
+      // à l'ouverture, pas de seconde proposition ; le parcours reprend
+      lire(`monProfil.pseudo = "Alpha"; heure = ACTIVATION + 60000; Tutoriel.lancer()`);
+      expect(lire(`toasts.length`)).toBe(1);
+      expect(titre()).toBe(etapes("base")[0].titre);
+    } finally {
+      lire(`ReglagesAlliance.contient = contientVrai`);
+    }
+  });
+
   test("sans horloge du serveur : fermé", () => {
     const sans = creerPage(
       ["js/class/Utils.js", "js/class/Tutoriel.js"],
@@ -67,7 +93,7 @@ describe("ouverture le dimanche 6 décembre à 16h (demande du mainteneur, 05/12
     );
     expect(lire(`Tutoriel.etat()`)).toEqual({
       propose: false,
-      proposeLe: 0,
+      proposeLe: null,
       termines: ["base"],
       parcours: null,
       etape: 0,

@@ -8,9 +8,9 @@
 const CLE_TUTORIEL = "fzzz_tutoriel";
 /**
  * Ouverture aux joueurs : dimanche 6 décembre 2026, 16h à Paris, à l'horloge du
- * serveur (demande du mainteneur, 05/12/2026). Une proposition plus ancienne,
- * montrée par les versions 1.167 à 1.169.0, ne compte pas : le tutoriel est
- * proposé une fois à partir de cette heure.
+ * serveur ; avant, seulement pour ceux de la ligne « Journal » des réglages de
+ * l'alliance (demandes du mainteneur, 05/12/2026). Une proposition des versions
+ * 1.167 à 1.169.0 ne compte pas : le tutoriel est reproposé une fois.
  */
 const ACTIVATION_TUTORIEL = Date.UTC(2026, 11, 6, 15, 0, 0);
 /** Attente d'un élément affiché après des lectures (Récapitulatif, Multi-flood…). */
@@ -445,14 +445,19 @@ class Tutoriel {
     });
   }
   /**
-   * Le tutoriel est ouvert aux joueurs (ACTIVATION_TUTORIEL passée).
+   * Le tutoriel est ouvert à ce joueur : ACTIVATION_TUTORIEL passée, ou joueur
+   * de la ligne « Journal » des réglages de l'alliance.
    *
    * @static
    * @method actif
    * @return {Boolean}
    */
   static actif() {
-    return typeof Horloge != "undefined" && Horloge.maintenant() >= ACTIVATION_TUTORIEL;
+    return (
+      typeof Horloge != "undefined" &&
+      (Horloge.maintenant() >= ACTIVATION_TUTORIEL ||
+        (typeof Journal != "undefined" && Journal.pourCeJoueur(Tutoriel._cle())))
+    );
   }
   /**
    * Boutons des parcours, pour Préférences → Général (✓ : parcours terminé ;
@@ -1138,18 +1143,18 @@ class Tutoriel {
   /**
    * État du joueur : `propose` (notification déjà montrée, `proposeLe` à
    * l'horloge du serveur), `termines`, `parcours` en cours et son `etape`.
-   * Proposition et parcours d'avant l'ouverture (sans `proposeLe`) oubliés.
+   * Proposition et parcours des versions 1.167 à 1.169.0 (sans `proposeLe`) oubliés.
    *
    * @static
    * @method etat
-   * @return {{propose: Boolean, proposeLe: Number, termines: Array<String>, parcours: String|null, etape: Number}}
+   * @return {{propose: Boolean, proposeLe: Number|null, termines: Array<String>, parcours: String|null, etape: Number}}
    */
   static etat() {
     let t = Utils.lireStockage(CLE_TUTORIEL, {})[Tutoriel._cle()] || {},
-      ouvert = Number.isFinite(t.proposeLe) && t.proposeLe >= ACTIVATION_TUTORIEL;
+      ouvert = Number.isFinite(t.proposeLe) && t.proposeLe > 0;
     return {
       propose: ouvert && !!t.propose,
-      proposeLe: ouvert ? t.proposeLe : 0,
+      proposeLe: ouvert ? t.proposeLe : null,
       termines: Array.isArray(t.termines) ? t.termines.filter((id) => TUTORIELS[id]) : [],
       parcours: ouvert && TUTORIELS[t.parcours] ? t.parcours : null,
       etape: ouvert && Number.isInteger(t.etape) && t.etape >= 0 ? t.etape : 0,

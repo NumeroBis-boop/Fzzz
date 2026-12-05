@@ -67,6 +67,7 @@ describe("lecture du premier message", () => {
       greniers: ["Delta"],
       passeurs: ["Echo"],
       journal: ["Alpha"],
+      convoiEssai: [],
       lignes: [
         "siteConvois",
         "feuilleRc",
@@ -118,6 +119,7 @@ describe("lecture du premier message", () => {
       greniers: ["Bravo", "Echo"],
       passeurs: [],
       journal: ["Alpha"],
+      convoiEssai: [],
       lignes: [
         "siteConvois",
         "feuilleRc",
@@ -502,6 +504,20 @@ describe("greniers de la liste : rôle et réglages des greniers, une fois par n
     expect(ouvrir("Echo")).toEqual({ role: 0, cases: [false, false, false] });
     expect(lire(`localStorage.getItem("fzzz_profilGrenier")`)).toBeNull();
     expect(affichages().lanceurChasse).toBe(true);
+  });
+});
+
+describe("destinataire du convoi d'essai du tutoriel Grenier", () => {
+  beforeEach(() => lire(`PartageChasses._html = (d) => d`));
+
+  test("ligne lue comme une liste ; le tutoriel prend son premier pseudo", () => {
+    const r = reglages(
+      `<div class="messageForum">Greniers : Delta<br/>Destinataire du convoi d'essai : Foxtrot, Golf</div>`,
+    );
+    expect(r.convoiEssai).toEqual(["Foxtrot", "Golf"]);
+    expect(r.lignes).toEqual(["greniers", "convoiEssai"]);
+    // sans la ligne : vide, pas de convoi d'essai proposé
+    expect(reglages(`<div class="messageForum">Greniers : Delta</div>`).convoiEssai).toEqual([]);
   });
 });
 

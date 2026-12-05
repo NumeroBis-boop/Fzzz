@@ -178,6 +178,11 @@ describe("parcours", () => {
 
   test("page décochée dans Préférences → Pages : ses étapes sont passées", () => {
     lire(`localStorage.setItem("fzzz_origine_Convois", "1")`);
+    // page Convois décochée : le parcours Grenier va droit au conseil de l'étable (Construction)
+    const grenier = etapes("grenier");
+    const etable = grenier.findIndex((e) => e.page == "construction");
+    expect(lire(`Tutoriel.etapePossible("grenier", 0, 1)`)).toBe(etable);
+    lire(`localStorage.setItem("fzzz_origine_Laboratoire", "1")`);
     expect(lire(`Tutoriel.etapePossible("grenier", 0, 1)`)).toBe(-1);
     lire(`Tutoriel.demarrer("grenier")`);
     expect(lire(`ouvertes`)).toEqual([]);

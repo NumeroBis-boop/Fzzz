@@ -4369,6 +4369,11 @@ html:not(.o_desactivee):not(.o_originePage)
   font-style: italic;
   color: #8a4b08;
 }
+#o_tutoBulle .o_tutoNote.o_tutoBravo {
+  font-style: normal;
+  font-weight: bold;
+  color: #1e7b34;
+}
 #o_tutoBulle .o_tutoAutres,
 #o_tutoBulle .o_tutoBoutons {
   display: flex;

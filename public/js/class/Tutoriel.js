@@ -1,8 +1,9 @@
 /**
  * Tutoriel : parcours guidés des outils de l'extension, un de base et un par
- * rôle (demande du mainteneur, 05/12/2026). Il montre et explique seulement :
- * aucun clic ni envoi au jeu à la place du joueur, aucune requête (règles s5) ;
- * une étape d'une autre page s'ouvre au clic du joueur sur « Suivant ».
+ * rôle (demande du mainteneur, 05/12/2026). Il montre et explique : aucun clic
+ * ni envoi au jeu à la place du joueur, aucune requête (règles s5) ; au plus,
+ * au clic du joueur, il remplit le formulaire de convoi comme un montant du
+ * Récapitulatif. Une étape d'une autre page s'ouvre au clic sur « Suivant ».
  */
 const CLE_TUTORIEL = "fzzz_tutoriel";
 /** Attente d'un élément affiché après des lectures (Récapitulatif, Multi-flood…). */
@@ -12,6 +13,8 @@ const MS_SONDE_CIBLE_TUTORIEL = 250;
 const LARGEUR_PANNEAU_TUTORIEL = 656;
 /** Écart entre l'élément montré et son cadre, en px. */
 const MARGE_CADRE_TUTORIEL = 4;
+/** Message « ✓ … » montré avant de passer seul à l'étape suivante. */
+const MS_BRAVO_TUTORIEL = 1200;
 
 const PAGES_TUTORIEL = {
   convois: {
@@ -36,6 +39,12 @@ const PAGES_TUTORIEL = {
       Utils.requete(l.search) == "" &&
       l.hash == "#multiflood",
   },
+  construction: {
+    nom: "Construction",
+    adresse: "/construction.php",
+    groupe: "Laboratoire",
+    est: (l) => /^\/construction\.php$/i.test(l.pathname),
+  },
   ressources: {
     nom: "Ressources",
     adresse: "/Ressources.php",
@@ -45,13 +54,21 @@ const PAGES_TUTORIEL = {
 };
 
 /**
- * Parcours. Une étape : `titre`, `texte` (HTML), et au besoin `page` (clé de
- * PAGES_TUTORIEL ; sans : la page où l'on est), `cible` (sélecteurs essayés
- * dans l'ordre, le premier élément visible est encadré), `proche` (encadrer
- * son ancêtre le plus proche), `prefs` (onglet des Préférences à ouvrir),
- * `absent` (texte quand l'élément n'est pas affiché), `telephone` (élément de
- * la colonne de gauche, cachée par le jeu sur téléphone), `parcours` (boutons
- * vers d'autres parcours).
+ * Parcours. Une étape : `titre`, `texte` (HTML, ou fonction qui le rend), et
+ * au besoin `page` (clé de PAGES_TUTORIEL ; sans : la page où l'on est),
+ * `cible` (sélecteurs essayés dans l'ordre, le premier élément visible est
+ * encadré), `proche` (encadrer son ancêtre le plus proche), `prefs` (onglet des
+ * Préférences à ouvrir), `absent` (texte quand l'élément n'est pas affiché),
+ * `telephone` (élément de la colonne de gauche, cachée par le jeu sur
+ * téléphone), `parcours` (boutons vers d'autres parcours), `si` (fonction
+ * rendant un booléen ou sa promesse : faux, l'étape est passée), `fait`
+ * (fonction (cible, départ) : vraie une fois l'action montrée faite par le
+ * joueur, l'étape suivante vient alors seule, après `bravo` ; `depart`
+ * (fonction (cible)) donne l'état de départ), `clic` (sélecteur : le clic du
+ * joueur dessus, qui peut changer de page, garde l'étape suivante), `sinon`
+ * (étape de remplacement quand la cible n'apparaît pas, ou dès que `sinonSi`
+ * est vraie) et `action` (fonction
+ * rendant {libelle, faire} ou null : un bouton de la bulle).
  */
 const TUTORIELS = {
   base: {
@@ -118,101 +135,166 @@ const TUTORIELS = {
     titre: "Grenier",
     etapes: [
       {
-        titre: "Parcours Grenier : la page Convois",
+        titre: "Parcours Grenier",
         page: "convois",
-        texte:
-          "Le grenier envoie des convois aux membres qui en ont besoin. Le site de suivi des convois de l'alliance calcule qui doit recevoir quoi ; l'extension relie ce site et la page Convois du jeu. Sans ligne « Site de suivi des convois » dans les réglages de l'alliance, ces outils n'apparaissent pas.",
+        texte: () =>
+          Tutoriel.siteConvois()
+            ? "Tu vas créer ta liste de livraisons, la trier, faire un vrai convoi et le noter sur le site de suivi, puis voir quand monter ton Étable à pucerons. Tu fais chaque action toi-même : le tutoriel te montre où toucher et passe à la suite quand c'est fait."
+            : "Les réglages de ton alliance ne donnent pas de site de suivi des convois : ce parcours montre seulement quand monter ton Étable à pucerons.",
       },
       {
-        titre: "Accepter le site",
+        titre: "Accepte le site de suivi",
         page: "convois",
-        cible: ".o_convoisSite",
-        absent: "Site déjà accepté : rien à faire ici.",
+        si: () => Tutoriel.siteConvois() && OuafSuivi.siteAccepte().then((a) => !a),
+        cible: ".o_convoisSite .o_button",
         texte:
-          "La première fois, touche <b>Accepter ce site</b> : rien ne part vers le site avant. Enregistre ensuite ton mot de passe du site dans <b>Préférences → Convois</b> ; il reste dans ton navigateur.",
+          "Touche <b>Accepter ce site</b> : rien ne part vers le site de suivi des convois sans ton accord.",
+        fait: (cible) => !document.contains(cible),
+        bravo: "Site accepté.",
       },
       {
-        titre: "Le Récapitulatif",
+        titre: "Ton mot de passe du site",
         page: "convois",
-        cible: "#o_convoisMembres",
-        texte:
-          "Une ligne par membre suivi. <b>Convoi à faire</b> : ce que le site dit que tu dois encore lui livrer (en gris et en négatif : ce qu'il doit te livrer). Puis le temps de trajet et l'heure de retour d'un convoi lancé maintenant. Les ⇅ trient le tableau, et le tri reste.",
-      },
-      {
-        titre: "Remplir un convoi d'un clic",
-        page: "convois",
-        cible: ".o_convoisMembreMontant",
-        absent: "Aucun montant à livrer pour l'instant.",
-        texte:
-          "Touche un montant : le membre devient le destinataire et les matériaux sont remplis avec ce qui reste dû, au plus ton stock et ce que tes ouvrières libres peuvent porter. Une notification prévient seulement quand le montant est réduit faute d'ouvrières.",
-      },
-      {
-        titre: "Les membres suivis",
-        page: "convois",
-        cible: "#o_convoisMembreAjouter",
-        proche: "td",
-        texte:
-          "Ajoute un membre, ou tous les membres de l'alliance d'un coup ; « Retirer tous les membres » vide la liste. « Actualiser les positions » apparaît quand un temps de trajet manque.",
-      },
-      {
-        titre: "Statut des stocks",
-        page: "convois",
-        cible: ".o_convoisMembreStatut",
-        absent:
-          "Aucun membre suivi pour l'instant, ou colonne décochée dans Préférences → Convois.",
-        texte:
-          "<b>⚠️ Plein ⚠️</b> : le membre ne veut pas recevoir de convois (sa ligne est aussi barrée et en rouge). <b>(+avance)</b> : il a demandé une avance sur le site, à titre indicatif. Ces repères se règlent dans Préférences → Convois.",
-      },
-      {
-        titre: "Convoi avant la récolte",
-        page: "convois",
+        si: () => Tutoriel.siteConvois() && OuafSuivi.codeEnregistre().then((c) => !c),
         prefs: "Convois",
-        cible: "#convoisAvantRecolte",
-        proche: ".o_ligneParam",
+        cible: "#o_ouafCode",
+        proche: "p",
         texte:
-          "Cochée, le clic sur un montant garde les ouvrières qu'il faudra sur le terrain aux prochaines récoltes, tant que le convoi est parti. Elle sert avec le Compte+ et son affectation automatique ; décochée par défaut, cochée pour les greniers.",
+          "Tape ton mot de passe du site de suivi, touche <b>Enregistrer</b>, puis recharge la page : ta liste affichera tes convois à faire. Il reste dans ce navigateur.",
       },
       {
-        titre: "Lancer le convoi",
+        titre: "Crée ta liste",
         page: "convois",
+        si: () => Tutoriel.siteConvois(),
+        cible: ["#o_convoisMembresTous", "#o_convoisMembreAjouter"],
+        proche: "td",
+        texte: () => {
+          let n = Tutoriel.suivis();
+          return `Ta liste, ce sont les membres à qui tu livres. Touche <b>+ Ajouter tous les membres</b> pour suivre toute l'alliance d'un coup, ou <b>+ Ajouter un membre à suivre</b> puis choisis-le.${n ? ` Tu en suis déjà ${numeral(n).format()} : ajoute-en ou passe à la suite.` : ""}`;
+        },
+        depart: () => Tutoriel.suivis(),
+        fait: (cible, n) => Tutoriel.suivis() > n,
+        bravo: "Liste complétée.",
+      },
+      {
+        titre: "Ce que montre ta liste",
+        page: "convois",
+        si: () => Tutoriel.siteConvois(),
+        cible: ".o_convoisMembres thead",
+        texte:
+          "<b>Convoi à faire</b> : ce que tu dois encore livrer à ce membre, d'après le site. <b>Temps de trajet</b> et <b>Horaire de retour</b> : pour un convoi lancé maintenant. Le <b>✕</b> retire un membre ; <b>Total</b> : tout ce qui te reste à livrer.",
+      },
+      {
+        titre: "Trie ta liste",
+        page: "convois",
+        si: () => Tutoriel.siteConvois(),
+        cible: "th[data-tri='reste']",
+        texte:
+          "Touche le <b>⇅</b> de <b>Convoi à faire</b> : les plus gros convois passent en tête (touche encore : ordre inverse). Le ⇅ de <b>Temps de trajet</b> met les plus proches d'abord. Ton tri reste la prochaine fois.",
+        depart: () => Tutoriel.tri(),
+        fait: (cible, t) => Tutoriel.tri() != t,
+        bravo: "Liste triée.",
+      },
+      {
+        titre: "Repère qui ne veut pas de convois",
+        page: "convois",
+        si: () => Tutoriel.siteConvois(),
+        cible: ".o_convoisStatutTete",
+        absent: "Colonne décochée : l'étape suivante montre où la remettre.",
+        texte:
+          "Colonne <b>Statut des stocks</b> : <b>⚠️ Plein ⚠️</b> (et sa ligne barrée en rouge) = il ne veut pas recevoir de convois, ne lui envoie rien. <b>(+avance)</b> = il demande une avance. <b>✅</b> = il accepte les convois.",
+      },
+      {
+        titre: "Choisis tes repères",
+        page: "convois",
+        si: () => Tutoriel.siteConvois(),
+        prefs: "Convois",
+        cible: "input[data-affichage='convoisSansReceptionColonne']",
+        proche: ".o_sectionParam",
+        texte:
+          "Ici, coche comment repérer ces membres : ligne barrée, ligne en rouge, colonne Statut des stocks. Ton choix s'applique au prochain chargement de la page.",
+      },
+      {
+        titre: "Prépare ton convoi",
+        page: "convois",
+        si: () => Tutoriel.siteConvois(),
+        cible: ".o_convoisMembreMontant",
+        // liste lue sans montant à livrer : la variante tout de suite, sans attendre
+        sinonSi: () => Tutoriel.listeLue() && !$(".o_convoisMembreMontant:visible").length,
+        texte:
+          "Touche le montant d'un membre dans <b>Convoi à faire</b> : il devient le destinataire et les matériaux se remplissent, au plus ton stock et ce que tes ouvrières libres peuvent porter.",
+        depart: () => Tutoriel.formulaire(),
+        fait: (cible, f) => Tutoriel.convoiPret(f),
+        bravo: "Convoi prêt.",
+        sinon: {
+          cible: "#pseudo_convoi",
+          proche: "form",
+          texte: () => {
+            let d = Tutoriel.destinataireEssai();
+            return d
+              ? `Personne n'attend de convoi de toi en ce moment. Pour t'entraîner, envoie une avance de 1 matériau à <b>${Utils.echapper(d)}</b> : touche <b>Préparer l'avance d'essai</b>, le destinataire et le montant se remplissent (rien ne part).`
+              : "Personne n'attend de convoi de toi en ce moment. Quand ce sera le cas, touche son montant dans ta liste : destinataire et matériaux se remplissent.";
+          },
+          action: () =>
+            Tutoriel.destinataireEssai()
+              ? { libelle: "Préparer l'avance d'essai", faire: () => Tutoriel.preparerEssai() }
+              : null,
+        },
+      },
+      {
+        titre: "Lance le convoi",
+        page: "convois",
+        si: () => Tutoriel.siteConvois(),
         cible: "input[name='convoi']",
+        proche: "form",
         texte:
-          "C'est toujours toi qui lances le convoi, avec le bouton du jeu : l'extension ne clique jamais à ta place.",
+          "Vérifie le destinataire et les matériaux, puis touche <b>Lancer le convoi</b>. C'est toujours toi qui lances : l'extension ne clique jamais à ta place.",
+        clic: "input[name='convoi']",
       },
       {
-        titre: "Noter le convoi sur le site",
+        titre: "Note-le sur le site de suivi",
         page: "convois",
-        cible: ".o_ouafLigne",
-        absent: "Aucun convoi en cours pour l'instant : ces boutons s'affichent sous chacun.",
+        si: () => Tutoriel.siteConvois(),
+        cible: ".o_ouafEnvoyer:visible:not(:disabled)",
+        absent:
+          "Aucun convoi à noter. S'il n'est pas dans tes convois en cours, le jeu l'a refusé (message en haut de la page) : « Précédent » pour recommencer.",
         texte:
-          "Sous chaque convoi en cours, <b>📤 Envoyer au suivi</b> le note sur le site et dans le sujet « Convois | ton pseudo » du forum, puis le Récapitulatif se met à jour. <b>✅ Enregistré</b> : déjà noté, ne le renvoie pas. Un convoi annulé avec « Annuler » du jeu est retiré du site au chargement suivant.",
+          "Ton convoi est parti. Touche <b>📤 Envoyer au suivi</b> à côté de lui : il est noté sur le site (en avance si rien n'était prévu vers ce membre) et dans le forum, et ta liste se met à jour. Une fois <b>✅ Enregistré</b>, ne le renvoie pas.",
+        fait: (cible) =>
+          !$(cible).is(":visible") &&
+          $(cible).closest(".o_ouafLigne").find(".o_ouafOui").is(":visible"),
+        bravo: "Convoi enregistré sur le site de suivi.",
       },
       {
-        titre: "Vérification des convois",
+        titre: "Contrôle tes livraisons",
         page: "convois",
+        si: () => Tutoriel.siteConvois(),
         cible: "#o_verifConvois",
         texte:
-          "Touche <b>Vérifier</b> : les convois notés sur le site ces 7 derniers jours sont comparés aux messages de ta Messagerie. Ce qui ne colle pas (montant différent, aucun message, arrivé sans déclaration) passe en tête, en rouge.",
+          "De temps en temps, touche <b>Vérifier</b> : les convois notés sur le site ces 7 derniers jours sont comparés aux messages de ta Messagerie, et ce qui ne colle pas passe en tête, en rouge.",
       },
       {
-        titre: "Entrepôts",
-        page: "convois",
-        cible: ".o_entrepotPlein",
-        telephone: true,
-        absent: "Ligne décochée dans Préférences → Ressources.",
+        titre: "Monter ton Étable à pucerons ?",
+        page: "construction",
+        cible: "#o_rentabiliteEtableLigne .o_spoilerBandeau",
+        absent: "Bandeau absent : il s'affiche sous l'Étable à pucerons de cette page.",
         texte:
-          "Sous ta nourriture et tes matériaux : « Plein dans … », en rouge à moins de 8 h. Pense à envoyer avant que l'entrepôt déborde.",
+          "Chaque niveau d'étable fait porter ½ ressource de plus à chaque ouvrière, mais demande Communication avec les animaux deux niveaux au-dessus, payée en ouvrières. Touche ce bandeau pour savoir si le niveau suivant vaut le coup pour toi.",
+        fait: (cible) => $(cible).hasClass("o_ouvert"),
+        bravo: "Calcul ouvert.",
       },
       {
-        titre: "Quand c'est toi qui reçois",
-        page: "convois",
-        cible: ".o_convoisMoi",
+        titre: "Lis le conseil",
+        page: "construction",
+        cible: "#o_rentabiliteEtableLigne .o_spoilerContenu table",
+        absent:
+          "Calcul pas encore affiché : ouvre le bandeau « Estimer le niveau de rentabilité du niveau supérieur » sous l'Étable à pucerons.",
         texte:
-          "« Je ne souhaite pas recevoir de convois » prévient les autres que tes entrepôts sont pleins ; « Demande d'avance » publie une demande sur le site. Les deux s'enregistrent sur le site à ton clic.",
+          "Une ligne par niveau. <b>Ouvrières sacrifiées</b> : le prix de Communication avec les animaux. <b>Gain de capacité</b> : ce que chaque convoi portera en plus. En vert, <b>rentable</b> : monte-le. En rouge : les ouvrières qu'il te manque pour qu'il le devienne.",
       },
       {
         titre: "Parcours Grenier terminé",
-        page: "convois",
+        page: "construction",
         parcours: ["base", "passeur", "chasseur"],
         texte: "Les autres parcours restent dans <b>Préférences → Général → Tutoriel</b>.",
       },
@@ -563,6 +645,7 @@ class Tutoriel {
   static aller(i, sens) {
     let etat = Tutoriel.etat();
     if (!etat.parcours) return;
+    Tutoriel._sens = sens;
     let j = Tutoriel.etapePossible(etat.parcours, i, sens);
     if (j < 0) {
       if (sens > 0) Tutoriel.terminer();
@@ -628,12 +711,37 @@ class Tutoriel {
         `<button type='button' class='o_button f_success o_tutoAller'>Aller à la page ${page.nom}</button>`,
       );
     }
+    if (!etape.si) return Tutoriel._afficherEtape(parcours, etat.etape, etape);
+    let numero = ++Tutoriel._numero,
+      sens = Tutoriel._sens;
+    Promise.resolve()
+      .then(() => etape.si())
+      .then(
+        (oui) => !!oui,
+        () => false,
+      )
+      .then((oui) => {
+        if (numero != Tutoriel._numero) return;
+        if (oui) return Tutoriel._afficherEtape(parcours, etat.etape, etape);
+        let j = Tutoriel.etapePossible(etat.parcours, etat.etape + sens, sens);
+        if (j < 0) return sens > 0 ? Tutoriel.terminer() : Tutoriel.aller(etat.etape + 1, 1);
+        let page = PAGES_TUTORIEL[parcours.etapes[j].page];
+        if (!page || page.est(location)) return Tutoriel.aller(j, sens);
+        // jamais un changement de page sans le clic du joueur : « Aller à la page … »
+        let garde = Tutoriel.etat();
+        garde.etape = j;
+        Tutoriel._garder(garde);
+        Tutoriel.afficher();
+      });
+  }
+  static _afficherEtape(parcours, i, etape) {
     if (etape.prefs) {
       BoiteParametre.ouvrirOnglet(etape.prefs);
       Tutoriel._prefs = true;
     } else Tutoriel._fermerPrefs();
     Tutoriel._cible = null;
-    Tutoriel._bulle(parcours, etat.etape, etape);
+    Tutoriel._arreterAttente();
+    Tutoriel._bulle(parcours, i, etape);
     if (!etape.cible) return Tutoriel.placer();
     let essais = 0,
       numero = ++Tutoriel._numero,
@@ -641,7 +749,17 @@ class Tutoriel {
         if (numero != Tutoriel._numero) return;
         let cible = Tutoriel.trouver(etape);
         if (cible) return Tutoriel._montrer(cible, etape);
-        if (++essais < SONDES_CIBLE_TUTORIEL) setTimeout(chercher, MS_SONDE_CIBLE_TUTORIEL);
+        let sinon = etape.sinon && etape.sinonSi && etape.sinonSi();
+        if (!sinon && ++essais < Tutoriel._sondes) setTimeout(chercher, MS_SONDE_CIBLE_TUTORIEL);
+        else if (etape.sinon)
+          Tutoriel._afficherEtape(parcours, i, {
+            ...etape,
+            cible: undefined,
+            proche: undefined,
+            sinon: undefined,
+            sinonSi: undefined,
+            ...etape.sinon,
+          });
         else Tutoriel._note(etape.absent || "Cet élément n'est pas affiché ici en ce moment.");
       };
     Tutoriel.placer();
@@ -710,12 +828,95 @@ class Tutoriel {
       return;
     }
     Tutoriel.placer();
+    Tutoriel._attendre(etape, cible);
+  }
+  /**
+   * Attend que le joueur fasse l'action montrée (`fait`, `clic`) : écoute la
+   * page seulement, sans rien lire ni envoyer.
+   *
+   * @static
+   * @method _attendre
+   * @param {any} etape
+   * @param {Element} cible
+   */
+  static _attendre(etape, cible) {
+    Tutoriel._arreterAttente();
+    if (!etape.fait && !etape.clic) return;
+    let i = Tutoriel.etat().etape,
+      numero = Tutoriel._numero,
+      depart = etape.depart ? etape.depart(cible) : null,
+      fini = false,
+      verifier = () => {
+        if (fini || numero != Tutoriel._numero || !etape.fait) return;
+        let ok = false;
+        try {
+          ok = !!etape.fait(cible, depart);
+        } catch (e) {
+          ok = false;
+        }
+        if (!ok) return;
+        fini = true;
+        Tutoriel._arreterAttente();
+        $("#o_tutoBulle .o_tutoNote")
+          .addClass("o_tutoBravo")
+          .text("✓ " + (etape.bravo || "C'est fait."))
+          .show();
+        Tutoriel.placer();
+        setTimeout(() => {
+          if (numero == Tutoriel._numero) Tutoriel.aller(i + 1, 1);
+        }, MS_BRAVO_TUTORIEL);
+      },
+      apres = () => setTimeout(verifier, 0),
+      // bouton du jeu qui change de page : l'étape suivante est gardée avant
+      clic = (/** @type {Event} */ e) => {
+        let t = /** @type {Element} */ (e.target);
+        if (!etape.clic || numero != Tutoriel._numero || !t || !t.closest) return;
+        let vise = e.type == "submit" ? t.querySelector(etape.clic) : t.closest(etape.clic);
+        if (!vise) return;
+        let etat = Tutoriel.etat(),
+          j = Tutoriel.etapePossible(etat.parcours, i + 1, 1);
+        if (j < 0) return;
+        etat.etape = j;
+        Tutoriel._garder(etat);
+      },
+      observateur = new MutationObserver(verifier);
+    observateur.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["class", "style", "disabled"],
+    });
+    document.addEventListener("input", apres, true);
+    document.addEventListener("change", apres, true);
+    document.addEventListener("click", apres, true);
+    document.addEventListener("click", clic, true);
+    document.addEventListener("submit", clic, true);
+    Tutoriel._verifier = verifier;
+    Tutoriel._attente = () => {
+      observateur.disconnect();
+      document.removeEventListener("input", apres, true);
+      document.removeEventListener("change", apres, true);
+      document.removeEventListener("click", apres, true);
+      document.removeEventListener("click", clic, true);
+      document.removeEventListener("submit", clic, true);
+    };
+    verifier();
+  }
+  static _arreterAttente() {
+    if (Tutoriel._attente) Tutoriel._attente();
+    Tutoriel._attente = null;
+    Tutoriel._verifier = null;
   }
   static _note(texte) {
     $("#o_tutoBulle .o_tutoNote").text(texte).show();
     Tutoriel.placer();
   }
   static _bulle(parcours, i, etape, action = "") {
+    let bouton = typeof etape.action == "function" ? etape.action() : null,
+      texte = typeof etape.texte == "function" ? etape.texte() : etape.texte;
+    if (bouton)
+      action += `<button type='button' class='o_button f_info o_tutoAction'>${Utils.echapper(bouton.libelle)}</button>`;
     let etat = Tutoriel.etat(),
       suivante = Tutoriel.etapePossible(etat.parcours, i + 1, 1),
       precedente = Tutoriel.etapePossible(etat.parcours, i - 1, -1),
@@ -738,7 +939,7 @@ class Tutoriel {
     $(`<div id='o_tutoBulle' role='dialog' aria-labelledby='o_tutoTitre'>
         <p class='o_tutoProgres'>Tutoriel · ${parcours.titre} · étape ${i + 1} / ${parcours.etapes.length}</p>
         <p id='o_tutoTitre' class='o_tutoTitre'></p>
-        <div class='o_tutoTexte'>${etape.texte}</div>
+        <div class='o_tutoTexte'>${texte}</div>
         <p class='o_tutoNote' style='display:none'></p>
         ${autres ? `<p class='o_tutoAutres'>${autres}</p>` : ""}
         <p class='o_tutoBoutons'>${action}<button type='button' class='o_button o_tutoPrecedent'${precedente < 0 ? " disabled" : ""}>Précédent</button><button type='button' class='o_button f_success o_tutoSuivant'>${libelleSuivant}</button><button type='button' class='o_button o_tutoQuitter'>Quitter</button></p>
@@ -752,7 +953,11 @@ class Tutoriel {
         suivante < 0 ? Tutoriel.terminer() : Tutoriel.aller(suivante, 1),
       )
       .on("click", ".o_tutoQuitter", () => Tutoriel.quitter())
-      .on("click", ".o_tutoAller", () => Tutoriel.aller(i, 1));
+      .on("click", ".o_tutoAller", () => Tutoriel.aller(i, 1))
+      .on("click", ".o_tutoAction", () => {
+        if (bouton) bouton.faire();
+        if (Tutoriel._verifier) Tutoriel._verifier();
+      });
   }
   /**
    * Place le cadre sur l'élément montré et la bulle à côté (dessous, sinon
@@ -844,6 +1049,7 @@ class Tutoriel {
   static fermer() {
     Tutoriel._numero++;
     Tutoriel._cible = null;
+    Tutoriel._arreterAttente();
     $("#o_tutoBulle, #o_tutoCadre").remove();
     Tutoriel._fermerPrefs();
     if (Tutoriel._ecoute) Tutoriel._ecoute();
@@ -876,6 +1082,86 @@ class Tutoriel {
       ...TOAST_INFO,
       text: "Tutoriel arrêté : il reste dans Préférences → Général → Tutoriel.",
     });
+  }
+  /**
+   * Parcours Grenier : site de suivi des convois donné par les réglages de l'alliance.
+   *
+   * @static
+   * @method siteConvois
+   * @return {Boolean}
+   */
+  static siteConvois() {
+    return typeof OuafSuivi != "undefined" && !!OuafSuivi.site();
+  }
+  static suivis() {
+    return $("#o_convoisMembres tbody tr[data-pseudo]").length;
+  }
+  /**
+   * Récapitulatif affiché et lu (plus de « … » d'attente du site de suivi).
+   *
+   * @static
+   * @method listeLue
+   * @return {Boolean}
+   */
+  static listeLue() {
+    let $cases = $("#o_convoisMembres tbody td");
+    return (
+      !!$cases.length && !$cases.find("span.small").filter((i, e) => $(e).text() == "…").length
+    );
+  }
+  static tri() {
+    return $("#o_convoisMembres .o_triIcone").text();
+  }
+  static formulaire() {
+    return ["#pseudo_convoi", "#input_nbNourriture", "#input_nbMateriaux"]
+      .map((s) => String($(s).val() || ""))
+      .join("|");
+  }
+  /**
+   * Formulaire de convoi rempli (destinataire et ressources), changé depuis `depart`.
+   *
+   * @static
+   * @method convoiPret
+   * @param {String} depart formulaire() au début de l'étape
+   * @return {Boolean}
+   */
+  static convoiPret(depart) {
+    let nombre = (s) => parseInt(String($(s).val() || "").replace(/\D/g, "")) || 0;
+    return (
+      !!String($("#pseudo_convoi").val() || "").trim() &&
+      nombre("#input_nbNourriture") + nombre("#input_nbMateriaux") > 0 &&
+      Tutoriel.formulaire() != depart
+    );
+  }
+  /**
+   * Destinataire de l'avance d'essai : ligne « Destinataire du convoi d'essai »
+   * des réglages de l'alliance (aucun pseudo dans le code), jamais le joueur.
+   *
+   * @static
+   * @method destinataireEssai
+   * @return {String} "" sans ligne
+   */
+  static destinataireEssai() {
+    let g = typeof ReglagesAlliance != "undefined" ? ReglagesAlliance.garde() : null,
+      d = (g && g.reglages.convoiEssai[0]) || "";
+    return d && d.toLowerCase() != Tutoriel._cle() ? d : "";
+  }
+  /**
+   * Au clic du joueur : 1 matériau vers le destinataire de l'essai, comme un
+   * montant du Récapitulatif ; c'est lui qui lance le convoi.
+   *
+   * @static
+   * @method preparerEssai
+   */
+  static preparerEssai() {
+    let d = Tutoriel.destinataireEssai();
+    if (!d || !$("#input_nbMateriaux").length) return;
+    $("#input_nbNourriture, #nbNourriture").val("");
+    CommerceFzzz.remplirDestinataire(d);
+    let total = Utils.ouvrieres || 0;
+    CommerceFzzz.ecrireConvoi(1, Math.max(1, total - Math.min(total, Utils.terrain || 0)));
+    if ($("#input_nbMateriaux").val() == "0")
+      Tutoriel._note("Pas de matériau en stock : l'avance d'essai attendra ta prochaine récolte.");
   }
   /**
    * État du joueur : `propose` (notification déjà montrée), `termines`,
@@ -914,3 +1200,7 @@ Tutoriel._cible = null;
 Tutoriel._prefs = false;
 Tutoriel._ecoute = null;
 Tutoriel._image = 0;
+Tutoriel._sens = 1;
+Tutoriel._sondes = SONDES_CIBLE_TUTORIEL;
+Tutoriel._attente = null;
+Tutoriel._verifier = null;

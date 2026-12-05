@@ -1056,6 +1056,8 @@ class BoiteParametre extends Boite {
       passeurs: "pseudos des passeurs : rôle Passeur par défaut",
       journal:
         "pseudos de ceux qui ont le journal de l'extension et les boutons qui rangent le forum",
+      convoiEssai:
+        "pseudo qui reçoit l'avance d'essai de 1 matériau du tutoriel Grenier, quand le grenier n'a aucun convoi à faire (sans cette ligne, le tutoriel n'en propose pas)",
     };
     let serveur = location.hostname.split(".")[0];
     return (

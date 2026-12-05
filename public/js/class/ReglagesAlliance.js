@@ -21,6 +21,7 @@ const REGLAGES_ALLIANCE = {
   greniers: { nom: "Greniers", type: "liste" },
   passeurs: { nom: "Passeurs", type: "liste" },
   journal: { nom: "Journal", type: "liste" },
+  convoiEssai: { nom: "Destinataire du convoi d'essai", type: "liste" },
 };
 // lecture gardée relue au plus une fois par heure, à l'ouverture d'une page
 const REGLAGES_RELECTURE = 3600000;
@@ -32,7 +33,7 @@ class ReglagesAlliance {
   /**
    * @static
    * @method vides
-   * @return {{siteConvois: String, feuilleRc: String, autorisesRc: Array<String>, feuilleStats: String, chefs: Array<String>, chasseurs: Array<String>, greniers: Array<String>, passeurs: Array<String>, journal: Array<String>, lignes: Array<String>, fichiers: Array<String>}}
+   * @return {{siteConvois: String, feuilleRc: String, autorisesRc: Array<String>, feuilleStats: String, chefs: Array<String>, chasseurs: Array<String>, greniers: Array<String>, passeurs: Array<String>, journal: Array<String>, convoiEssai: Array<String>, lignes: Array<String>, fichiers: Array<String>}}
    *   fichiers : lignes de Google Sheet qui donnent l'adresse du fichier au lieu de celle de son script
    */
   static vides() {
@@ -46,6 +47,7 @@ class ReglagesAlliance {
       greniers: [],
       passeurs: [],
       journal: [],
+      convoiEssai: [],
       lignes: [],
       fichiers: [],
     };

@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.168.0",
+    notes: [
+      "Tutoriel Grenier refait : plus court, il t'accompagne pour créer et trier ta liste du Récapitulatif, faire un vrai convoi (ou une avance d'essai de 1 matériau) et le noter sur le site de suivi, puis lire le conseil de l'Étable à pucerons. Il passe à l'étape suivante quand tu as fait l'action, et la ligne « Destinataire du convoi d'essai » des réglages de l'alliance choisit qui reçoit l'avance d'essai.",
+    ],
+  },
+  {
     version: "1.167.1",
     notes: [
       "Pages Armée et d'attaque : la ligne « Retour le » sous chaque attaque n'est plus ajoutée avec le Compte+, dont le détail donne déjà l'heure d'arrivée, qui est celle du retour. Sans Compte+, elle reste.",

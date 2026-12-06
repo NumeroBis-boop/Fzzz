@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.171.3",
+    notes: [
+      "Le tutoriel est ouvert à tous les joueurs qui ont un rôle (Chasseur, Grenier ou Passeur) dans les réglages de l'alliance.",
+    ],
+  },
+  {
     version: "1.171.2",
     notes: [
       "Boutons : « GIF » et « Smileys » du chat reprennent la taille d'« Envoyer » sur téléphone, les boutons des lignes de convoi celle de « Lancer le convoi », et ceux des Préférences et de la boîte Combat ont tous la même taille. Les boutons qui lancent des floods sont tous verts (terrain), ceux de la boîte Combat compris.",

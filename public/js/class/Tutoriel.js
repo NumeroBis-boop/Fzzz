@@ -7,12 +7,10 @@
  */
 const CLE_TUTORIEL = "fzzz_tutoriel";
 /**
- * Ouverture aux joueurs : dimanche 6 décembre 2026, 16h à Paris, à l'horloge du
- * serveur ; avant, seulement pour ceux de la ligne « Journal » des réglages de
- * l'alliance (demandes du mainteneur, 05/12/2026). Une proposition des versions
- * 1.167 à 1.169.0 ne compte pas : le tutoriel est reproposé une fois.
+ * Lignes de rôles des réglages de l'alliance : le tutoriel n'est ouvert qu'à
+ * leurs joueurs (demande du mainteneur, 06/12/2026).
  */
-const ACTIVATION_TUTORIEL = Date.UTC(2026, 11, 6, 15, 0, 0);
+const LIGNES_ROLES_TUTORIEL = ["chasseurs", "greniers", "passeurs"];
 /** Attente d'un élément affiché après des lectures (Récapitulatif, Multi-flood…). */
 const SONDES_CIBLE_TUTORIEL = 32;
 const MS_SONDE_CIBLE_TUTORIEL = 250;
@@ -515,18 +513,21 @@ class Tutoriel {
     });
   }
   /**
-   * Le tutoriel est ouvert à ce joueur : ACTIVATION_TUTORIEL passée, ou joueur
-   * de la ligne « Journal » des réglages de l'alliance.
+   * Le tutoriel est ouvert à ce joueur : son pseudo est sur une ligne de rôle
+   * des réglages de l'alliance (« Chasseurs », « Greniers », « Passeurs »),
+   * d'après la dernière lecture gardée.
    *
    * @static
    * @method actif
    * @return {Boolean}
    */
   static actif() {
+    let pseudo = Tutoriel._cle();
     return (
+      !!pseudo &&
       typeof Horloge != "undefined" &&
-      (Horloge.maintenant() >= ACTIVATION_TUTORIEL ||
-        (typeof Journal != "undefined" && Journal.pourCeJoueur(Tutoriel._cle())))
+      typeof ReglagesAlliance != "undefined" &&
+      LIGNES_ROLES_TUTORIEL.some((ligne) => ReglagesAlliance.contient(ligne, pseudo))
     );
   }
   /**

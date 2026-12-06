@@ -51,9 +51,9 @@ const RECAP = `<div id="o_convoisMembres"><div class="o_convoisMembresDefile"><t
   <tbody></tbody><tfoot><tr class="o_convoisTotal"><td>Total</td><td class="o_convoisTotalMontant">0</td></tr>
   <tr><td><a id="o_convoisMembreAjouter">+ Ajouter un membre à suivre</a><a id="o_convoisMembresTous">+ Ajouter tous les membres</a></td></tr></tfoot></table></div></div>`;
 
-// le harnais charge toujours la vraie classe ReglagesAlliance
+// le harnais charge toujours la vraie classe ReglagesAlliance ; Alpha est sur la ligne « Greniers »
 for (const p of [convois, construction])
-  p.lire(`ReglagesAlliance.garde = () => ({ reglages: { ...ReglagesAlliance.vides(), convoiEssai: essai } });
+  p.lire(`ReglagesAlliance.garde = () => ({ reglages: { ...ReglagesAlliance.vides(), greniers: ["Alpha"], convoiEssai: essai } });
     Tutoriel._ouvrirPage = () => {};
     $.toast = (o) => toasts.push(o);
     $.ajax = () => { requetes++; return $.Deferred().promise(); };

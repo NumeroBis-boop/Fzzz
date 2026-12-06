@@ -10,80 +10,88 @@ import { creerPage } from "./harnais";
  * emprises et la visibilité sont simulées.
  */
 const PUBLIC = join(import.meta.dir, "..", "public");
-/** Ouverture du tutoriel : dimanche 6 décembre 2026, 16h à Paris (demande du mainteneur). */
-const ACTIVATION = Date.UTC(2026, 11, 6, 15, 0, 0);
+/** Heure du serveur des tests. */
+const T0 = Date.UTC(2026, 11, 6, 16, 0, 0);
 const page = creerPage(
   ["js/class/Utils.js", "js/class/Tutoriel.js"],
-  `var ACTIVATION = ${ACTIVATION}, TOAST_INFO = { icon: "info" }, toasts = [], requetes = 0, ouvertes = [], prefs = [];
+  `var T0 = ${T0}, TOAST_INFO = { icon: "info" }, toasts = [], requetes = 0, ouvertes = [], prefs = [];
    var monProfil = { pseudo: "Alpha", parametre: { role: { valeur: 0 } } };
    var BoiteParametre = { ouvrirOnglet: (id) => prefs.push(id) };
-   var heure = ACTIVATION + 3600000, Horloge = { maintenant: () => heure };`,
+   var heure = T0 + 3600000, Horloge = { maintenant: () => heure };`,
   "https://s5.fourmizzz.fr/Reine.php",
 );
 const lire = <T = any>(e: string) => page.lire<T>(e);
+// le harnais charge la vraie classe ReglagesAlliance : sa dernière lecture est simulée
+const ROLES = `{ chasseurs: ["ALPHA"] }`;
 const simuler = () =>
   lire(`$.toast = (o) => toasts.push(o);
   $.ajax = () => { requetes++; return $.Deferred().promise(); };
   $.expr.pseudos.visible = () => true;
+  ReglagesAlliance.garde = () => (roles ? { reglages: { ...ReglagesAlliance.vides(), ...roles } } : null);
   Tutoriel._ouvrirPage = (p) => ouvertes.push(p.adresse);`);
 const etapes = (id: string) => lire<any[]>(`TUTORIELS[${JSON.stringify(id)}].etapes`);
 const titre = () => lire<string>(`$("#o_tutoBulle .o_tutoTitre").text()`);
 const bouton = (c: string) => lire(`$("#o_tutoBulle ${c}").trigger("click")`);
 
 beforeEach(() => {
+  lire(`window.roles = ${ROLES}`);
   simuler();
-  lire(`localStorage.clear(); toasts = []; requetes = 0; ouvertes = []; prefs = []; heure = ACTIVATION + 3600000;
+  lire(`localStorage.clear(); toasts = []; requetes = 0; ouvertes = []; prefs = []; heure = T0 + 3600000;
     Tutoriel.fermer(); document.body.innerHTML = "";
     monProfil = { pseudo: "Alpha", parametre: { role: { valeur: 0 } } };
     document.documentElement.classList.remove("o_origineGenerale");`);
 });
 
-describe("ouverture le dimanche 6 décembre à 16h (demande du mainteneur, 05/12/2026)", () => {
-  test("avant : ni proposition, ni parcours repris, ni démarrage", () => {
-    lire(`heure = ACTIVATION - 1`);
-    expect(lire(`Tutoriel.actif()`)).toBe(false);
-    lire(`Tutoriel.lancer()`);
-    expect(lire(`toasts.length`)).toBe(0);
-    lire(`Tutoriel.demarrer("base")`);
-    expect(lire(`$("#o_tutoBulle").length`)).toBe(0);
-    expect(lire(`Tutoriel.etat().parcours`)).toBeNull();
-    // à l'heure, à la page suivante
-    lire(`heure = ACTIVATION; Tutoriel.lancer()`);
-    expect(lire(`toasts.length`)).toBe(1);
-    expect(lire(`Tutoriel.etat().proposeLe`)).toBe(lire(`ACTIVATION`));
-  });
-
-  test("avant, ouvert aux joueurs de la ligne « Journal » des réglages de l'alliance, sans reproposition ensuite", () => {
-    lire(`heure = ACTIVATION - 86400000; window.liste = { journal: ["ALPHA"] };
-      window.contientVrai = ReglagesAlliance.contient;
-      ReglagesAlliance.contient = (cle, p) => (liste[cle] || []).some((j) => j.toLowerCase() == p)`);
-    try {
-      expect(lire(`Tutoriel.actif()`)).toBe(true);
-      lire(`Tutoriel.lancer()`);
-      expect(lire(`toasts.length`)).toBe(1);
-      lire(`Tutoriel.demarrer("base")`);
-      expect(titre()).toBe(etapes("base")[0].titre);
-      lire(`Tutoriel.fermer(); Tutoriel.lancer()`);
-      expect(titre()).toBe(etapes("base")[0].titre);
-      // un autre joueur du même navigateur, hors de la liste : fermé
-      lire(`Tutoriel.fermer(); monProfil.pseudo = "Bravo"`);
-      expect(lire(`Tutoriel.actif()`)).toBe(false);
-      lire(`Tutoriel.lancer()`);
-      expect(lire(`toasts.length`)).toBe(1);
-      // à l'ouverture, pas de seconde proposition ; le parcours reprend
-      lire(`monProfil.pseudo = "Alpha"; heure = ACTIVATION + 60000; Tutoriel.lancer()`);
-      expect(lire(`toasts.length`)).toBe(1);
-      expect(titre()).toBe(etapes("base")[0].titre);
-    } finally {
-      lire(`ReglagesAlliance.contient = contientVrai`);
+describe("réservé aux joueurs des lignes de rôles des réglages de l'alliance (demande du mainteneur, 06/12/2026)", () => {
+  test("lignes « Chasseurs », « Greniers » et « Passeurs », casse ignorée ; pas les autres listes", () => {
+    for (const ligne of ["chasseurs", "greniers", "passeurs"]) {
+      lire(`roles = { ${ligne}: ["alpha", "Bravo"] }`);
+      expect([ligne, lire(`Tutoriel.actif()`)]).toEqual([ligne, true]);
     }
+    lire(
+      `roles = { journal: ["Alpha"], chefs: ["Alpha"], autorisesRc: ["Alpha"], chasseurs: ["Bravo"] }`,
+    );
+    expect(lire(`Tutoriel.actif()`)).toBe(false);
   });
 
-  test("sans horloge du serveur : fermé", () => {
+  test("hors des lignes : ni proposition, ni parcours repris, ni démarrage, à toute heure", () => {
+    lire(`Tutoriel.demarrer("base")`);
+    expect(titre()).toBe(etapes("base")[0].titre);
+    lire(`Tutoriel.fermer(); roles = { greniers: ["Bravo"] }; Tutoriel.lancer()`);
+    expect(lire(`$("#o_tutoBulle").length`)).toBe(0);
+    lire(`heure = T0 + 30 * 86400000; Tutoriel.lancer(); Tutoriel.demarrer("chasseur")`);
+    expect(lire(`$("#o_tutoBulle").length`)).toBe(0);
+    expect(lire(`toasts.length`)).toBe(0);
+    expect(lire(`Tutoriel.etat().parcours`)).toBe("base");
+    // de nouveau sur une ligne : le parcours reprend
+    lire(`roles = { passeurs: ["Alpha"] }; Tutoriel.lancer()`);
+    expect(titre()).toBe(etapes("base")[0].titre);
+  });
+
+  test("un autre joueur du même navigateur, hors des lignes : rien", () => {
+    lire(`monProfil.pseudo = "Bravo"; Tutoriel.lancer()`);
+    expect(lire(`toasts.length`)).toBe(0);
+    expect(lire(`Tutoriel.actif()`)).toBe(false);
+  });
+
+  test("réglages jamais lus dans ce navigateur, ou « Sans config alliance » cochée : fermé", () => {
+    lire(`roles = null; Tutoriel.lancer()`);
+    expect(lire(`Tutoriel.actif()`)).toBe(false);
+    expect(lire(`toasts.length`)).toBe(0);
+  });
+
+  test("sans horloge du serveur ou sans pseudo : fermé", () => {
     const sans = creerPage(
       ["js/class/Utils.js", "js/class/Tutoriel.js"],
       `var TOAST_INFO = {}, toasts = []; var monProfil = { pseudo: "Alpha", parametre: {} };`,
     );
+    sans.lire(
+      `ReglagesAlliance.garde = () => ({ reglages: { ...ReglagesAlliance.vides(), chasseurs: ["Alpha"] } })`,
+    );
+    expect(sans.lire(`Tutoriel.actif()`)).toBe(false);
+    sans.lire(`var Horloge = { maintenant: () => 0 }`);
+    expect(sans.lire(`Tutoriel.actif()`)).toBe(true);
+    sans.lire(`monProfil.pseudo = ""`);
     expect(sans.lire(`Tutoriel.actif()`)).toBe(false);
   });
 
@@ -124,8 +132,10 @@ describe("proposition", () => {
     expect(lire(`toasts[0].text`)).toContain("data-parcours='grenier'");
     lire(`Tutoriel.lancer()`);
     expect(lire(`toasts.length`)).toBe(1);
-    // un autre joueur du même navigateur la voit aussi
-    lire(`monProfil.pseudo = "Bravo"; Tutoriel.lancer()`);
+    // un autre joueur du même navigateur, sur une ligne de rôle, la voit aussi
+    lire(
+      `roles = { chasseurs: ["Alpha"], greniers: ["Bravo"] }; monProfil.pseudo = "Bravo"; Tutoriel.lancer()`,
+    );
     expect(lire(`toasts.length`)).toBe(2);
   });
 
@@ -136,10 +146,13 @@ describe("proposition", () => {
     const armee = creerPage(
       ["js/class/Utils.js", "js/class/Tutoriel.js"],
       `var TOAST_INFO = {}, toasts = []; var monProfil = { pseudo: "Alpha", parametre: {} };
-       var Horloge = { maintenant: () => ${ACTIVATION} };`,
+       var Horloge = { maintenant: () => ${T0} };`,
       "https://s5.fourmizzz.fr/Armee.php",
     );
-    armee.lire(`$.toast = (o) => toasts.push(o); Tutoriel.lancer()`);
+    armee.lire(`$.toast = (o) => toasts.push(o);
+      ReglagesAlliance.garde = () => ({ reglages: { ...ReglagesAlliance.vides(), chasseurs: ["Alpha"] } });
+      Tutoriel.lancer()`);
+    expect(armee.lire(`Tutoriel.actif()`)).toBe(true);
     expect(armee.lire(`toasts.length`)).toBe(0);
   });
 
@@ -183,7 +196,7 @@ describe("parcours", () => {
     expect(lire(`$("#o_tutoBulle, #o_tutoCadre").length`)).toBe(0);
     expect(lire(`Tutoriel.etat()`)).toEqual({
       propose: true,
-      proposeLe: lire(`ACTIVATION + 3600000`),
+      proposeLe: lire(`T0 + 3600000`),
       termines: [],
       parcours: null,
       etape: 0,

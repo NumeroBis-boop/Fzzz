@@ -61,17 +61,20 @@ function construire(stockage: Record<string, string> = {}) {
   })()`);
 }
 
-describe("Général : section « Tutoriel » (ouverture le 06/12/2026 à 16h, demande du mainteneur)", () => {
-  test("avant l'ouverture, une phrase ; après, les boutons des parcours", () => {
+describe("Général : section « Tutoriel » (réservée aux lignes de rôles des réglages, demande du mainteneur, 06/12/2026)", () => {
+  test("hors des lignes « Chasseurs », « Greniers » et « Passeurs », une phrase ; sur l'une d'elles, les boutons des parcours", () => {
     const section = `$("#o_tabsParametreGeneral .o_titreParam").filter((i, e) => $(e).text() == "Tutoriel").closest(".o_sectionParam")`;
     construire();
     expect(lire(`${section}.find(".o_tutoDemarrer").length`)).toBe(0);
-    expect(lire(`${section}.text()`)).toContain("dimanche 6 décembre à 16h");
-    const avant = lire(`heure`);
-    lire(`heure = ACTIVATION_TUTORIEL`);
-    construire();
-    expect(lire(`${section}.find(".o_tutoDemarrer").length`)).toBe(4);
-    lire(`heure = ${avant}`);
+    expect(lire(`${section}.text()`)).toContain("Réservé aux joueurs qui ont un rôle");
+    lire(`window.gardeVraie = ReglagesAlliance.garde;
+      ReglagesAlliance.garde = () => ({ reglages: { ...ReglagesAlliance.vides(), passeurs: ["moi"] } })`);
+    try {
+      construire();
+      expect(lire(`${section}.find(".o_tutoDemarrer").length`)).toBe(4);
+    } finally {
+      lire(`ReglagesAlliance.garde = gardeVraie`);
+    }
   });
 });
 

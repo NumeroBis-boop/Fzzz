@@ -625,6 +625,26 @@ describe("parcours des bases : page d'attaque et page Membres (demande du mainte
     expect(lire(`Tutoriel.sansFormulaireAttaque()`)).toBe("");
   });
 
+  test("synthèse de joueur_fictif : son info-bulle ouverte ne fait pas avancer, seul « Suivant »", async () => {
+    // l'étape suivante ouvre les Préférences par-dessus l'info-bulle (demande du mainteneur, 06/12/2026)
+    lire(`happyDOM.setURL("https://s5.fourmizzz.fr/alliance.php?Membres");
+      document.body.innerHTML = "<table id='tabMembresAlliance'><tbody><tr class='o_allFictif'><td>joueur_fictif</td></tr></tbody></table><div id='o_allInfobulle' style='display: none'></div>";
+      $("#tabMembresAlliance tr.o_allFictif")[0].getBoundingClientRect = () =>
+        ({ left: 10, top: 100, right: 210, bottom: 140, width: 200, height: 40 });
+      Tutoriel.demarrer("base"); Tutoriel.aller(${index("La synthèse d'un membre")}, 1)`);
+    expect(titre()).toBe("La synthèse d'un membre");
+    expect(lire(`Tutoriel._cible && Tutoriel._cible.className`)).toBe("o_allFictif");
+    lire(`$("#o_allInfobulle").data("ligne", "fictif").show()`);
+    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, lire<number>(`MS_BRAVO_TUTORIEL`) + 100));
+    expect(titre()).toBe("La synthèse d'un membre");
+    expect(lire(`$("#o_tutoBulle .o_tutoBravo").length`)).toBe(0);
+    expect(lire(`prefs`)).toEqual([]);
+    bouton(".o_tutoSuivant");
+    expect(titre()).toBe("Les colonnes des floods");
+    expect(lire(`prefs`)).toEqual(["Alliance"]);
+  });
+
   test("« TdC à l'impact dès l'ouverture » montré dans Préférences → Attaque", () => {
     const e = etapes("base")[index("Le TdC à l'impact")];
     expect([e.prefs, e.cible]).toEqual(["Attaque", "#floodImpactAuto"]);

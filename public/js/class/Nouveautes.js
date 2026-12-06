@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.172.1",
+    notes: [
+      "Pendant le tutoriel, la ligne inventée joueur_fictif est tout en haut du tableau des membres, quel que soit le tri. Dans le tutoriel des bases, l'étape de sa synthèse attend ton clic sur « Suivant » au lieu de passer seule à la suivante.",
+    ],
+  },
+  {
     version: "1.172.0",
     notes: [
       "« TdC à l'impact dès l'ouverture » est coché par défaut, et le tutoriel des bases présente la page d'attaque (lieu, partage, sonde, synchro, Lanceur de Flood) puis la vue des floods de la page Membres.",

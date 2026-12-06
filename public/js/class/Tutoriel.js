@@ -285,10 +285,9 @@ const TUTORIELS = {
         fictif: true,
         cible: "#tabMembresAlliance tbody tr.o_allFictif",
         texte:
-          "Survole ou touche <b>joueur_fictif</b>, membre inventé : sa synthèse donne son TdC après chaque chasse et flood, et l'heure de <b>Synchro</b>.",
-        fait: () =>
-          $("#o_allInfobulle").is(":visible") && $("#o_allInfobulle").data("ligne") === "fictif",
-        bravo: "Synthèse ouverte.",
+          "En haut du tableau, <b>joueur_fictif</b> est inventé. Survole ou touche sa ligne : son TdC après chaque chasse et flood, et l'heure de <b>Synchro</b>.",
+        // pas de « fait » : l'étape suivante ouvre les Préférences par-dessus
+        // l'info-bulle, seul « Suivant » y passe (demande du mainteneur, 06/12/2026)
       },
       {
         titre: "Les colonnes des floods",
@@ -481,7 +480,7 @@ const TUTORIELS = {
         fictif: true,
         cible: "#tabMembresAlliance tbody tr.o_allFictif",
         texte:
-          "Voici <b>joueur_fictif</b>, un membre inventé. Survole ou touche sa ligne : colonne <b>Synchro</b>, l'heure où lancer pour arriver juste après chaque mouvement.",
+          "En haut du tableau, <b>joueur_fictif</b> est un membre inventé. Survole ou touche sa ligne : colonne <b>Synchro</b>, l'heure où lancer pour arriver juste après chaque mouvement.",
         fait: () =>
           $("#o_allInfobulle").is(":visible") && $("#o_allInfobulle").data("ligne") === "fictif",
         bravo: "Info-bulle ouverte.",

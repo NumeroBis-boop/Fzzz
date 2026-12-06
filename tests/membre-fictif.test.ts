@@ -112,6 +112,37 @@ describe("ligne de joueur_fictif dans le tableau des membres", () => {
     expect(l.MF).toBe("—");
   });
 
+  test("tout en haut du tableau : après l'ajout, un tri, une vue, une recherche", async () => {
+    // pseudo de chaque ligne affichée, dans l'ordre de la page
+    const ordre = () =>
+      lire<string[]>(
+        `$("#tabMembresAlliance tbody tr").map((i, tr) => $(${api}.cell(${api}.row(tr).index(), 3).node()).text().trim()).get()`,
+      );
+    lire(`AllianceFzzz.ajouterFictif()`);
+    expect(ordre()).toEqual(["joueur_fictif", "Moi", "Alpha", "Beta"]);
+    // tri par pseudo : sans la remise en tête, elle serait entre Beta et Moi
+    lire(`${api}.order([3, "desc"]).draw()`);
+    expect(ordre()).toEqual(["joueur_fictif", "Moi", "Beta", "Alpha"]);
+    lire(`${api}.order([3, "asc"]).draw()`);
+    expect(ordre()).toEqual(["joueur_fictif", "Alpha", "Beta", "Moi"]);
+    lire(`$(".o_allVue[data-vue='floods']").trigger("click")`);
+    for (let k = 0; k < 5; k++) await attendre();
+    expect(ordre()[0]).toBe("joueur_fictif");
+    // une recherche qui l'ôte ne la remet pas
+    lire(`${api}.search("Alpha").draw()`);
+    expect(ordre()).toEqual(["Alpha"]);
+    lire(`${api}.search("").draw()`);
+    expect(ordre()).toEqual(["joueur_fictif", "Alpha", "Beta", "Moi"]);
+    // retirée : plus de remise en tête, le tri reprend la main
+    lire(`AllianceFzzz.retirerFictif()`);
+    const evenements = lire<string[]>(
+      `(($._data(${api}.table().node(), "events") || {}).draw || []).map((h) => h.namespace)`,
+    );
+    expect(evenements.filter((n) => n.includes("o_allFictif"))).toEqual([]);
+    lire(`${api}.order([3, "desc"]).draw()`);
+    expect(ordre()).toEqual(["Moi", "Beta", "Alpha"]);
+  });
+
   test("info-bulle au survol : évolution et heures de synchro, comme un membre", () => {
     lire(`AllianceFzzz.ajouterFictif()`);
     lire(`$(${api}.row(".o_allFictif").node()).trigger("mouseenter")`);

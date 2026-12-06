@@ -809,7 +809,15 @@ class AllianceFzzz {
         .on("mouseenter", montrer)
         .on("mousemove", (e) => AllianceFzzz._placer($info, e.pageX, e.pageY))
         .on("mouseleave", () => $info.hide());
-    api.row.add(tr).draw(false);
+    api.row.add(tr);
+    // tout en haut du tableau quel que soit le tri (demande du mainteneur, 06/12/2026) :
+    // chaque draw remet les lignes dans l'ordre du tri, la recherche peut l'en ôter
+    api.off("draw.o_allFictif").on("draw.o_allFictif", () => {
+      let corps = api.table().body();
+      if (tr.parentNode === corps && corps.firstChild !== tr)
+        corps.insertBefore(tr, corps.firstChild);
+    });
+    api.draw(false);
     AllianceFzzz.ajusterTaille();
     return true;
   }
@@ -842,6 +850,7 @@ class AllianceFzzz {
     AllianceFzzz._fictif = null;
     let $t = $("#tabMembresAlliance");
     if (!$t.length || !$.fn.dataTable || !$.fn.dataTable.isDataTable($t[0])) return;
+    $t.DataTable().off("draw.o_allFictif");
     let lignes = $t.DataTable().rows(".o_allFictif");
     if (!lignes.count()) return;
     let $info = $("#o_allInfobulle");

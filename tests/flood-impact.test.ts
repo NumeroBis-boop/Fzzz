@@ -191,6 +191,8 @@ function ouvrir(auto = false, tdc = { moi: 60000, cible: 100000 }) {
     if (!window.AJAX_ORIGINE) window.AJAX_ORIGINE = $.ajax;
     $.ajax = AJAX_ORIGINE;
     localStorage.setItem("outiiil_parametre", JSON.stringify({ reserveFlood: 0, reserveFloodAuto: false, methodeFlood: 0, floodImpactAuto: ${auto} }));
+    // case déjà recochée une fois dans ce navigateur : la valeur enregistrée vaut choix
+    localStorage.setItem("fzzz_floodImpactCoche", "1");
     window.monProfil = new Joueur({ pseudo: "Moi" }).getParametre();
     monProfil.getTempsParcours2 = () => 3600;
     document.body.innerHTML = '<span id="quantite_tdc">${tdc.moi}</span><table class="simulateur"></table>';
@@ -371,7 +373,7 @@ describe("TdC à l'impact : lanceur de flood", () => {
     expect(page.lire(`$("#o_floodTDCB").spinner("value")`)).toBe(91000);
   });
 
-  test("option décochée (par défaut) : rien n'est lu à l'ouverture", async () => {
+  test("option décochée : rien n'est lu à l'ouverture", async () => {
     ouvrir();
     await attendre();
     expect(page.lire<number>(`lectures`)).toBe(0);
@@ -379,9 +381,27 @@ describe("TdC à l'impact : lanceur de flood", () => {
     expect(
       page.lire(`[$("#o_floodTDCA").spinner("value"), $("#o_floodTDCB").spinner("value")]`),
     ).toEqual([60000, 100000]);
-    expect(
+  });
+
+  test("cochée par défaut (mainteneur, 06/12/2026) ; décochée enregistrée : recochée une fois par navigateur", () => {
+    const valeur = (avant: string) =>
       page.lire(
-        `(() => { localStorage.removeItem("outiiil_parametre"); return new Joueur({ pseudo: "X" }).getParametre().parametre.floodImpactAuto.valeur; })()`,
+        `(() => { ${avant}; return new Joueur({ pseudo: "X" }).getParametre().parametre.floodImpactAuto.valeur; })()`,
+      );
+    expect(valeur(`localStorage.clear()`)).toBe(true);
+    // ancien défaut enregistré avec les autres réglages sans avoir été choisi
+    expect(
+      valeur(
+        `localStorage.clear(); localStorage.setItem("outiiil_parametre", JSON.stringify({ floodImpactAuto: false }))`,
+      ),
+    ).toBe(true);
+    expect(page.lire(`JSON.parse(localStorage.getItem("outiiil_parametre")).floodImpactAuto`)).toBe(
+      true,
+    );
+    // décochée ensuite par le joueur : elle reste
+    expect(
+      valeur(
+        `localStorage.setItem("outiiil_parametre", JSON.stringify({ floodImpactAuto: false }))`,
       ),
     ).toBe(false);
   });

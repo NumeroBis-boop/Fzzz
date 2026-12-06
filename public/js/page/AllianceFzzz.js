@@ -47,6 +47,11 @@ const ALLIANCE_COLONNES_FZZZ = [
 
 // « Gérer MF » : cibles choisies au plus, envoyées dans les cases de la vue Multi-flood opti
 const MF_CIBLES_MAX = 5;
+// tutoriel Passeur : membre inventé ajouté au tableau pour montrer une heure de
+// synchro, même sans partage en cours (demande du mainteneur, 06/12/2026)
+const MEMBRE_FICTIF = "joueur_fictif";
+// temps de trajet vers lui (1 h 12 min 30 s, l'exemple du tutoriel)
+const TRAJET_FICTIF = 4350;
 
 /**
  * Page Membres de l'alliance : vues « Standard » (tableau du jeu, à
@@ -131,7 +136,7 @@ class AllianceFzzz {
       trajet = avecTrajet ? [9, 10] : [],
       // colonne de numérotation du jeu (1, 2, 3…) : masquée dans toutes les vues
       numero = [0, 1].find((c) =>
-        api.rows()[0].every((r) => /^\s*\d+\s*$/.test($(api.cell(r, c).node()).text())),
+        AllianceFzzz._lignes(api).every((r) => /^\s*\d+\s*$/.test($(api.cell(r, c).node()).text())),
       ),
       autres = [...Array(n).keys()].filter((i) => !fzzz.includes(i) && !trajet.includes(i)),
       entete = (i) => $(api.column(i).header()).text().trim(),
@@ -354,7 +359,7 @@ class AllianceFzzz {
     let c = AllianceFzzz._colonne(api, "membresFloodsTrajet"),
       cr = AllianceFzzz._colonne(api, "membresFloodsRetour"),
       inconnus = 0;
-    api.rows()[0].forEach((r) => {
+    AllianceFzzz._lignes(api).forEach((r) => {
       let s = trajet($(api.cell(r, 3).node()).text().trim()),
         retour = s != null ? Utils.roundMinute(s, ouverture) : null;
       if (s == null) inconnus++;
@@ -381,7 +386,7 @@ class AllianceFzzz {
    */
   static _copierEtats(api, etat) {
     let c = AllianceFzzz._colonne(api, "membresFloodsEtat");
-    api.rows()[0].forEach((r) => {
+    AllianceFzzz._lignes(api).forEach((r) => {
       let $copie = $(api.cell(r, c).node()).empty(),
         textes = [];
       etat.forEach((i) => {
@@ -463,7 +468,7 @@ class AllianceFzzz {
       .catch(() =>
         ALLIANCE_COLONNES_FZZZ.filter((c) => c.forum).forEach((c) => {
           let col = AllianceFzzz._colonne(api, c.cle);
-          api.rows()[0].forEach((r) => $(api.cell(r, col).node()).text("—"));
+          AllianceFzzz._lignes(api).forEach((r) => $(api.cell(r, col).node()).text("—"));
         }),
       )
       .then(mesure.fin);
@@ -478,7 +483,7 @@ class AllianceFzzz {
   static _tdcTableau(api) {
     /** @type {Object<string, Number>} */
     let tdc = {};
-    api.rows()[0].forEach((/** @type {Number} */ r) => {
+    AllianceFzzz._lignes(api).forEach((/** @type {Number} */ r) => {
       tdc[$(api.cell(r, 3).node()).text().trim()] =
         numeral($(api.cell(r, 5).node()).text()).value() || 0;
     });
@@ -500,8 +505,7 @@ class AllianceFzzz {
    * @param {Object} [cibles] {pseudo: TdC} des cibles hors alliance lues (PartageChasses.tdcCibles)
    */
   static _remplir(api, d, tempsTrajet = () => null, ouverture = Horloge.clic(), cibles = {}) {
-    let $info = $("#o_allInfobulle");
-    if (!$info.length) $info = $("<div id='o_allInfobulle'></div>").appendTo("body").hide();
+    let $info = AllianceFzzz._infobulle();
     // cellules lues par l'API : celles des colonnes masquées ne sont pas dans la page
     let cellule = (r, c) => $(api.cell(r, c).node()),
       colonne = (cle) => AllianceFzzz._colonne(api, cle),
@@ -512,14 +516,8 @@ class AllianceFzzz {
       monTerrain =
         Object.entries(connus).find(([p]) => p.toLowerCase() == monPseudo)?.[1] || Utils.terrain,
       tactile = window.matchMedia && window.matchMedia("(hover: none)").matches,
-      // infobulle près du pointeur, sans sortir de l'écran (mobile)
-      placer = (x, y) => {
-        let largeur = $info.outerWidth(),
-          gauche = window.scrollX + 8,
-          droite = window.scrollX + document.documentElement.clientWidth - largeur - 8;
-        $info.css({ left: Math.max(gauche, Math.min(x + 16, droite)), top: y + 12 });
-      };
-    api.rows()[0].forEach((r) => {
+      placer = (x, y) => AllianceFzzz._placer($info, x, y);
+    AllianceFzzz._lignes(api).forEach((r) => {
       let $tr = $(api.row(r).node()),
         pseudo = cellule(r, 3).text().trim(),
         terrain = connus[pseudo],
@@ -609,6 +607,249 @@ class AllianceFzzz {
     if (AllianceFzzz._fixerLargeur) AllianceFzzz._fixerLargeur();
   }
   /**
+   * Lignes des membres, sans celle de joueur_fictif (tutoriel) : ni TdC, ni
+   * simulation, ni cible de multi-flood, ni lecture pour elle.
+   *
+   * @private
+   * @static
+   * @return {Number[]} indices des lignes
+   */
+  static _lignes(api) {
+    return api.rows()[0].filter((r) => !$(api.row(r).node()).hasClass("o_allFictif"));
+  }
+  /**
+   * @private
+   * @static
+   * @return {any} info-bulle des lignes (jQuery), créée cachée au premier appel
+   */
+  static _infobulle() {
+    let $info = $("#o_allInfobulle");
+    if (!$info.length) $info = $("<div id='o_allInfobulle'></div>").appendTo("body").hide();
+    return $info;
+  }
+  /**
+   * Info-bulle près du pointeur, sans sortir de l'écran (téléphone).
+   *
+   * @private
+   * @static
+   */
+  static _placer($info, x, y) {
+    let largeur = $info.outerWidth(),
+      gauche = window.scrollX + 8,
+      droite = window.scrollX + document.documentElement.clientWidth - largeur - 8;
+    $info.css({ left: Math.max(gauche, Math.min(x + 16, droite)), top: y + 12 });
+  }
+  /**
+   * Données inventées de joueur_fictif : son TdC (le mien arrondi), une chasse
+   * deux heures après l'ouverture de la page et un flood qu'il lance 45 min
+   * plus tard, au format de chronologie() ; portée par minute face à mon TdC.
+   *
+   * @static
+   * @method donneesFictives
+   * @param {Object} ouverture heure (moment) de l'ouverture de la page
+   * @param {Number} monTdc
+   * @return {{pseudo: String, tdc: Number, monTdc: Number, trajet: Number, ouverture: Object, vars: Array, synchro: {secondes: Number, maintenant: Object, portee: Object<string, Boolean>}}}
+   */
+  static donneesFictives(ouverture, monTdc) {
+    let moi = monTdc > 0 ? monTdc : 100000,
+      tdc = moi >= 10000 ? Math.round(moi / 1000) * 1000 : moi,
+      base = ouverture.clone().startOf("minute"),
+      date = (/** @type {Number} */ minutes) =>
+        base.clone().add(minutes, "m").format("YYYY-MM-DD HH:mm"),
+      centaines = (/** @type {Number} */ part) => Math.max(1, Math.round((tdc * part) / 100)) * 100,
+      chasse = centaines(0.1),
+      flood = centaines(0.05),
+      vars = [
+        { date: date(120), delta: chasse, autre: "Chasse", flood: false },
+        {
+          date: date(165),
+          delta: flood,
+          unites: flood,
+          autre: "cible_fictive",
+          lanceur: MEMBRE_FICTIF,
+          cible: "cible_fictive",
+          statut: "ok",
+          lieu: null,
+          flood: true,
+        },
+      ],
+      lui = tdc,
+      portee = /** @type {Object<string, Boolean>} */ ({});
+    vars.forEach((v) => {
+      lui += v.delta;
+      portee[v.date] = Utils.aPortee(lui, moi);
+    });
+    return {
+      pseudo: MEMBRE_FICTIF,
+      tdc,
+      monTdc: moi,
+      trajet: TRAJET_FICTIF,
+      ouverture,
+      vars,
+      synchro: { secondes: TRAJET_FICTIF, maintenant: ouverture, portee },
+    };
+  }
+  /**
+   * Exemple du tutoriel : la chasse de joueur_fictif telle que le jeu l'écrit
+   * (« Arrivée à »), son rapport et l'heure de sa cellule « Synchro ».
+   *
+   * @static
+   * @method exempleFictif
+   * @return {{arrivee: String, rapport: String, trajet: String, synchro: String}}
+   */
+  static exempleFictif() {
+    let d = AllianceFzzz._fictif || AllianceFzzz.donneesFictives(Horloge.clic(), Utils.terrain),
+      rapport = moment(d.vars[0].date, "YYYY-MM-DD HH:mm"),
+      lancement = rapport.clone().subtract(d.trajet, "s"),
+      s = d.trajet;
+    return {
+      arrivee: rapport.clone().subtract(1, "m").format("HH[h]mm"),
+      rapport: rapport.format("HH[h]mm"),
+      trajet: `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min ${s % 60} s`,
+      // même format que la cellule (PartageChasses.celluleSynchro)
+      synchro: lancement.format(
+        lancement.isSame(d.ouverture, "day") ? "HH[h]mm[m]ss[s]" : "DD/MM HH[h]mm[m]ss[s]",
+      ),
+    };
+  }
+  /**
+   * Ajoute au tableau la ligne de joueur_fictif (tutoriel Passeur), une fois :
+   * colonnes remplies d'après donneesFictives, info-bulle avec la colonne
+   * « Synchro » au survol (au toucher sur téléphone). Rien n'est lu ni envoyé.
+   *
+   * @static
+   * @method ajouterFictif
+   * @return {Boolean} la ligne est dans le tableau
+   */
+  static ajouterFictif() {
+    let $t = $("#tabMembresAlliance");
+    if (!$t.length || !$.fn.dataTable || !$.fn.dataTable.isDataTable($t[0])) return false;
+    let api = $t.DataTable();
+    if (api.rows(".o_allFictif").count()) return true;
+    let n = api.settings()[0].aoColumns.length,
+      ouverture = Horloge.clic(),
+      tdc = AllianceFzzz._tdcTableau(api),
+      monPseudo = String(monProfil.pseudo || "").toLowerCase(),
+      d = AllianceFzzz.donneesFictives(
+        ouverture,
+        Object.entries(tdc).find(([p]) => p.toLowerCase() == monPseudo)?.[1] || Utils.terrain,
+      ),
+      modele = AllianceFzzz._lignes(api)[0],
+      tr = document.createElement("tr");
+    tr.className = "o_allFictif";
+    // classes et tri (data-order) des cellules d'une vraie ligne : alignement, colonnes de la vue
+    for (let i = 0; i < n; i++) {
+      let td = document.createElement("td"),
+        m = modele != null ? api.cell(modele, i).node() : null;
+      if (m) {
+        td.className = m.className;
+        $(td).removeClass("o_allVide sorting_1 sorting_2 sorting_3");
+        if (m.hasAttribute("data-order")) td.setAttribute("data-order", "");
+      }
+      tr.appendChild(td);
+    }
+    let cellule = (/** @type {Number} */ i) => $(i >= 0 && i < n ? tr.children[i] : []),
+      colonne = (/** @type {String} */ cle) =>
+        cellule(AllianceFzzz.avecFloods ? AllianceFzzz._colonne(api, cle) : -1),
+      date = (/** @type {any} */ v) => moment(v.date, "YYYY-MM-DD HH:mm"),
+      total = d.vars.reduce((t, v) => t + v.delta, 0),
+      premier = d.vars[0],
+      dernier = d.vars[d.vars.length - 1],
+      retour = Utils.roundMinute(d.trajet, ouverture),
+      tdt = [...Array(n).keys()].find((i) => $(api.column(i).header()).text().trim() == "Tdt"),
+      trajet = (/** @type {any} */ $c) =>
+        $c.attr("data-order", d.trajet).text(Utils.intToTime(d.trajet)),
+      arrivee = (/** @type {any} */ $c) =>
+        $c.attr("data-order", retour.unix()).text(retour.format("D MMM à HH[h]mm"));
+    cellule(2)
+      .html("<span class='o_rangTexte'>Fictif</span>")
+      .attr("title", "Membre fictif du tutoriel");
+    cellule(3).text(MEMBRE_FICTIF);
+    cellule(5).text(numeral(d.tdc).format());
+    if (tdt != null) {
+      trajet(cellule(tdt));
+      arrivee(cellule(tdt + 1));
+    }
+    colonne("membresFloodsDernier")
+      .attr("data-order", date(dernier).unix())
+      .text(date(dernier).format("DD/MM HH:mm"));
+    colonne("membresFloodsTotal").attr("data-order", total).html(AllianceFzzz._signe(total));
+    colonne("membresFloodsProchain")
+      .attr("data-order", date(premier).unix())
+      .text(date(premier).format("DD/MM HH:mm"));
+    colonne("membresFloodsVariation")
+      .attr("data-order", premier.delta)
+      .html(AllianceFzzz._signe(premier.delta));
+    colonne("membresFloodsFinal")
+      .attr("data-order", d.tdc + total)
+      .text(numeral(d.tdc + total).format());
+    trajet(colonne("membresFloodsTrajet"));
+    arrivee(colonne("membresFloodsRetour"));
+    if (AllianceFzzz.avecMF)
+      cellule(n - 1)
+        .text("—")
+        .addClass("o_allVide")
+        .attr("title", "Membre fictif du tutoriel");
+    AllianceFzzz._fictif = d;
+    let $info = AllianceFzzz._infobulle(),
+      html = AllianceFzzz._infoFictif(d),
+      montrer = () => $info.html(html).data("ligne", "fictif").show();
+    if (window.matchMedia && window.matchMedia("(hover: none)").matches) {
+      $(tr).on("click", (e) => {
+        if ($info.is(":visible") && $info.data("ligne") === "fictif") return $info.hide();
+        montrer();
+        AllianceFzzz._placer($info, e.pageX, e.pageY);
+      });
+      $(document).on("click.o_allFictif", (e) => {
+        if (!$(e.target).closest("#tabMembresAlliance tbody tr, #o_allInfobulle").length)
+          $info.hide();
+      });
+    } else
+      $(tr)
+        .on("mouseenter", montrer)
+        .on("mousemove", (e) => AllianceFzzz._placer($info, e.pageX, e.pageY))
+        .on("mouseleave", () => $info.hide());
+    api.row.add(tr).draw(false);
+    AllianceFzzz.ajusterTaille();
+    return true;
+  }
+  /**
+   * @private
+   * @static
+   * @param {any} d donneesFictives()
+   * @return {String} HTML de l'info-bulle de joueur_fictif, comme celle d'un membre
+   */
+  static _infoFictif(d) {
+    let arrivee = PartageChasses.arriveeAttaque(d.vars, d.trajet, d.ouverture),
+      deja = Utils.aPortee(d.tdc, d.monTdc),
+      change = Object.keys(d.synchro.portee).find((k) => d.synchro.portee[k] != deja);
+    return (
+      `<div class='gras'>${MEMBRE_FICTIF}${PartageChasses.mentionPortee({ deja, date: change || null })}</div>` +
+      `<div class='o_note'>Membre fictif du tutoriel : heures, TdC et trajet inventés.</div>` +
+      `<table cellspacing='0'>${PartageChasses.lignesEvolution(d.tdc, d.vars, arrivee ? arrivee.ligne : null, "gras", d.synchro)}</table>` +
+      PartageChasses.noteArrivee(arrivee, "") +
+      PartageChasses.noteSynchro(d.vars, d.synchro)
+    );
+  }
+  /**
+   * Retire la ligne de joueur_fictif (étape suivante du tutoriel, tutoriel fermé).
+   *
+   * @static
+   * @method retirerFictif
+   */
+  static retirerFictif() {
+    $(document).off("click.o_allFictif");
+    AllianceFzzz._fictif = null;
+    let $t = $("#tabMembresAlliance");
+    if (!$t.length || !$.fn.dataTable || !$.fn.dataTable.isDataTable($t[0])) return;
+    let lignes = $t.DataTable().rows(".o_allFictif");
+    if (!lignes.count()) return;
+    let $info = $("#o_allInfobulle");
+    if ($info.data("ligne") === "fictif") $info.hide();
+    lignes.remove().draw(false);
+    AllianceFzzz.ajusterTaille();
+  }
+  /**
    * « Gérer MF » à droite de « Rechercher : » (demande du mainteneur,
    * 29/11/2026) : choisir jusqu'à MF_CIBLES_MAX membres à portée, puis les
    * envoyer dans les cases de la vue Multi-flood opti. Les membres hors de
@@ -669,7 +910,7 @@ class AllianceFzzz {
       tdc = {},
       lignes = [],
       moi = "";
-    api.rows()[0].forEach((r) => {
+    AllianceFzzz._lignes(api).forEach((r) => {
       let pseudo = $(api.cell(r, 3).node()).text().trim();
       tdc[pseudo] = numeral($(api.cell(r, 5).node()).text()).value() || 0;
       lignes.push({ r, pseudo });

@@ -13,11 +13,12 @@ const PUBLIC = join(import.meta.dir, "..", "public");
 /** Heure du serveur des tests. */
 const T0 = Date.UTC(2026, 11, 6, 16, 0, 0);
 const page = creerPage(
-  ["js/class/Utils.js", "js/class/Tutoriel.js"],
+  // AllianceFzzz : exemple de synchro du parcours Passeur (ligne de joueur_fictif)
+  ["js/class/Utils.js", "js/page/AllianceFzzz.js", "js/class/Tutoriel.js"],
   `var T0 = ${T0}, TOAST_INFO = { icon: "info" }, toasts = [], requetes = 0, ouvertes = [], prefs = [];
    var monProfil = { pseudo: "Alpha", parametre: { role: { valeur: 0 } } };
    var BoiteParametre = { ouvrirOnglet: (id) => prefs.push(id) };
-   var heure = T0 + 3600000, Horloge = { maintenant: () => heure };`,
+   var heure = T0 + 3600000, Horloge = { maintenant: () => heure, clic: () => moment(heure) };`,
   "https://s5.fourmizzz.fr/Reine.php",
 );
 const lire = <T = any>(e: string) => page.lire<T>(e);
@@ -32,12 +33,31 @@ const simuler = () =>
 const etapes = (id: string) => lire<any[]>(`TUTORIELS[${JSON.stringify(id)}].etapes`);
 const titre = () => lire<string>(`$("#o_tutoBulle .o_tutoTitre").text()`);
 const bouton = (c: string) => lire(`$("#o_tutoBulle ${c}").trigger("click")`);
+const suivant = () => lire<string>(`$("#o_tutoBulle .o_tutoSuivant").text()`);
+/**
+ * Pages du parcours ouvertes comme par le joueur : l'adresse change, la page
+ * repart vide et la bulle reprend ; la page Ennemies a une icône Attaquer.
+ */
+const pagesSimulees = () =>
+  lire(`Tutoriel._ouvrirPage = (p) => { ouvertes.push(p.adresse); allerA(p.adresse); };
+    window.allerA = (adresse) => {
+      happyDOM.setURL(location.origin + adresse);
+      Tutoriel.fermer(); document.body.innerHTML = "";
+      if (location.pathname == "/ennemie.php" && !location.search && !location.hash)
+        $("<table id='tabEnnemie'><tr><td><a href='/ennemie.php?Attaquer=7'>Attaquer</a></td></tr></table>")
+          .appendTo(document.body);
+      Tutoriel.lancer();
+    };`);
+/** Clic du joueur sur l'icône Attaquer de la liste, puis sa page d'attaque. */
+const attaquer = () =>
+  lire(`$("#tabEnnemie a").one("click", (e) => e.preventDefault())[0].click();
+    allerA("/ennemie.php?Attaquer=7")`);
 
 beforeEach(() => {
   lire(`window.roles = ${ROLES}`);
   simuler();
   lire(`localStorage.clear(); toasts = []; requetes = 0; ouvertes = []; prefs = []; heure = T0 + 3600000;
-    Tutoriel.fermer(); document.body.innerHTML = "";
+    Tutoriel.fermer(); document.body.innerHTML = ""; happyDOM.setURL("https://s5.fourmizzz.fr/Reine.php");
     monProfil = { pseudo: "Alpha", parametre: { role: { valeur: 0 } } };
     document.documentElement.classList.remove("o_origineGenerale");`);
 });
@@ -296,13 +316,17 @@ describe("parcours", () => {
       for (let k = 0; k < 3; k++) await new Promise((r) => setTimeout(r, 0));
       return lire<string>(`$("#o_tutoBulle .o_tutoProgres").text()`).replace(/^.* · /, "");
     };
-    // sans site de suivi : l'étape du mot de passe est passée
+    // sans site de suivi : l'étape du mot de passe est passée ; la page
+    // d'attaque est ouverte par l'icône Attaquer, les autres par « Suivant »
+    pagesSimulees();
     lire(`monProfil.parametre.role.valeur = 3; Tutoriel.demarrer("base")`);
     const n = etapes("base").length - 1;
     const vus: string[] = [];
     for (let k = 0; k < n; k++) {
       vus.push(await progres());
-      if (k < n - 1) bouton(".o_tutoSuivant");
+      if (k == n - 1) break;
+      if (titre() == "Ouvre une attaque") attaquer();
+      else bouton(".o_tutoSuivant");
     }
     expect(vus).toEqual(Array.from({ length: n }, (_, k) => `étape ${k + 1} / ${n}`));
     // retour en arrière, puis en avant : mêmes numéros
@@ -311,7 +335,7 @@ describe("parcours", () => {
     bouton(".o_tutoSuivant");
     expect(await progres()).toBe(`étape ${n} / ${n}`);
     // site de suivi sans mot de passe : l'étape compte
-    lire(`window.OuafSuivi = { site: () => ({}), siteAccepte: () => Promise.resolve(true),
+    lire(`happyDOM.setURL("https://s5.fourmizzz.fr/Reine.php"); window.OuafSuivi = { site: () => ({}), siteAccepte: () => Promise.resolve(true),
       codeEnregistre: () => Promise.resolve("") }; Tutoriel.demarrer("base")`);
     try {
       expect(await progres()).toBe(`étape 1 / ${n + 1}`);
@@ -466,6 +490,21 @@ describe("parcours", () => {
     lire(`Tutoriel._sondes = SONDES_CIBLE_TUTORIEL`);
   });
 
+  test("élément coupé au bord droit (page du jeu plus large qu'un téléphone) : défilé en largeur", () => {
+    lire(`document.body.innerHTML = "<button id='o_sonder'></button>";
+      window.options = [];
+      var b = $("#o_sonder")[0];
+      b.getBoundingClientRect = () => ({ left: innerWidth - 60, top: 200, right: innerWidth + 120, bottom: 238, width: 180, height: 38 });
+      b.scrollIntoView = (o) => options.push(o);
+      Tutoriel._montrer(b, {}, 7)`);
+    expect(lire(`options`)).toEqual([{ block: "nearest", inline: "nearest", behavior: "instant" }]);
+    // plus large que l'écran : rien en largeur (il serait coupé à gauche)
+    lire(`options = [];
+      b.getBoundingClientRect = () => ({ left: 10, top: 200, right: innerWidth + 300, bottom: 238, width: innerWidth + 290, height: 38 });
+      Tutoriel._montrer(b, {}, 8)`);
+    expect(lire(`options`)).toEqual([]);
+  });
+
   test("étape d'une autre page : ouverte au clic, jamais d'elle-même", () => {
     lire(`Tutoriel.demarrer("passeur")`);
     expect(lire(`ouvertes`)).toEqual(["/alliance.php?Membres"]);
@@ -519,11 +558,77 @@ describe("parcours", () => {
     expect(lire(`toasts[0].text`)).toContain("Toutes les pages");
   });
 
-  test("aucune requête au jeu pendant un parcours", () => {
+  test("aucune requête au jeu pendant un parcours, pages d'attaque et Membres comprises", () => {
+    pagesSimulees();
     lire(`Tutoriel.lancer(); Tutoriel.demarrer("base")`);
-    for (let i = 0; i < etapes("base").length; i++) bouton(".o_tutoSuivant");
+    for (let i = 0; i < etapes("base").length && lire(`$("#o_tutoBulle").length`); i++)
+      if (titre() == "Ouvre une attaque") attaquer();
+      else bouton(".o_tutoSuivant");
     expect(lire(`requetes`)).toBe(0);
     expect(lire(`Tutoriel.etat().termines`)).toEqual(["base"]);
+    expect(lire(`ouvertes`)).toEqual(["/ennemie.php", "/alliance.php?Membres"]);
+  });
+});
+
+describe("parcours des bases : page d'attaque et page Membres (demande du mainteneur, 06/12/2026)", () => {
+  const index = (t: string) => etapes("base").findIndex((e) => e.titre == t);
+  const allerEnnemis = () => {
+    pagesSimulees();
+    lire(`Tutoriel.demarrer("base"); Tutoriel.aller(${index("Ouvre une attaque")}, 1)`);
+  };
+
+  test("la page Ennemies s'ouvre au clic du joueur ; « Suivant » propose de passer la page d'attaque", () => {
+    allerEnnemis();
+    expect(lire(`ouvertes`)).toEqual(["/ennemie.php"]);
+    expect(titre()).toBe("Ouvre une attaque");
+    expect(suivant()).toBe("Passer à la page Membres de l'alliance →");
+    bouton(".o_tutoSuivant");
+    expect(lire(`ouvertes`)).toEqual(["/ennemie.php", "/alliance.php?Membres"]);
+    expect(titre()).toBe("La vue des floods");
+  });
+
+  test("l'icône Attaquer mène à la page d'attaque, dont les étapes se suivent", () => {
+    allerEnnemis();
+    attaquer();
+    expect(titre()).toBe("Où vont tes troupes");
+    expect(suivant()).toBe("Suivant");
+    lire(`Tutoriel.aller(${index("TdC à l'impact dans le lanceur")}, 1)`);
+    expect(titre()).toBe("TdC à l'impact dans le lanceur");
+    expect(suivant()).toBe("Suivant : page Membres de l'alliance →");
+  });
+
+  test("page d'attaque ouverte autrement (page d'un joueur) : le parcours y reprend", () => {
+    allerEnnemis();
+    lire(`allerA("/ennemie.php?Attaquer=9")`);
+    expect(titre()).toBe("Où vont tes troupes");
+  });
+
+  test("étape de la page d'attaque ailleurs : retour à l'étape qui y mène, jamais de page ouverte seule", () => {
+    pagesSimulees();
+    lire(`Tutoriel.demarrer("base"); var e = Tutoriel.etat(); e.etape = ${index("Sonder")}; Tutoriel._garder(e);
+      Tutoriel.fermer(); Tutoriel.lancer()`);
+    expect(titre()).toBe("Ouvre une attaque");
+    expect(lire(`$("#o_tutoBulle .o_tutoTexte").text()`)).toContain("Ennemies");
+    expect(lire(`ouvertes`)).toEqual([]);
+    expect(lire(`$("#o_tutoBulle .o_tutoAller").text()`)).toBe("Aller à la page Ennemies");
+    // « Précédent » depuis la page d'attaque : la page Ennemies, au clic
+    allerEnnemis();
+    attaquer();
+    bouton(".o_tutoPrecedent");
+    expect(lire(`location.pathname + location.search`)).toBe("/ennemie.php");
+    expect(titre()).toBe("Ouvre une attaque");
+  });
+
+  test("page d'attaque sans formulaire (cible hors de portée) : ce qui manque est dit", () => {
+    expect(lire(`Tutoriel.sansFormulaireAttaque()`)).toContain("ennemi à portée");
+    lire(`$("<table id='tabChoixArmee'></table>").appendTo(document.body)`);
+    expect(lire(`Tutoriel.sansFormulaireAttaque()`)).toBe("");
+  });
+
+  test("« TdC à l'impact dès l'ouverture » montré dans Préférences → Attaque", () => {
+    const e = etapes("base")[index("Le TdC à l'impact")];
+    expect([e.prefs, e.cible]).toEqual(["Attaque", "#floodImpactAuto"]);
+    expect(index("Le TdC à l'impact")).toBeLessThan(index("Ouvre une attaque"));
   });
 });
 
@@ -540,8 +645,8 @@ describe("contenu des parcours", () => {
   ].map((m) => m[1]);
   const tous = lire<Record<string, { etapes: any[] }>>(`TUTORIELS`);
   const pages = lire<string[]>(`Object.keys(PAGES_TUTORIEL)`);
-  // éléments du jeu lui-même (page Convois enregistrée)
-  const DU_JEU = ["input[name='convoi']"];
+  // éléments du jeu lui-même (pages Convois et Ennemies enregistrées)
+  const DU_JEU = ["input[name='convoi']", "#tabEnnemie a[href*='Attaquer=']"];
 
   test("chaque élément visé existe dans le code de l'extension", () => {
     const manquants: string[] = [];
@@ -612,19 +717,26 @@ describe("contenu des parcours", () => {
   });
 
   test("exemple de synchro du parcours Passeur : calcul juste", () => {
-    // arrivée 21h43 → rapport 21h44 ; 21h44 − 1 h 12 min 30 s = 20h31m30s
-    const exemple = tous.passeur!.etapes.find(
-      (e) => typeof e.texte == "string" && e.texte.includes("21h43"),
-    )!.texte;
-    const rapport = 21 * 3600 + 44 * 60,
+    // chasse de joueur_fictif au rapport 2 h après l'ouverture (heure pile ici), le jeu
+    // écrivant « Arrivée à » la minute d'avant ; lancement : rapport − 1 h 12 min 30 s
+    // (tests/membre-fictif.test.ts compare ce texte à la cellule « Synchro » de sa ligne)
+    const ouverture = lire<number>(`moment(heure).hours()`);
+    expect(lire(`moment(heure).format("mm:ss")`)).toBe("00:00");
+    const exemple = lire<string>(
+      `TUTORIELS.passeur.etapes.find((e) => e.titre == "Exemple de synchro").texte()`,
+    );
+    const rapport = (ouverture + 2) * 3600,
       trajet = 3600 + 12 * 60 + 30,
       lancement = rapport - trajet;
-    const hms = (s: number) =>
-      `${Math.floor(s / 3600)}h${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}m${String(s % 60).padStart(2, "0")}s`;
-    expect(exemple).toContain("21h43");
-    expect(exemple).toContain("<b>21h44</b>");
+    const deux = (n: number) => String(n).padStart(2, "0");
+    const hm = (s: number) =>
+      `${deux(Math.floor(s / 3600) % 24)}h${deux(Math.floor((s % 3600) / 60))}`;
+    expect(lire(`TRAJET_FICTIF`)).toBe(trajet);
+    expect(exemple).toContain("joueur_fictif");
+    expect(exemple).toContain(`« Arrivée à ${hm(rapport - 60)} »`);
+    expect(exemple).toContain(`<b>${hm(rapport)}</b>`);
     expect(exemple).toContain("1 h 12 min 30 s");
-    expect(exemple).toContain(`<b>${hms(lancement)}</b>`);
+    expect(exemple).toContain(`<b>${hm(lancement)}m${deux(lancement % 60)}s</b>`);
   });
 
   test("ni requête, ni clic sur un élément du jeu", () => {

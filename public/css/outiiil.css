@@ -2970,6 +2970,15 @@ html:not(.o_desactivee):not(.o_originePage) #tabMembresAlliance tbody tr.o_allMo
     inset 0 1px #8b7440,
     inset 0 -1px #8b7440;
 }
+/* tutoriel (« L'heure de synchro ») : info-bulle d'un membre au-dessus du voile, sous la bulle */
+html:has(#o_tutoCadre) #o_allInfobulle {
+  z-index: 99995;
+}
+/* ligne de joueur_fictif, membre inventé du tutoriel Passeur */
+html:not(.o_desactivee):not(.o_originePage) #tabMembresAlliance tbody tr.o_allFictif > td {
+  font-style: italic;
+  color: var(--fzzz-secondaire);
+}
 /* « Gérer MF » : boutons à droite de « Rechercher : », membres hors de portée
    atténués, cibles choisies encadrées en vert (ombres : la largeur ne bouge pas) */
 #o_allMFBoutons {

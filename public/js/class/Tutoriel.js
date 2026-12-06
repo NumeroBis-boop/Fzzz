@@ -58,6 +58,25 @@ const PAGES_TUTORIEL = {
     groupe: "Ressources",
     est: (l) => /^\/ressources\.php$/i.test(l.pathname),
   },
+  ennemis: {
+    nom: "Ennemies",
+    adresse: "/ennemie.php",
+    groupe: "Attaque",
+    est: (l) =>
+      /^\/ennemie\.php$/i.test(l.pathname) &&
+      Utils.requete(l.search) == "" &&
+      l.hash != "#multiflood",
+  },
+  // sans adresse fixe : on y arrive par l'icône Attaquer d'un ennemi, depuis
+  // l'étape de la page `depuis` (Tutoriel._entree) ; « Suivant » de cette
+  // étape passe ses étapes
+  attaque: {
+    nom: "d'attaque",
+    adresse: "/ennemie.php",
+    groupe: "Attaque",
+    depuis: "ennemis",
+    est: (l) => Utils.pageAttaque(l),
+  },
 };
 
 /**
@@ -154,6 +173,122 @@ const TUTORIELS = {
         proche: ".o_sectionParam",
         texte:
           "Choisis ta sonde, envoyée par le bouton <b>Sonder</b> de la page d'attaque. Par défaut : 100 unités, la première disponible.",
+      },
+      {
+        titre: "Le TdC à l'impact",
+        prefs: "Attaque",
+        cible: "#floodImpactAuto",
+        proche: ".o_ligneParam",
+        texte:
+          "Coché par défaut : à l'ouverture d'une page d'attaque, le Lanceur de Flood prend les TdC à l'arrivée du flood, chasses et floods partagés compris.",
+      },
+      // page d'attaque d'un ennemi (demande du mainteneur, 06/12/2026) : montrée,
+      // rien n'y est cliqué ni envoyé
+      {
+        titre: "Ouvre une attaque",
+        page: "ennemis",
+        cible: "#tabEnnemie a[href*='Attaquer=']",
+        clic: "#tabEnnemie a[href*='Attaquer=']",
+        absent:
+          "Aucune icône Attaquer dans la liste : ouvre l'attaque d'un joueur depuis sa page, le tutoriel reprendra là.",
+        texte:
+          "Touche l'icône <b>Attaquer</b> d'un ennemi pour voir sa page d'attaque. Rien ne part sans ton clic sur un bouton d'envoi.",
+      },
+      {
+        titre: "Où vont tes troupes",
+        page: "attaque",
+        cible: "#lieu",
+        absent: () => Tutoriel.sansFormulaireAttaque(),
+        texte:
+          "La liste <b>Lieu</b> choisit où vont tes troupes : vert terrain de chasse, orange dôme, rouge loge. Un flood vise toujours le terrain.",
+      },
+      {
+        titre: "Partager",
+        page: "attaque",
+        si: () => Utils.affichage("lancerPartager") && !Utils.sansConfigAlliance(),
+        cible: "#o_lancerPartager",
+        absent: () => Tutoriel.sansFormulaireAttaque(),
+        texte:
+          "<b>Lancer + partager</b> lance comme le bouton du jeu, puis note l'attaque dans le forum caché : les membres la comptent dans leurs TdC à l'impact.",
+      },
+      {
+        titre: "Sonder",
+        page: "attaque",
+        si: () => Utils.affichage("sonder"),
+        cible: "#o_sonder",
+        absent: () => Tutoriel.sansFormulaireAttaque(),
+        texte:
+          "<b>Sonder</b> envoie aussitôt ta sonde (Préférences → Attaque ; par défaut 100 unités de la première disponible) vers le lieu de la liste. Son rapport révèle l'armée.",
+      },
+      {
+        titre: "Synchroniser",
+        page: "attaque",
+        si: () => Utils.affichage("synchroniser"),
+        cible: "#o_synchro",
+        absent: () => Tutoriel.sansFormulaireAttaque(),
+        texte:
+          "<b>Synchroniser</b> affiche un compte à rebours : lancée à zéro, ton attaque arrive pile sur une minute pleine, pour se caler sur un mouvement partagé.",
+      },
+      {
+        titre: "Toi seul lances",
+        page: "attaque",
+        si: () => Utils.affichage("synchroniser"),
+        cible: "#o_synchro",
+        absent: () => Tutoriel.sansFormulaireAttaque(),
+        texte:
+          "Règle du jeu : l'optimisation est permise, pas l'automatisation. L'extension ne clique ni n'envoie jamais seule ; le dernier clic est toujours le tien.",
+      },
+      {
+        titre: "Le Lanceur de Flood",
+        page: "attaque",
+        si: () => Utils.affichage("lanceurFlood"),
+        cible: "#o_prepaFlood",
+        absent: () => Tutoriel.sansFormulaireAttaque(),
+        texte:
+          "Le <b>Lanceur de Flood</b> calcule tes attaques. Par défaut : méthode Dégressive, 3 attaques, la 1re à 20 % du TdC de la cible.",
+      },
+      {
+        titre: "Règle ton lanceur",
+        page: "attaque",
+        si: () => Utils.affichage("lanceurFlood"),
+        prefs: "Attaque",
+        cible: "#methodeFlood",
+        proche: ".o_sectionParam",
+        texte:
+          "Règle ici les valeurs par défaut du lanceur : méthode, nombre d'attaques, part de la 1re attaque. Elles restent modifiables à chaque flood.",
+      },
+      {
+        titre: "TdC à l'impact dans le lanceur",
+        page: "attaque",
+        si: () => Utils.affichage("lanceurFlood") && Utils.affichage("floodImpact"),
+        cible: "#o_simulationFlood td.o_floodImpact",
+        absent: () => Tutoriel.sansFormulaireAttaque(),
+        texte:
+          "Coché par défaut : les TdC à l'impact vont seuls dans le lanceur. Décoché : touche <b>Calculer le TdC à l'impact</b>, puis chaque montant.",
+      },
+      // vue des floods et synthèse sur la ligne inventée de joueur_fictif
+      {
+        titre: "La vue des floods",
+        page: "membres",
+        si: () => Utils.affichageCoche("membresFloods") && !Utils.sansConfigAlliance(),
+        fictif: true,
+        cible: ".o_allVue[data-vue='floods']",
+        texte:
+          "Touche <b>Floods et chasses en cours</b> : le TdC à venir de chaque membre. Ses colonnes se règlent dans Préférences → Alliance.",
+        fait: (cible) => $(cible).hasClass("o_allVueActive"),
+        bravo: "Vue ouverte.",
+      },
+      {
+        titre: "La synthèse d'un membre",
+        page: "membres",
+        si: () => Utils.affichageCoche("membresFloods") && !Utils.sansConfigAlliance(),
+        fictif: true,
+        cible: "#tabMembresAlliance tbody tr.o_allFictif",
+        texte:
+          "Survole ou touche <b>joueur_fictif</b>, membre inventé : sa synthèse donne son TdC après chaque chasse et flood, et l'heure de <b>Synchro</b>.",
+        fait: () =>
+          $("#o_allInfobulle").is(":visible") && $("#o_allInfobulle").data("ligne") === "fictif",
+        bravo: "Synthèse ouverte.",
       },
       {
         titre: "Les colonnes des floods",
@@ -338,24 +473,33 @@ const TUTORIELS = {
         fait: (cible) => $(cible).hasClass("o_allVueActive"),
         bravo: "Vue ouverte.",
       },
+      // ligne inventée (AllianceFzzz.ajouterFictif) : une heure de synchro même
+      // sans partage en cours (demande du mainteneur, 06/12/2026)
       {
         titre: "L'heure de synchro",
         page: "membres",
-        cible: "#tabMembresAlliance tbody tr:not(.o_allMoi)",
+        fictif: true,
+        cible: "#tabMembresAlliance tbody tr.o_allFictif",
         texte:
-          "Survole ou touche un membre : colonne <b>Synchro</b>, l'heure où lancer pour arriver juste après chacun de ses mouvements.",
-        fait: () => $("#o_allInfobulle").is(":visible"),
+          "Voici <b>joueur_fictif</b>, un membre inventé. Survole ou touche sa ligne : colonne <b>Synchro</b>, l'heure où lancer pour arriver juste après chaque mouvement.",
+        fait: () =>
+          $("#o_allInfobulle").is(":visible") && $("#o_allInfobulle").data("ligne") === "fictif",
         bravo: "Info-bulle ouverte.",
       },
       {
         titre: "Exemple de synchro",
         page: "membres",
-        texte:
-          "Exemple fictif : chasse « Arrivée à 21h43 », rapport à <b>21h44</b>. Trajet 1 h 12 min 30 s : lance à <b>20h31m30s</b>.",
+        fictif: true,
+        cible: "#tabMembresAlliance tbody tr.o_allFictif",
+        texte: () => {
+          let e = AllianceFzzz.exempleFictif();
+          return `Sur la ligne de <b>joueur_fictif</b> : chasse « Arrivée à ${e.arrivee} », rapport à <b>${e.rapport}</b>. Trajet ${e.trajet} : Synchro <b>${e.synchro}</b>.`;
+        },
       },
       {
         titre: "Lancer à la seconde",
         page: "membres",
+        fictif: true,
         texte:
           "Sur la page d'attaque, touche <b>Synchroniser</b> dans la minute avant cette heure. À zéro, clique toi-même sur le bouton du jeu.",
       },
@@ -604,9 +748,13 @@ class Tutoriel {
       ouvrir = () => {
         let garde = Tutoriel.etat();
         if (garde.parcours != etat.parcours) return;
-        garde.etape = j;
+        // page d'attaque quittée (« Précédent ») : retour à l'étape qui y mène
+        let k =
+            page && page.depuis && !page.est(location) ? Tutoriel._entree(etat.parcours, j) : -1,
+          vers = k >= 0 ? PAGES_TUTORIEL[TUTORIELS[etat.parcours].etapes[k].page] : page;
+        garde.etape = k >= 0 ? k : j;
         Tutoriel._garder(garde);
-        if (page && !page.est(location)) Tutoriel._ouvrirPage(page);
+        if (vers && !vers.est(location)) Tutoriel._ouvrirPage(vers);
         else Tutoriel.afficher();
       };
     // étape d'une autre page qui serait passée : sa page ne s'ouvre pas pour rien
@@ -635,6 +783,32 @@ class Tutoriel {
     }
     return -1;
   }
+  /**
+   * Étape de la page d'entrée (`depuis`) d'une page sans adresse fixe : la
+   * dernière avant `i`.
+   *
+   * @static
+   * @method _entree
+   * @param {String} parcours
+   * @param {Number} i étape d'une page qui a `depuis`
+   * @return {Number} index, -1 sans elle
+   */
+  static _entree(parcours, i) {
+    let etapes = TUTORIELS[parcours].etapes,
+      depuis = PAGES_TUTORIEL[etapes[i].page].depuis;
+    for (let k = i - 1; k >= 0; k--) if (etapes[k].page == depuis) return k;
+    return -1;
+  }
+  /**
+   * @static
+   * @method sansFormulaireAttaque
+   * @return {String} texte d'un élément absent de la page d'attaque, "" : le texte par défaut
+   */
+  static sansFormulaireAttaque() {
+    return $("#tabChoixArmee").length
+      ? ""
+      : "Pas de formulaire d'attaque sur cette page : ouvre l'attaque d'un ennemi à portée.";
+  }
   static _ouvrirPage(page) {
     let adresse = new URL(page.adresse, location.origin);
     // déjà sur la page sans le bon ancrage (#multiflood) : la vue s'ouvre sans recharger
@@ -661,6 +835,17 @@ class Tutoriel {
     Tutoriel._ecouter();
     let page = PAGES_TUTORIEL[etape.page];
     if (page && !page.est(location)) {
+      // page sans adresse fixe : l'étape qui y mène (jamais un changement de page seul)
+      let k = page.depuis ? Tutoriel._entree(etat.parcours, etat.etape) : -1,
+        // page ouverte par le joueur depuis l'étape qui y mène (lien hors de la liste)
+        j = Tutoriel.etapePossible(etat.parcours, etat.etape + 1, 1),
+        apres = j >= 0 ? PAGES_TUTORIEL[parcours.etapes[j].page] : null;
+      if (k < 0 && apres && apres.depuis == etape.page && apres.est(location)) k = j;
+      if (k >= 0) {
+        etat.etape = k;
+        Tutoriel._garder(etat);
+        return Tutoriel.afficher();
+      }
       Tutoriel._fermerPrefs();
       Tutoriel._cible = null;
       return Tutoriel._bulle(
@@ -719,6 +904,7 @@ class Tutoriel {
       BoiteParametre.ouvrirOnglet(etape.prefs);
       Tutoriel._prefs = true;
     } else Tutoriel._fermerPrefs();
+    Tutoriel._ligneFictive(!!etape.fictif);
     Tutoriel._cible = null;
     Tutoriel._arreterAttente();
     Tutoriel._bulle(parcours, i, etape);
@@ -729,6 +915,8 @@ class Tutoriel {
       // jeu ouvert sur téléphone) : on le cherche encore, plus lentement
       chercher = () => {
         if (numero != Tutoriel._numero) return;
+        // tableau des membres pas encore prêt au premier passage
+        if (etape.fictif) Tutoriel._ligneFictive(true);
         let cible = Tutoriel.trouver(etape);
         if (cible && Tutoriel._montrer(cible, etape, numero)) return;
         // sans `sinonSi`, la variante remplace l'étape quand l'élément ne vient pas
@@ -805,15 +993,24 @@ class Tutoriel {
     Tutoriel._cible = cible;
     let r = Tutoriel.emprise(cible),
       dehors = (r) =>
-        r.bottom <= 0 || r.top >= window.innerHeight || r.right <= 0 || r.left >= window.innerWidth;
+        r.bottom <= 0 || r.top >= window.innerHeight || r.right <= 0 || r.left >= window.innerWidth,
+      coupeEnHauteur = r.top < 0 || r.bottom > window.innerHeight,
+      // page du jeu plus large qu'un téléphone (attaque, Ennemies) : élément coupé à droite
+      coupeEnLargeur = r.width <= window.innerWidth && (r.left < 0 || r.right > window.innerWidth);
     if (
       Tutoriel._defile != numero &&
-      (dehors(r) || r.top < 0 || r.bottom > window.innerHeight) &&
+      (dehors(r) || coupeEnHauteur || coupeEnLargeur) &&
       cible.scrollIntoView
     ) {
       Tutoriel._defile = numero;
       cible.scrollIntoView({
-        block: r.height > window.innerHeight ? "start" : "center",
+        block:
+          dehors(r) || coupeEnHauteur
+            ? r.height > window.innerHeight
+              ? "start"
+              : "center"
+            : "nearest",
+        inline: "nearest",
         behavior: "instant",
       });
       r = Tutoriel.emprise(cible);
@@ -942,12 +1139,28 @@ class Tutoriel {
       suivante = Tutoriel.etapePossible(etat.parcours, i + 1, 1),
       precedente = Tutoriel.etapePossible(etat.parcours, i - 1, -1),
       pageSuivante = suivante >= 0 && PAGES_TUTORIEL[parcours.etapes[suivante].page],
+      // page sans adresse fixe (attaque) : on y va par son lien ; « Suivant » passe ses étapes
+      passer = !!pageSuivante && !!pageSuivante.depuis && !pageSuivante.est(location);
+    if (passer) {
+      let k = suivante;
+      while (
+        k < parcours.etapes.length &&
+        parcours.etapes[k].page == parcours.etapes[suivante].page
+      )
+        k++;
+      suivante = Tutoriel.etapePossible(etat.parcours, k, 1);
+    }
+    let pageApres = passer && suivante >= 0 && PAGES_TUTORIEL[parcours.etapes[suivante].page],
       libelleSuivant =
         suivante < 0
           ? "Terminer"
-          : pageSuivante && !pageSuivante.est(location)
-            ? `Suivant : page ${pageSuivante.nom} →`
-            : "Suivant",
+          : pageApres && !pageApres.est(location)
+            ? `Passer à la page ${pageApres.nom} →`
+            : passer
+              ? `Passer la page ${pageSuivante.nom} →`
+              : pageSuivante && !pageSuivante.est(location)
+                ? `Suivant : page ${pageSuivante.nom} →`
+                : "Suivant",
       role = Tutoriel.parcoursRole(),
       autres = (etape.parcours || [])
         .map(
@@ -1114,6 +1327,19 @@ class Tutoriel {
       document.removeEventListener("keydown", clavier);
     };
   }
+  /**
+   * Ligne de joueur_fictif dans le tableau des membres : seulement pendant les
+   * étapes `fictif` du parcours Passeur.
+   *
+   * @static
+   * @method _ligneFictive
+   * @param {Boolean} montrer
+   */
+  static _ligneFictive(montrer) {
+    if (typeof AllianceFzzz == "undefined") return;
+    if (montrer) AllianceFzzz.ajouterFictif();
+    else AllianceFzzz.retirerFictif();
+  }
   static _fermerPrefs() {
     if (!Tutoriel._prefs) return;
     Tutoriel._prefs = false;
@@ -1129,6 +1355,7 @@ class Tutoriel {
     Tutoriel._arreterAttente();
     $("#o_tutoBulle, #o_tutoCadre").remove();
     Tutoriel._fermerPrefs();
+    Tutoriel._ligneFictive(false);
     if (Tutoriel._ecoute) Tutoriel._ecoute();
     Tutoriel._ecoute = null;
   }

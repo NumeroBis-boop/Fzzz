@@ -9,6 +9,13 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.172.0",
+    notes: [
+      "« TdC à l'impact dès l'ouverture » est coché par défaut, et le tutoriel des bases présente la page d'attaque (lieu, partage, sonde, synchro, Lanceur de Flood) puis la vue des floods de la page Membres.",
+      "La vue des floods y montre la synthèse de joueur_fictif, une ligne inventée visible seulement pendant le tutoriel, avec son heure de synchro.",
+    ],
+  },
+  {
     version: "1.171.5",
     notes: [
       "Sur téléphone, sans Compte+, les boutons de mise en forme du chat reprennent la taille du bouton « Envoyer ».",

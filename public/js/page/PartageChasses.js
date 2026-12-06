@@ -1770,7 +1770,8 @@ class PartageChasses {
    */
   static lireTdcMembres($page, colonnePseudo, colonneTerrain) {
     let tdc = {};
-    $page.find("#tabMembresAlliance tr").each((i, tr) => {
+    // sans la ligne fictive du tutoriel Passeur (AllianceFzzz.ajouterFictif)
+    $page.find("#tabMembresAlliance tr:not(.o_allFictif)").each((i, tr) => {
       let $cases = $(tr).children("td"),
         pseudo = $cases.eq(colonnePseudo).text().trim(),
         terrain = numeral($cases.eq(colonneTerrain).text()).value();

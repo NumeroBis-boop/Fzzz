@@ -31,7 +31,9 @@ const lire = <T = any>(e: string) => page.lire<T>(e);
 // cible à 100 000 cm², 5 créneaux libres, 4 attaques proposées, armée largement suffisante
 function ouvrir(methode: number, antisonde = 0) {
   lire(`(() => {
-    localStorage.setItem("outiiil_parametre", JSON.stringify({ reserveFlood: 0, reserveFloodAuto: false, methodeFlood: ${methode}, floodAttaques: 4 }));
+    // TdC à l'impact dès l'ouverture décoché (coché par défaut depuis 1.172.0) : rien n'est lu
+    localStorage.setItem("fzzz_floodImpactCoche", "1");
+    localStorage.setItem("outiiil_parametre", JSON.stringify({ reserveFlood: 0, reserveFloodAuto: false, floodImpactAuto: false, methodeFlood: ${methode}, floodAttaques: 4 }));
     localStorage.setItem("fzzz_reserveEnPlus", "1");
     localStorage.setItem("fzzz_methodeDegressive", "1");
     window.monProfil = new Joueur({ pseudo: "Moi" }).getParametre();

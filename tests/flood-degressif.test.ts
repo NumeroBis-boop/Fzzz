@@ -7,7 +7,9 @@ const page = creerPage(
    var NOM_UNITE = ["Ouvrière", "Jeune Soldate Naine"];`,
 );
 // sans réserve d'unités ni antisonde
-page.lire(`localStorage.setItem("outiiil_parametre", JSON.stringify({ reserveFlood: 0, reserveFloodAuto: false }));
+// TdC à l'impact dès l'ouverture décoché (coché par défaut depuis 1.172.0) : rien n'est lu
+page.lire(`localStorage.setItem("fzzz_floodImpactCoche", "1");
+localStorage.setItem("outiiil_parametre", JSON.stringify({ reserveFlood: 0, reserveFloodAuto: false, floodImpactAuto: false }));
   var monProfil = new Joueur({ pseudo: "Moi" }).getParametre();`);
 
 /** Floods de la méthode « Dégressive » (le premier est l'antisonde, ici 0). */

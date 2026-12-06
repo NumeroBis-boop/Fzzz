@@ -28,6 +28,9 @@ const CLE_ALERTE_FLOODS_3H = "fzzz_alerteFloods3h";
 const ANTISONDE_DOME_DEFAUT = 50;
 const SONDE_DEFAUT = 100;
 const CLE_DEFAUTS_SONDES = "fzzz_defautsSondes";
+// « TdC à l'impact dès l'ouverture » coché par défaut (mainteneur, 06/12/2026) ;
+// décoché, l'ancien défaut, il l'était sans avoir été choisi : coché une fois par navigateur
+const CLE_IMPACT_COCHE = "fzzz_floodImpactCoche";
 // répartition des unités entre les chasses du lanceur (SimulationChasse.repartir)
 const REPARTITION_CHASSE = ["Normale", "Mélangée"];
 const REPARTITION_MELANGEE = 1;
@@ -283,7 +286,7 @@ class Joueur {
       "floodImpactAuto",
       "TdC à l'impact dès l'ouverture du Lanceur de Flood",
       "checkbox",
-      false,
+      true,
     );
     this._parametre["replacerArmeeAuto"] = new Parametre(
       "replacerArmeeAuto",
@@ -738,6 +741,13 @@ class Joueur {
         )
           localStorage.setItem("outiiil_parametre", JSON.stringify(p));
         localStorage.setItem(CLE_DEFAUTS_SONDES, "1");
+      }
+      if (!localStorage.getItem(CLE_IMPACT_COCHE)) {
+        if (data && data.floodImpactAuto === false) {
+          this._parametre["floodImpactAuto"].valeur = true;
+          localStorage.setItem("outiiil_parametre", JSON.stringify(this._parametre));
+        }
+        localStorage.setItem(CLE_IMPACT_COCHE, "1");
       }
       if (!localStorage.getItem(CLE_MARQUES_RECOCHEES)) {
         MARQUES_SANS_RECEPTION.forEach((cle) => localStorage.setItem("fzzz_affichage_" + cle, "1"));

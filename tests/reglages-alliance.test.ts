@@ -503,7 +503,8 @@ describe("greniers de la liste : rôle et réglages des greniers, une fois par n
     lire(`localStorage.clear()`);
     expect(ouvrir("Delta", { role: 1 }).role).toBe(1);
     lire(`localStorage.clear()`);
-    expect(ouvrir("Echo")).toEqual({ role: 0, cases: [false, false, false] });
+    // « TdC à l'impact dès l'ouverture » coché par défaut pour tous (mainteneur, 06/12/2026)
+    expect(ouvrir("Echo")).toEqual({ role: 0, cases: [true, false, false] });
     expect(lire(`localStorage.getItem("fzzz_profilGrenier")`)).toBeNull();
     expect(affichages().lanceurChasse).toBe(true);
   });

@@ -23,7 +23,9 @@ const page = creerPage(
 // lanceur de flood ouvert sur une cible à 100 000 cm², armée largement suffisante
 function ouvrir(reglages: object) {
   page.lire(`(() => {
-    localStorage.setItem("outiiil_parametre", JSON.stringify({ reserveFlood: 0, reserveFloodAuto: false, ...${JSON.stringify(reglages)} }));
+    // TdC à l'impact dès l'ouverture décoché (coché par défaut depuis 1.172.0) : rien n'est lu
+    localStorage.setItem("fzzz_floodImpactCoche", "1");
+    localStorage.setItem("outiiil_parametre", JSON.stringify({ reserveFlood: 0, reserveFloodAuto: false, floodImpactAuto: false, ...${JSON.stringify(reglages)} }));
     localStorage.setItem("fzzz_reserveEnPlus", "1");
     localStorage.setItem("fzzz_methodeDegressive", "1");
     window.monProfil = new Joueur({ pseudo: "Moi" }).getParametre();

@@ -97,6 +97,7 @@ describe("ouverture le dimanche 6 décembre à 16h (demande du mainteneur, 05/12
       termines: ["base"],
       parcours: null,
       etape: 0,
+      vues: [],
     });
     lire(`Tutoriel.lancer()`);
     expect(lire(`toasts.length`)).toBe(1);
@@ -186,6 +187,7 @@ describe("parcours", () => {
       termines: [],
       parcours: null,
       etape: 0,
+      vues: [],
     });
     expect(lire(`toasts.length`)).toBe(1);
   });
@@ -215,7 +217,7 @@ describe("parcours", () => {
     expect(lire(`Tutoriel.boutons()`)).toContain("Les bases ✓");
   });
 
-  test("bases : Préférences ouvertes par le joueur, étape du rôle passée s'il en a un", async () => {
+  test("bases : Préférences ouvertes par le joueur ; rôle déjà choisi : montré, l'étape passe seule s'il change", async () => {
     const prefs = etapes("base").findIndex((e) => e.titre == "Les Préférences");
     lire(`document.body.innerHTML = "<div class='o_toolbarOutil'><span id='o_itemParametre'></span></div>";
       $(".o_toolbarOutil")[0].getBoundingClientRect = () =>
@@ -227,9 +229,23 @@ describe("parcours", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(lire(`$("#o_tutoBulle .o_tutoNote").text()`)).toBe("✓ Préférences ouvertes.");
     lire(`Tutoriel.fermer(); monProfil.parametre.role.valeur = 3;
+      document.body.innerHTML = "<div class='o_sectionParam'><select id='role'><option value='0'>Aucun</option>" +
+        "<option value='1'>Passeur</option><option value='3'>Chasseur</option></select></div>";
+      $("#role").val("3");
+      $(".o_sectionParam")[0].getBoundingClientRect = () =>
+        ({ left: 10, top: 100, right: 210, bottom: 140, width: 200, height: 40 });
       Tutoriel.demarrer("base"); Tutoriel.aller(${prefs}, 1)`);
     bouton(".o_tutoSuivant");
+    expect(titre()).toBe("Ton rôle");
+    expect(lire(`$("#o_tutoBulle .o_tutoTexte").text()`)).toContain("Change-le ici si besoin");
+    await new Promise((r) => setTimeout(r, lire(`MS_BRAVO_TUTORIEL`) + 100));
+    expect(titre()).toBe("Ton rôle");
+    lire(`$("#role").val("1")[0].dispatchEvent(new Event("change", { bubbles: true }))`);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(lire(`$("#o_tutoBulle .o_tutoNote").text()`)).toBe("✓ Rôle choisi.");
+    await new Promise((r) => setTimeout(r, lire(`MS_BRAVO_TUTORIEL`) + 100));
     expect(titre()).toBe("Autre moyen de mettre à jour");
+    lire(`Tutoriel.fermer(); document.body.innerHTML = ""`);
     // le rôle choisi dans les Préférences ouvertes compte avant d'être enregistré
     lire(`monProfil.parametre.role.valeur = 0;
       $("<select id='role'><option value='0'>Aucun</option><option value='2' selected>Grenier</option></select>").appendTo(document.body)`);
@@ -244,7 +260,7 @@ describe("parcours", () => {
         ({ left: 10, top: 100, right: 210, bottom: 140, width: 200, height: 40 });
       monProfil.parametre.role.valeur = 3;
       Tutoriel.demarrer("base"); Tutoriel.aller(${prefs + 1}, 1)`);
-    expect(titre()).toBe("Autre moyen de mettre à jour");
+    expect(titre()).toBe("Ton rôle");
     bouton(".o_tutoPrecedent");
     expect(titre()).toBe("Les Préférences");
     expect(lire(`$("#o_tutoBulle .o_tutoNote").text()`)).toBe("✓ Préférences ouvertes.");
@@ -259,7 +275,36 @@ describe("parcours", () => {
     expect(titre()).toBe("Ta version");
     bouton(".o_tutoSuivant");
     await new Promise((r) => setTimeout(r, lire(`MS_BRAVO_TUTORIEL`) + 100));
-    expect(titre()).toBe("Autre moyen de mettre à jour");
+    expect(titre()).toBe("Ton rôle");
+  });
+
+  test("numérotation sans trou : une étape passée ne compte pas (signalé par le mainteneur, 06/12/2026)", async () => {
+    const progres = async () => {
+      for (let k = 0; k < 3; k++) await new Promise((r) => setTimeout(r, 0));
+      return lire<string>(`$("#o_tutoBulle .o_tutoProgres").text()`).replace(/^.* · /, "");
+    };
+    // sans site de suivi : l'étape du mot de passe est passée
+    lire(`monProfil.parametre.role.valeur = 3; Tutoriel.demarrer("base")`);
+    const n = etapes("base").length - 1;
+    const vus: string[] = [];
+    for (let k = 0; k < n; k++) {
+      vus.push(await progres());
+      if (k < n - 1) bouton(".o_tutoSuivant");
+    }
+    expect(vus).toEqual(Array.from({ length: n }, (_, k) => `étape ${k + 1} / ${n}`));
+    // retour en arrière, puis en avant : mêmes numéros
+    bouton(".o_tutoPrecedent");
+    expect(await progres()).toBe(`étape ${n - 1} / ${n}`);
+    bouton(".o_tutoSuivant");
+    expect(await progres()).toBe(`étape ${n} / ${n}`);
+    // site de suivi sans mot de passe : l'étape compte
+    lire(`window.OuafSuivi = { site: () => ({}), siteAccepte: () => Promise.resolve(true),
+      codeEnregistre: () => Promise.resolve("") }; Tutoriel.demarrer("base")`);
+    try {
+      expect(await progres()).toBe(`étape 1 / ${n + 1}`);
+    } finally {
+      lire(`delete window.OuafSuivi`);
+    }
   });
 
   test("« Précédent » grisé quand les étapes d'avant sont passées (déjà faites)", async () => {

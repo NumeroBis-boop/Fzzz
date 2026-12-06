@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.171.0",
+    notes: [
+      "Tutoriel « Les bases » : l'étape du rôle est toujours montrée, deux étapes présentent le choix des pages où l'extension agit et la case « Désactiver l'extension », et la numérotation des étapes n'a plus de trou. La colonne « Retour » des floods reste cochée pour les Greniers.",
+    ],
+  },
+  {
     version: "1.170.0",
     notes: [
       "Tutoriel « Les bases » complété (mise à jour de l'extension, mot de passe du site de suivi, antisondes, sonde, colonnes des floods), et « Précédent » ne renvoie plus à l'étape suivante. Nouveaux réglages par défaut, appliqués aussi si tu avais gardé les anciens : antisondes 1 en terrain et 50 en dôme, sonde de 100 de la première unité disponible, colonne « Retour » des floods cochée ; les GIF et smileys de l'alliance sont toujours affichés.",

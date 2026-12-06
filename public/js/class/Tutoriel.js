@@ -105,12 +105,16 @@ const TUTORIELS = {
       },
       {
         titre: "Ton rôle",
-        si: () => !Tutoriel.parcoursRole(),
         prefs: "General",
         cible: "#role",
         proche: ".o_sectionParam",
-        texte: "Choisis ton rôle dans l'alliance : il décide de ton parcours du tutoriel.",
-        fait: () => !!Tutoriel.parcoursRole(),
+        texte: () =>
+          Tutoriel.parcoursRole()
+            ? "Ton rôle dans l'alliance décide de ton parcours du tutoriel. Change-le ici si besoin."
+            : "Choisis ton rôle dans l'alliance : il décide de ton parcours du tutoriel.",
+        // déjà choisi : l'étape le montre, elle passe seule s'il change
+        depart: () => Tutoriel.parcoursRole(),
+        fait: (cible, avant) => !!Tutoriel.parcoursRole() && Tutoriel.parcoursRole() != avant,
         bravo: "Rôle choisi.",
       },
       {
@@ -162,6 +166,23 @@ const TUTORIELS = {
         proche: ".o_sectionParam",
         texte:
           "Choisis les colonnes de la vue <b>Floods et chasses en cours</b>, page Membres de l'alliance : dates, variations et TdC à venir de chaque membre.",
+      },
+      {
+        titre: "Où agit l'extension",
+        prefs: "Pages",
+        cible: "input[data-page]",
+        proche: ".o_sectionParam",
+        texte:
+          "Choisis les pages où l'extension agit : une page décochée reste telle que le jeu l'affiche, au prochain chargement.",
+      },
+      {
+        titre: "Tout désactiver",
+        cible: "#o_desactiverExtension",
+        proche: ".o_desactiverExtension",
+        telephone: true,
+        // la case recharge la page sans extension, tutoriel compris : montrée, pas demandée
+        texte:
+          "Pour couper toute l'extension d'un coup : <b>Désactiver l'extension</b>. Chaque page redevient celle du jeu ; décoche pour la retrouver. Pas maintenant : le tutoriel s'arrêterait.",
       },
       {
         titre: "À toi de jouer",
@@ -552,6 +573,7 @@ class Tutoriel {
     etat.propose = true;
     etat.parcours = id;
     etat.etape = 0;
+    etat.vues = [];
     Tutoriel._garder(etat);
     // la boîte des Préférences, d'où le parcours a pu être lancé, cacherait l'étape
     if ($("#o_boiteParametre:visible").length) $("#o_boiteParametreClose").trigger("click");
@@ -934,7 +956,7 @@ class Tutoriel {
     if (!document.getElementById("o_tutoCadre"))
       $("<div id='o_tutoCadre' aria-hidden='true'></div>").appendTo(document.body);
     let $bulle = $(`<div id='o_tutoBulle' role='dialog' aria-labelledby='o_tutoTitre'>
-        <p class='o_tutoProgres'>Tutoriel · ${parcours.titre} · étape ${i + 1} / ${parcours.etapes.length}</p>
+        <p class='o_tutoProgres'>Tutoriel · ${parcours.titre}</p>
         <p id='o_tutoTitre' class='o_tutoTitre'></p>
         <div class='o_tutoTexte'>${texte}</div>
         <p class='o_tutoNote' style='display:none'></p>
@@ -955,11 +977,45 @@ class Tutoriel {
         if (bouton) bouton.faire();
         if (Tutoriel._verifier) Tutoriel._verifier();
       });
+    if (!etat.parcours) return;
+    if (!etat.vues.includes(i)) {
+      etat.vues.push(i);
+      Tutoriel._garder(etat);
+    }
+    Tutoriel._numeroter(etat.parcours, i, (k, n) =>
+      $bulle.find(".o_tutoProgres").text(`Tutoriel · ${parcours.titre} · étape ${k} / ${n}`),
+    );
     // étapes d'avant passées (déjà faites) : « Précédent » grisé plutôt que sans effet
     Tutoriel._precedente(etat.parcours, i, (j) => {
       precedente = j;
       $bulle.find(".o_tutoPrecedent").prop("disabled", j < 0);
     });
+  }
+  /**
+   * Numéro de l'étape `i` parmi celles montrées : avant elle, celles déjà
+   * montrées dans ce parcours ; après, celles qui le seront (page cochée, `si`
+   * vrai) ou l'ont déjà été. Une étape passée ne laisse pas de trou.
+   *
+   * @static
+   * @method _numeroter
+   * @param {String} parcours
+   * @param {Number} i
+   * @param {Function} suite (numero: Number, total: Number)
+   */
+  static _numeroter(parcours, i, suite) {
+    let etapes = TUTORIELS[parcours].etapes,
+      vues = Tutoriel.etat().vues,
+      numero = vues.filter((j) => j < i).length + 1,
+      apres = [];
+    for (let j = i + 1; j < etapes.length; j++)
+      apres.push(
+        vues.includes(j)
+          ? true
+          : Tutoriel.etapePossible(parcours, j, 1) != j
+            ? false
+            : !etapes[j].si || new Promise((ok) => Tutoriel._quand(etapes[j], ok)),
+      );
+    Promise.all(apres).then((r) => suite(numero, numero + r.filter(Boolean).length));
   }
   /**
    * Étape montrée avant `i`, son `si` demandé ; -1 sans.
@@ -1082,6 +1138,7 @@ class Tutoriel {
     if (etat.parcours && !etat.termines.includes(etat.parcours)) etat.termines.push(etat.parcours);
     etat.parcours = null;
     etat.etape = 0;
+    etat.vues = [];
     Tutoriel._garder(etat);
     Tutoriel.fermer();
     $("#o_tutoParcours").html(Tutoriel.boutons());
@@ -1094,6 +1151,7 @@ class Tutoriel {
     let etat = Tutoriel.etat();
     etat.parcours = null;
     etat.etape = 0;
+    etat.vues = [];
     Tutoriel._garder(etat);
     Tutoriel.fermer();
     $.toast({
@@ -1234,6 +1292,11 @@ class Tutoriel {
       termines: Array.isArray(t.termines) ? t.termines.filter((id) => TUTORIELS[id]) : [],
       parcours: ouvert && TUTORIELS[t.parcours] ? t.parcours : null,
       etape: ouvert && Number.isInteger(t.etape) && t.etape >= 0 ? t.etape : 0,
+      // étapes montrées dans ce parcours : la numérotation saute celles passées
+      vues:
+        ouvert && TUTORIELS[t.parcours] && Array.isArray(t.vues)
+          ? t.vues.filter((j) => Number.isInteger(j))
+          : [],
     };
   }
   static _garder(etat) {

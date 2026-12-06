@@ -473,11 +473,13 @@ describe("greniers de la liste : rôle et réglages des greniers, une fois par n
         "membresFloodsProchain",
         "membresFloodsVariation",
         "membresFloodsTrajet",
-        "membresFloodsRetour",
         "membresFloodsEtat",
         "lanceurChasse",
       ].sort(),
     );
+    // colonne « Retour » des floods : cochée pour les greniers aussi (mainteneur, 06/12/2026)
+    expect(a.membresFloodsRetour).toBe(true);
+    expect(lire(`localStorage.getItem("fzzz_affichage_membresFloodsRetour")`)).toBeNull();
     // chaque clé de la liste est bien un affichage réglable
     expect(lire(`GRENIER_DECOCHES.every((c) => c in AFFICHAGES_REGLABLES)`)).toBe(true);
     // seuls les affichages qui changent de leur état par défaut sont écrits

@@ -27,7 +27,7 @@ describe("taille du texte de l'extension sur téléphone", () => {
       expect(avecTaille[0]![2]).toMatch(new RegExp(`(^|[\\s;])${propriete}: none;`));
   });
 
-  test("les éléments de l'extension, par classe ou par identifiant ; ni <html>, ni ceux du jeu, ni les champs et boutons, ni les messages du chat", () => {
+  test("les éléments de l'extension, par classe ou par identifiant ; ni <html>, ni ceux du jeu, ni les champs et boutons, ni les messages et la mise en forme du chat", () => {
     // sur plusieurs lignes après oxfmt ; happy-dom refuse un saut de ligne dans :not()
     const selecteur = String(avecTaille[0]![1])
       .replace(/\s+/g, " ")
@@ -57,6 +57,11 @@ describe("taille du texte de l'extension sur téléphone", () => {
       // messages du chat du jeu, réécrits par l'extension : grossis comme le reste du chat
       `<p id="m12" class="o_parsed">Alpha (12h03) : <span id="o_citem12" class="reduce">citer</span> : salut</p>`,
       `<span id="o_citem12" class="reduce souligne cursor">citer</span>`,
+      // boutons de mise en forme du chat sans Compte+, à côté d'« Envoyer »
+      `<div class="o_group_bouton o_group_bouton_chat"></div>`,
+      `<span id="o_msgUp" class="option_gestion">aA</span>`,
+      `<span id="o_msgB" class="option_gestion gras">B</span>`,
+      `<span id="o_msgAlly" class="option_gestion"></span>`,
     ])
       expect([html, touche(html)]).toEqual([html, false]);
     // <html> porte des classes o_ (o_chrome, o_originePage, o_sans_…) : la page du jeu entière

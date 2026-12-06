@@ -32,10 +32,11 @@
  * garde sa taille, comme celui du jeu ; <html> porte aussi des classes o_.
  * Un champ ou un bouton suit son parent : posé parmi ceux du jeu, il en garde
  * la taille (« GIF » du chat plus grand qu'« Envoyer », téléphone, 06/12/2026).
- * Les messages du chat (et leur « citer ») sont ceux du jeu : grossis comme lui. */
+ * Les messages du chat (et leur « citer ») et ses boutons de mise en forme sans
+ * Compte+ sont parmi ceux du jeu : grossis comme lui. */
 :is([class^="o_"], [class*=" o_"], [id^="o_"]):not(html):not(input):not(button):not(select):not(
     textarea
-  ):not(.o_parsed):not([id^="o_cite"]) {
+  ):not(.o_parsed):not([id^="o_cite"]):not(.o_group_bouton_chat):not([id^="o_msg"]) {
   -moz-text-size-adjust: none;
   -webkit-text-size-adjust: none;
   text-size-adjust: none;

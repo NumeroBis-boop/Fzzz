@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.171.5",
+    notes: [
+      "Sur téléphone, sans Compte+, les boutons de mise en forme du chat reprennent la taille du bouton « Envoyer ».",
+    ],
+  },
+  {
     version: "1.171.4",
     notes: [
       "Sur téléphone, les messages du chat de l'alliance reprennent la taille du reste du chat.",

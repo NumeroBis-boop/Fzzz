@@ -117,7 +117,8 @@ describe("page d'attaque : sondes", () => {
       ["Jeune Soldate Naine", "", "", "27 699"],
       ["Soldate Naine", "", "", "5 339"],
     ];
-    ouvrir(armee, { sondeUnite: 1, sondeQuantite: 3, sondeLieu: 0 });
+    // indice de NOM_UNITE (2 : Soldate Naine) ; 0 : la première disponible
+    ouvrir(armee, { sondeUnite: 2, sondeQuantite: 3, sondeLieu: 0 });
     page.lire(`p.activerBoutons(); $("#lieu").val("2"); $("#o_sonder")[0].click();`);
     const posts = page.lire<{ url: string; donnees: Record<string, unknown> }[]>(`posts`);
     expect(posts.length).toBe(1);
@@ -137,19 +138,27 @@ describe("page d'attaque : sondes", () => {
     expect(page.lire(`[posts[0].donnees.lieu, $("#lieu").val()]`)).toEqual(["3", "1"]);
   });
   test("quantité plafonnée à ce que j'ai ; unité absente : 1 de la moins chère", () => {
-    ouvrir([["Soldate Naine", "", "2", ""]], { sondeUnite: 1, sondeQuantite: 50, sondeLieu: 0 });
+    ouvrir([["Soldate Naine", "", "2", ""]], { sondeUnite: 2, sondeQuantite: 50, sondeLieu: 0 });
     page.lire(`p.activerBoutons(); $("#o_sonder")[0].click();`);
     expect(page.lire(`posts[0].donnees.unite1`)).toBe(2);
-    ouvrir(
-      [
-        ["Jeune Soldate Naine", "", "", ""],
-        ["Soldate", "", "", "40"],
-        ["Artilleuse", "", "", "12"],
-      ],
-      { sondeUnite: 0, sondeQuantite: 5, sondeLieu: 0 },
-    );
+    const armee: [string, string, string, string][] = [
+      ["Jeune Soldate Naine", "", "", ""],
+      ["Soldate", "", "", "40"],
+      ["Artilleuse", "", "", "12"],
+    ];
+    ouvrir(armee, { sondeUnite: 1, sondeQuantite: 5, sondeLieu: 0 });
     page.lire(`p.activerBoutons(); $("#o_sonder")[0].click();`);
     expect(champs()).toEqual({ unite2: "0", unite3: "1" });
+  });
+  test("« Première disponible » (défaut) : la première unité que j'ai, dans l'ordre du jeu", () => {
+    const armee: [string, string, string, string][] = [
+      ["Jeune Soldate Naine", "", "", ""],
+      ["Soldate", "", "", "40"],
+      ["Artilleuse", "", "", "12"],
+    ];
+    ouvrir(armee, { sondeUnite: 0, sondeQuantite: 100, sondeLieu: 0 });
+    page.lire(`p.activerBoutons(); $("#o_sonder")[0].click();`);
+    expect(champs()).toEqual({ unite2: "40", unite3: "0" });
   });
   test("aucune troupe : rien n'est envoyé, notification", () => {
     ouvrir([["Jeune Soldate Naine", "", "", ""]]);

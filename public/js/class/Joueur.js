@@ -21,6 +21,13 @@ const ALERTE_FLOODS_HEURES = [0.5, 1, 2, 3, 4, 6, 8, 12, 24];
 const ALERTE_FLOODS_DEFAUT = 3;
 const ALERTE_FLOODS_ANCIEN_DEFAUT = 1;
 const CLE_ALERTE_FLOODS_3H = "fzzz_alerteFloods3h";
+// antisonde et sonde par défaut (mainteneur, 06/12/2026) : 1 en terrain, 50 en
+// dôme, sonde de 100, première unité disponible ; les anciens défauts (0 en dôme,
+// sonde de 1 Jeune Soldate Naine), enregistrés avec les autres réglages sans
+// avoir été choisis, passent aux nouveaux une fois par navigateur
+const ANTISONDE_DOME_DEFAUT = 50;
+const SONDE_DEFAUT = 100;
+const CLE_DEFAUTS_SONDES = "fzzz_defautsSondes";
 // répartition des unités entre les chasses du lanceur (SimulationChasse.repartir)
 const REPARTITION_CHASSE = ["Normale", "Mélangée"];
 const REPARTITION_MELANGEE = 1;
@@ -204,11 +211,17 @@ class Joueur {
       "uniteAntisondeDome",
       "Antisonde max en dôme",
       "number",
-      0,
+      ANTISONDE_DOME_DEFAUT,
     );
-    // liste des unités posée à l'affichage des préférences (NOM_UNITE, content.js)
+    // 0 : première unité disponible, sinon indice de NOM_UNITE ; liste posée à
+    // l'affichage des préférences (NOM_UNITE, content.js)
     this._parametre["sondeUnite"] = new Parametre("sondeUnite", "Unité de sonde", "select", 0, []);
-    this._parametre["sondeQuantite"] = new Parametre("sondeQuantite", "Sonde", "number", 1);
+    this._parametre["sondeQuantite"] = new Parametre(
+      "sondeQuantite",
+      "Sonde",
+      "number",
+      SONDE_DEFAUT,
+    );
     this._parametre["sondeLieu"] = new Parametre("sondeLieu", "Lieu de sonde", "select", 0, [
       "Celui de la liste Lieu",
       "Terrain de chasse",
@@ -709,6 +722,23 @@ class Joueur {
           localStorage.setItem("outiiil_parametre", JSON.stringify(this._parametre));
         }
         localStorage.setItem(CLE_ALERTE_FLOODS_3H, "1");
+      }
+      if (!localStorage.getItem(CLE_DEFAUTS_SONDES)) {
+        let p = this._parametre;
+        // unité de sonde : 0 était la Jeune Soldate Naine (indice de NOM_UNITE − 1)
+        if (data && data.sondeUnite != null) {
+          let u = parseInt(data.sondeUnite) || 0;
+          p["sondeUnite"].valeur = u > 0 ? u + 1 : 0;
+        }
+        if (data && data.sondeQuantite == 1) p["sondeQuantite"].valeur = SONDE_DEFAUT;
+        if (data && data.uniteAntisondeDome == 0)
+          p["uniteAntisondeDome"].valeur = ANTISONDE_DOME_DEFAUT;
+        if (
+          data &&
+          (data.sondeUnite != null || data.sondeQuantite != null || data.uniteAntisondeDome != null)
+        )
+          localStorage.setItem("outiiil_parametre", JSON.stringify(p));
+        localStorage.setItem(CLE_DEFAUTS_SONDES, "1");
       }
       if (!localStorage.getItem(CLE_MARQUES_RECOCHEES)) {
         MARQUES_SANS_RECEPTION.forEach((cle) => localStorage.setItem("fzzz_affichage_" + cle, "1"));

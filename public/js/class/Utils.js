@@ -258,8 +258,7 @@ const AFFICHAGES_CONVOIS = {
     "Convois en cours en deux colonnes : le suivi des convois à gauche, le texte replié à droite (« Annuler » jamais près d'un bouton d'envoi)",
   convoisSansReceptionBarree: "Sa ligne barrée",
   convoisSansReceptionRouge: "Sa ligne en rouge",
-  convoisSansReceptionColonne:
-    "Colonne « Statut des stocks » : « ⚠️ Plein ⚠️ » s'il ne veut pas de convois, « ✅ » s'il en accepte, « (+avance) » s'il a demandé une avance",
+  convoisSansReceptionColonne: "Colonne « Statut des stocks »",
 };
 // marques du Récapitulatif pour un joueur qui ne veut pas de convois, cumulables
 // (demande du mainteneur) ; dans cet ordre dans Préférences → Convois
@@ -287,7 +286,8 @@ const AFFICHAGES_REGLABLES = {
   couleurAttaquer: true,
   statArmee: true,
   lanceurFlood: true,
-  // messagerie : tout décoché par défaut sauf les smileys (règle du mainteneur)
+  // messagerie : tout décoché par défaut sauf les smileys (règle du mainteneur) ;
+  // GIF et smileys de l'alliance, sans case : toujours montrés (mainteneur, 06/12/2026)
   messagerieCouleurs: false,
   messagerieCopie: false,
   messagerieAnalyse: false,
@@ -297,13 +297,11 @@ const AFFICHAGES_REGLABLES = {
   messagerieNonLus: false,
   messagerieMiseEnForme: false,
   messagerieSmileys: true,
-  messagerieSmileysAlliance: true,
   membresTableau: true,
   membresFloods: true,
   membresMoi: true,
   // colonnes de la vue « Floods et chasses en cours » : la liste du mainteneur
-  // (14/11/2026), cochées par défaut celles que la vue montrait déjà, sauf le
-  // rang ; état et retour décochés par défaut (demande du 15/11/2026)
+  // (14/11/2026) ; cochées par défaut celles de sa capture du 06/12/2026
   membresFloodsRang: false,
   membresFloodsPseudo: true,
   membresFloodsTdc: true,
@@ -313,14 +311,8 @@ const AFFICHAGES_REGLABLES = {
   membresFloodsVariation: false,
   membresFloodsFinal: true,
   membresFloodsTrajet: false,
-  membresFloodsRetour: false,
+  membresFloodsRetour: true,
   membresFloodsEtat: false,
-  chatMesGif: true,
-  chatGifAlliance: true,
-  chatSmileysAlliance: true,
-  // forum : demande du mainteneur, 14/11/2026 (« l'option de mettre des smileys et GIF dans les forums »)
-  forumGif: true,
-  forumSmileysAlliance: true,
   rappelExport: true,
   lanceurChasse: true,
   convoisSuiviLignes: true,

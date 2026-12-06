@@ -56,7 +56,6 @@ const ONGLETS_PARAMETRE = [
       "messagerieExport",
       "messagerieMiseEnForme",
       "messagerieSmileys",
-      "messagerieSmileysAlliance",
     ],
   },
   {
@@ -79,11 +78,6 @@ const ONGLETS_PARAMETRE = [
       "membresFloodsTrajet",
       "membresFloodsRetour",
       "membresFloodsEtat",
-      "chatMesGif",
-      "chatGifAlliance",
-      "chatSmileysAlliance",
-      "forumGif",
-      "forumSmileysAlliance",
     ],
   },
   { id: "Partage", titre: "Partage de données", pages: [], affichages: ["rappelExport"] },
@@ -722,7 +716,7 @@ class BoiteParametre extends Boite {
    */
   ongletAttaque() {
     let p = monProfil.parametre;
-    p["sondeUnite"].valeurPossible = NOM_UNITE.slice(1);
+    p["sondeUnite"].valeurPossible = ["Première disponible", ...NOM_UNITE.slice(1)];
     this._gardees = new UnitesGardees(
       "o_gardeesDefaut",
       () => {
@@ -791,11 +785,7 @@ class BoiteParametre extends Boite {
         )}
         ${this.section(
           "Écrire un message",
-          this.cases("Messagerie", [
-            "messagerieMiseEnForme",
-            "messagerieSmileys",
-            "messagerieSmileysAlliance",
-          ]),
+          this.cases("Messagerie", ["messagerieMiseEnForme", "messagerieSmileys"]),
         )}
       </form>`);
     let enregistrer = (type) => {
@@ -936,7 +926,7 @@ class BoiteParametre extends Boite {
         ${this.section(
           `Suivi des convois de l'alliance ${this.etiquette("Grenier")}`,
           `${this.cases("Convois", ["convoisSuiviLignes"])}
-            <p class='left small'>Site (réglages de l'alliance) : <a href='${Utils.echapper(site.url)}' target='_blank' rel='noopener'>${Utils.echapper(site.hote)}</a> <span id='o_siteConvoisEtat'></span></p>
+            <p class='left small'>Site : <a href='${Utils.echapper(site.url)}' target='_blank' rel='noopener'>${Utils.echapper(site.hote)}</a> <span id='o_siteConvoisEtat'></span></p>
             <p class='left small o_reglage'><label for='o_ouafCode'>Mot de passe du site de suivi :</label>
               <input type='password' id='o_ouafCode' autocomplete='new-password' spellcheck='false' style='width:12em'/>
               <button type='button' id='o_ouafCodeVoir' class='o_button' title='Afficher le mot de passe enregistré'>👁 Afficher</button>
@@ -945,16 +935,16 @@ class BoiteParametre extends Boite {
             <p id='o_ouafCodeEtat' class='left small'></p>
             <p id='o_profilSiteEtat' class='left small'></p>
             ${this.aide(
-              "Le mot de passe reste dans ton navigateur, dans l'espace privé de l'extension.",
-              "Il n'est envoyé qu'au site de suivi, une fois ce site accepté : pour « 📤 Envoyer au suivi » à côté d'un convoi, la colonne « Convoi à faire » du Récapitulatif (avec les avances demandées sur la page Avances du site), le lien « Ouvrir le site de suivi des convois » et la mise à jour de ton profil sur le site (niveaux de l'Étable à pucerons et de la Champignonnière, nombre total d'ouvrières, convois compris), une fois par jour et quand l'un de ces deux niveaux change. Si les réglages de l'alliance donnent un autre site et que tu l'acceptes, ce mot de passe est effacé : il ne part pas vers le nouveau site.",
+              "",
+              "Le site est donné par les réglages de l'alliance. Le mot de passe reste dans ton navigateur, dans l'espace privé de l'extension. Il n'est envoyé qu'au site de suivi, une fois ce site accepté : pour « 📤 Envoyer au suivi » à côté d'un convoi, la colonne « Convoi à faire » du Récapitulatif (avec les avances demandées sur la page Avances du site), le lien « Ouvrir le site de suivi des convois » et la mise à jour de ton profil sur le site (niveaux de l'Étable à pucerons et de la Champignonnière, nombre total d'ouvrières, convois compris), une fois par jour et quand l'un de ces deux niveaux change. Si les réglages de l'alliance donnent un autre site et que tu l'acceptes, ce mot de passe est effacé : il ne part pas vers le nouveau site.",
             )}`,
         )}
         ${this.section(
           `Récapitulatif : joueur qui ne veut pas de convois ${this.etiquette("Grenier")}`,
-          `<p class='left small'>Le montrer par (une case ou plusieurs) :</p>${this.cases("Convois", MARQUES_SANS_RECEPTION)}` +
+          this.cases("Convois", MARQUES_SANS_RECEPTION) +
             this.aide(
               "",
-              "Ligne barrée, ligne en rouge, colonne « Statut des stocks » : « ⚠️ Plein ⚠️ » pour ce joueur, « ✅ » s'il accepte, « (+avance) » en vert et en gras s'il a demandé une avance sur la page Avances du site (après « ⚠️ Plein ⚠️ » s'il ne veut pas de convois), « — » quand le site ne le dit pas (aucun convoi prévu vers lui). Aucune case cochée : rien n'est signalé. Lu avec la colonne « Convoi à faire » à l'ouverture de la page Convois, mot de passe du site enregistré : rien de plus n'est demandé au site. Les montants restent ceux du site, et un clic sur un montant remplit toujours le convoi. Sur téléphone, la colonne élargit le tableau ; la ligne barrée ou rouge ne prend pas de place.",
+              "Une case ou plusieurs. Ligne barrée, ligne en rouge, colonne « Statut des stocks » : « ⚠️ Plein ⚠️ » pour ce joueur, « ✅ » s'il accepte, « (+avance) » en vert et en gras s'il a demandé une avance sur la page Avances du site (après « ⚠️ Plein ⚠️ » s'il ne veut pas de convois), « — » quand le site ne le dit pas (aucun convoi prévu vers lui). Aucune case cochée : rien n'est signalé. Lu avec la colonne « Convoi à faire » à l'ouverture de la page Convois, mot de passe du site enregistré : rien de plus n'est demandé au site. Les montants restent ceux du site, et un clic sur un montant remplit toujours le convoi. Sur téléphone, la colonne élargit le tableau ; la ligne barrée ou rouge ne prend pas de place.",
             ),
         )}
         ${this.section(
@@ -963,8 +953,8 @@ class BoiteParametre extends Boite {
             "Compter les ouvrières qui reviennent de convoi avant la récolte",
           ) +
             this.aide(
-              "Efficace seulement avec le Compte+ réglé sur l'affectation automatique Nourriture ou Matériaux (page Ressources) : les ouvrières qui arrivent y sont mises au travail d'elles-mêmes.",
-              "Au clic sur un montant du Récapitulatif (page Convois), l'extension lit tes pages Ressources (prochaine récolte, ouvrières, TdC, chasses en cours) et Armée (tes floods en cours, quand l'encart Compte+ en montre). À chaque récolte où le convoi envoyé est dehors, ouvrières disponibles = ouvrières présentes + celles d'un convoi qui rentre au moins une minute avant la récolte − ton TdC − le terrain de tes chasses et de tes floods arrivés avant la récolte (prise calculée comme dans « Mes attaques en cours »). Le plus petit résultat est retenu ; un convoi qui revient au moins une minute avant la prochaine récolte peut emmener toutes tes ouvrières. Le calcul vaut pour un convoi lancé dans les 5 minutes. Par prudence, les floods que tu reçois et les ouvrières pondues ne comptent pas. Sans Compte+, ou réglé sur la croix ou « Ratio », il faut affecter soi-même celles qui reviennent avant chaque récolte.",
+              "Avec le Compte+ en affectation automatique seulement.",
+              "Efficace seulement avec le Compte+ réglé sur l'affectation automatique Nourriture ou Matériaux (page Ressources) : les ouvrières qui arrivent y sont mises au travail d'elles-mêmes. Au clic sur un montant du Récapitulatif (page Convois), l'extension lit tes pages Ressources (prochaine récolte, ouvrières, TdC, chasses en cours) et Armée (tes floods en cours, quand l'encart Compte+ en montre). À chaque récolte où le convoi envoyé est dehors, ouvrières disponibles = ouvrières présentes + celles d'un convoi qui rentre au moins une minute avant la récolte − ton TdC − le terrain de tes chasses et de tes floods arrivés avant la récolte (prise calculée comme dans « Mes attaques en cours »). Le plus petit résultat est retenu ; un convoi qui revient au moins une minute avant la prochaine récolte peut emmener toutes tes ouvrières. Le calcul vaut pour un convoi lancé dans les 5 minutes. Par prudence, les floods que tu reçois et les ouvrières pondues ne comptent pas. Sans Compte+, ou réglé sur la croix ou « Ratio », il faut affecter soi-même celles qui reviennent avant chaque récolte.",
             ),
         )}
       </form>`);
@@ -975,7 +965,7 @@ class BoiteParametre extends Boite {
         $("#o_ouafCodeEtat").html(
           code
             ? "<span class='green'>Mot de passe enregistré.</span>"
-            : "<span class='red'>Aucun mot de passe enregistré : à renseigner pour envoyer tes convois au suivi.</span>",
+            : "<span class='red'>Aucun mot de passe enregistré.</span>",
         ),
       masquer = () => {
         $("#o_ouafCode").attr("type", "password").val("");
@@ -1082,7 +1072,7 @@ class BoiteParametre extends Boite {
     );
   }
   /**
-   * Alliance : page Membres de l'alliance, chats et forum.
+   * Alliance : page Membres de l'alliance (GIF et smileys des chats et du forum : sans case).
    *
    * @method ongletAlliance
    */
@@ -1103,8 +1093,6 @@ class BoiteParametre extends Boite {
               "Prochain mouvement : la première minute où le TdC du membre change d'après les floods et chasses partagés (minute du rapport de combat), ceux de cette minute comptés ensemble (multi-flood) ; sa variation est leur somme. Les floods hors portée, sans effet sur le TdC, ne comptent pas. Temps de trajet : à ta Vitesse d'attaque (page Laboratoire), avec les coordonnées gardées par l'extension (Carte de l'alliance, sinon export des joueurs du jeu, lu une fois si besoin). Retour : minute du rapport d'une attaque partie au chargement de la page, avec ce temps de trajet, comme la vue « Temps de trajet ». État de la colonie : le contenu de la colonne « Etat » du tableau du jeu, en dernière colonne.",
             ),
         )}
-        ${this.section("Chats", this.cases("Alliance", ["chatMesGif", "chatGifAlliance", "chatSmileysAlliance"]))}
-        ${this.section("Forum de l'alliance", this.cases("Alliance", ["forumGif", "forumSmileysAlliance"]))}
       </form>`);
     return this;
   }

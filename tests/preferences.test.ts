@@ -189,7 +189,6 @@ describe("onglets de la liste du mainteneur", () => {
       "membresFloodsProchain",
       "membresFloodsVariation",
       "membresFloodsTrajet",
-      "membresFloodsRetour",
       "membresFloodsEtat",
     ]);
     expect(Object.fromEntries(cases.map((c) => [c[1], c[0]]))).toMatchObject({
@@ -211,8 +210,6 @@ describe("onglets de la liste du mainteneur", () => {
       membresFloodsTrajet: "Alliance",
       membresFloodsEtat: "Alliance",
       membresFloodsRetour: "Alliance",
-      chatSmileysAlliance: "Alliance",
-      forumGif: "Alliance",
       rappelExport: "Partage",
     });
     // chaque case dans l'onglet qui la déclare

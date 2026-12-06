@@ -785,7 +785,7 @@ class ChatGif {
    *
    * @static
    * @method messagerie
-   * @param {{gif: Boolean, smileys: Boolean}} [sections] défaut : GIF, et Smileys selon sa case
+   * @param {{gif: Boolean, smileys: Boolean}} [sections] défaut : les deux (affichage sans case)
    */
   static messagerie(
     sections = { gif: true, smileys: Utils.affichage("messagerieSmileysAlliance") },

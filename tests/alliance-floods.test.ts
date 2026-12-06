@@ -540,14 +540,17 @@ describe("page Membres, prochain mouvement et temps de trajet", () => {
   );
 
   test("ni temps de trajet ni retour cochés : l'export public n'est pas lu", async () => {
-    page.lire(`window.LECTURES = 0;`);
+    page.lire(
+      `window.LECTURES = 0; localStorage.setItem("fzzz_affichage_membresFloodsRetour", "0");`,
+    );
     await ouvrir(
       PARTAGES,
       `monProfil.niveauRecherche = [0, 0, 0, 0, 0, 0, 5];
        monProfil.getTempsParcours2 = (j) => j.x * 1000 + j.y;
        ExportJoueurs.base = () => (LECTURES++, Promise.resolve({}));`,
     );
-    page.lire(`delete monProfil.niveauRecherche; delete monProfil.getTempsParcours2;`);
+    page.lire(`delete monProfil.niveauRecherche; delete monProfil.getTempsParcours2;
+      localStorage.removeItem("fzzz_affichage_membresFloodsRetour");`);
     expect(page.lire(`LECTURES`)).toBe(0);
   });
 
@@ -596,7 +599,7 @@ describe("page Membres, colonnes de la vue « Floods » choisies dans les Préf�
     return visibles();
   };
 
-  test("par défaut : pseudo, TdC actuel (avec ses épées), dernier mouvement, variation totale, TdC final", async () => {
+  test("par défaut (capture du mainteneur, 06/12/2026) : pseudo, TdC actuel (avec ses épées), dernier mouvement, variation totale, TdC final, retour", async () => {
     expect(await avec({})).toEqual([
       "Pseudo",
       "",
@@ -605,6 +608,7 @@ describe("page Membres, colonnes de la vue « Floods » choisies dans les Préf�
       "Date dernier mouvement",
       "Variation totale de TdC",
       "TdC final",
+      "Retour",
     ]);
   });
 
@@ -628,6 +632,7 @@ describe("page Membres, colonnes de la vue « Floods » choisies dans les Préf�
       "Prochaine variation de TdC",
       "TdC final",
       "Temps de trajet",
+      "Retour",
     ]);
     // les autres vues ne montrent jamais les colonnes ajoutées
     page.lire(`$(".o_allVue[data-vue='reset']").trigger("click")`);
@@ -653,6 +658,8 @@ describe("page Membres, colonnes de la vue « Floods » choisies dans les Préf�
     );
 
   test("état de la colonie : copie des deux cellules « Etat » du jeu en dernière colonne, décochée par défaut", async () => {
+    const sansRetour = { membresFloodsRetour: false };
+    cocher(sansRetour);
     await ouvrir(PARTAGES, "", "complet");
     expect(affiche().entetes).toEqual([
       "Pseudo",
@@ -710,6 +717,7 @@ describe("page Membres, colonnes de la vue « Floods » choisies dans les Préf�
     page.lire(`$(".o_allVue[data-vue='reset']").trigger("click")`);
     expect(affiche().entetes).toContain("Etat ×2");
     expect(affiche().entetes).not.toContain("État de la colonie");
+    decocher(sansRetour);
   });
 
   test("état et retour cochés avec les colonnes Tdt / Retour de la vue « Temps de trajet »", async () => {

@@ -166,7 +166,10 @@ describe("page d'attaque : flood dégressif réglable", () => {
       page.lire<string[]>(
         `$("#o_floodGardees").children().slice(0, 2).map((i, l) => l.textContent.trim().replace(/\\s+/g, " ")).get()`,
       ),
-    ).toEqual(["Unités gardées pour cette attaque :", "les antisondes (1 en terrain + 0 en dôme)"]);
+    ).toEqual([
+      "Unités gardées pour cette attaque :",
+      "les antisondes (1 en terrain + 50 en dôme)",
+    ]);
   });
 
   test("antisondes gardées ou non pour cette attaque", () => {

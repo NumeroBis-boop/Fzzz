@@ -440,26 +440,32 @@ class PageAttaquer {
     return dispo;
   }
   /**
-   * Sonde à envoyer : l'unité des préférences, au plus la quantité réglée ;
-   * si je n'en ai pas, une seule unité de la moins chère à produire.
+   * Sonde à envoyer : l'unité des préférences (sans : la première disponible,
+   * dans l'ordre de NOM_UNITE), au plus la quantité réglée ; si je n'ai pas
+   * l'unité choisie, une seule unité de la moins chère à produire.
    *
    * @static
    * @method compositionSonde
    * @param {Object} dispo résultat de unitesDisponibles
-   * @param {String} nom unité choisie dans les préférences
+   * @param {String|null} nom unité choisie dans les préférences, null : la première disponible
    * @param {Number} quantite quantité choisie dans les préférences
    * @return {{nom: String, id: String, nb: Number}|null} null : aucune troupe
    */
   static compositionSonde(dispo, nom, quantite) {
-    if (dispo[nom])
+    let rang = (n) => Utils.indexUnite(n);
+    if (!nom)
+      nom =
+        Object.keys(dispo)
+          .filter((n) => rang(n) > 0)
+          .sort((a, b) => rang(a) - rang(b))[0] || null;
+    if (nom && dispo[nom])
       return { nom, id: dispo[nom].id, nb: Math.max(1, Math.min(quantite, dispo[nom].nb)) };
-    let rang = (n) => Utils.indexUnite(n),
-      noms = Object.keys(dispo)
-        .filter((n) => rang(n) > 0)
-        .sort(
-          (a, b) =>
-            COUT_UNITE[rang(a)] - COUT_UNITE[rang(b)] || VIE_UNITE[rang(a)] - VIE_UNITE[rang(b)],
-        );
+    let noms = Object.keys(dispo)
+      .filter((n) => rang(n) > 0)
+      .sort(
+        (a, b) =>
+          COUT_UNITE[rang(a)] - COUT_UNITE[rang(b)] || VIE_UNITE[rang(a)] - VIE_UNITE[rang(b)],
+      );
     return noms.length ? { nom: noms[0], id: dispo[noms[0]].id, nb: 1 } : null;
   }
   /**
@@ -473,7 +479,9 @@ class PageAttaquer {
     let p = monProfil.parametre,
       sonde = PageAttaquer.compositionSonde(
         PageAttaquer.unitesDisponibles(),
-        NOM_UNITE[(parseInt(p["sondeUnite"].valeur) || 0) + 1],
+        (parseInt(p["sondeUnite"].valeur) || 0) > 0
+          ? NOM_UNITE[parseInt(p["sondeUnite"].valeur)]
+          : null,
         parseInt(p["sondeQuantite"].valeur) || 1,
       );
     if (!sonde) {

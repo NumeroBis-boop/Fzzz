@@ -87,6 +87,13 @@ const TUTORIELS = {
     titre: "Les bases",
     etapes: [
       {
+        titre: "Ta version",
+        cible: [".o_majDisponible", ".o_versionExtension"],
+        telephone: true,
+        texte:
+          "Ta version est en haut de la boîte Extension OUAF. En vert, à jour ; en rouge, touche le lien <b>mettre à jour</b> qui apparaît dessous.",
+      },
+      {
         titre: "Les Préférences",
         cible: "#o_itemParametre",
         proche: ".o_toolbarOutil",
@@ -107,12 +114,54 @@ const TUTORIELS = {
         bravo: "Rôle choisi.",
       },
       {
-        titre: "Un problème ?",
+        titre: "Autre moyen de mettre à jour",
         prefs: "General",
-        cible: "#o_copierJournal",
+        cible: "#o_majFzzz",
         proche: ".o_sectionParam",
         texte:
-          "Touche <b>Copier le journal de débug</b> et colle-le à celui qui s'occupe de l'extension dans ton alliance.",
+          "Ou touche <b>Mettre à jour l'extension</b>, ici : ton gestionnaire de scripts propose la nouvelle version. Accepte-la, puis recharge la page.",
+      },
+      {
+        titre: "Ton mot de passe du site de suivi",
+        si: () =>
+          Tutoriel.siteConvois() &&
+          Promise.all([OuafSuivi.siteAccepte(), OuafSuivi.codeEnregistre()]).then(
+            ([accepte, code]) => !accepte || !code,
+          ),
+        prefs: "Convois",
+        cible: "#o_ouafCode",
+        proche: ".o_sectionParam",
+        texte:
+          "Touche <b>Accepter ce site</b> s'il est proposé. Tape ton mot de passe du site de suivi des convois, puis touche <b>Enregistrer</b>.",
+        fait: () =>
+          $("#o_siteConvoisEtat .green").length > 0 && $("#o_ouafCodeEtat .green").length > 0,
+        bravo: "Mot de passe enregistré.",
+      },
+      {
+        titre: "Tes antisondes",
+        prefs: "Armee",
+        cible: "#uniteAntisondeTerrain",
+        proche: ".o_sectionParam",
+        texte:
+          "Choisis tes antisondes, gardées au replacement de l'armée et au flood. Par défaut : 1 en terrain, 50 en dôme, première unité disponible.",
+      },
+      {
+        titre: "Ta sonde",
+        prefs: "Attaque",
+        cible: "#sondeUnite",
+        proche: ".o_sectionParam",
+        texte:
+          "Choisis ta sonde, envoyée par le bouton <b>Sonder</b> de la page d'attaque. Par défaut : 100 unités, la première disponible.",
+      },
+      {
+        titre: "Les colonnes des floods",
+        groupe: "Membre",
+        si: () => Utils.affichageCoche("membresFloods") && !Utils.sansConfigAlliance(),
+        prefs: "Alliance",
+        cible: "input[data-affichage='membresFloodsRang']",
+        proche: ".o_sectionParam",
+        texte:
+          "Choisis les colonnes de la vue <b>Floods et chasses en cours</b>, page Membres de l'alliance : dates, variations et TdC à venir de chaque membre.",
       },
       {
         titre: "À toi de jouer",
@@ -776,6 +825,9 @@ class Tutoriel {
       depart = etape.depart ? etape.depart(cible) : null,
       fini = false,
       parti = false,
+      // revenu par « Précédent » sur une action déjà faite : ✓ sans repartir seul,
+      // sinon l'étape renverrait aussitôt à la suivante
+      retour = Tutoriel._sens < 0,
       // pendant le « ✓ » de l'étape faite, le clic attendu par la suivante compte déjà
       suivante = Tutoriel.etapePossible(parcours, i + 1, 1),
       clicSuivant = suivante >= 0 ? TUTORIELS[parcours].etapes[suivante].clic : null,
@@ -787,6 +839,8 @@ class Tutoriel {
         } catch (e) {
           ok = false;
         }
+        let dejaFait = retour;
+        retour = false;
         if (!ok) return;
         fini = true;
         $("#o_tutoBulle .o_tutoNote")
@@ -794,6 +848,7 @@ class Tutoriel {
           .text("✓ " + (etape.bravo || "C'est fait."))
           .show();
         Tutoriel.placer();
+        if (dejaFait) return;
         setTimeout(() => {
           if (numero == Tutoriel._numero && !parti) Tutoriel.aller(i + 1, 1);
         }, MS_BRAVO_TUTORIEL);
@@ -878,7 +933,7 @@ class Tutoriel {
     $("#o_tutoBulle").remove();
     if (!document.getElementById("o_tutoCadre"))
       $("<div id='o_tutoCadre' aria-hidden='true'></div>").appendTo(document.body);
-    $(`<div id='o_tutoBulle' role='dialog' aria-labelledby='o_tutoTitre'>
+    let $bulle = $(`<div id='o_tutoBulle' role='dialog' aria-labelledby='o_tutoTitre'>
         <p class='o_tutoProgres'>Tutoriel · ${parcours.titre} · étape ${i + 1} / ${parcours.etapes.length}</p>
         <p id='o_tutoTitre' class='o_tutoTitre'></p>
         <div class='o_tutoTexte'>${texte}</div>
@@ -890,7 +945,7 @@ class Tutoriel {
       .text(etape.titre)
       .end()
       .appendTo(document.body)
-      .on("click", ".o_tutoPrecedent", () => Tutoriel.aller(precedente, -1))
+      .on("click", ".o_tutoPrecedent", () => precedente >= 0 && Tutoriel.aller(precedente, -1))
       .on("click", ".o_tutoSuivant", () =>
         suivante < 0 ? Tutoriel.terminer() : Tutoriel.aller(suivante, 1),
       )
@@ -900,6 +955,27 @@ class Tutoriel {
         if (bouton) bouton.faire();
         if (Tutoriel._verifier) Tutoriel._verifier();
       });
+    // étapes d'avant passées (déjà faites) : « Précédent » grisé plutôt que sans effet
+    Tutoriel._precedente(etat.parcours, i, (j) => {
+      precedente = j;
+      $bulle.find(".o_tutoPrecedent").prop("disabled", j < 0);
+    });
+  }
+  /**
+   * Étape montrée avant `i`, son `si` demandé ; -1 sans.
+   *
+   * @static
+   * @method _precedente
+   * @param {String} parcours
+   * @param {Number} i
+   * @param {Function} suite (index: Number)
+   */
+  static _precedente(parcours, i, suite) {
+    let j = Tutoriel.etapePossible(parcours, i - 1, -1);
+    if (j < 0) return suite(-1);
+    let etape = TUTORIELS[parcours].etapes[j];
+    if (!etape.si) return suite(j);
+    Tutoriel._quand(etape, (oui) => (oui ? suite(j) : Tutoriel._precedente(parcours, j, suite)));
   }
   /**
    * Place le cadre sur l'élément montré et la bulle à côté (dessous, sinon

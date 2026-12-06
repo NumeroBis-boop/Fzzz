@@ -80,7 +80,7 @@ describe("ce qui est envoyé", () => {
       monProfil.parametre.methodeFlood.valeur = 1;
       monProfil.parametre.floodImpactAuto.valeur = true;
       monProfil.parametre.uniteAntisondeDomeType.valeur = 2;
-      monProfil.parametre.sondeUnite.valeur = 0;
+      monProfil.parametre.sondeUnite.valeur = 1; // indice de NOM_UNITE, 0 : première disponible
       monProfil.parametre.degressifBase.valeur = 17.5;
     })()`);
     const v = lire<any[]>(`EnvoiReglages.valeurs()`);

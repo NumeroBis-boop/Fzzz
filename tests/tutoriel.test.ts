@@ -216,22 +216,95 @@ describe("parcours", () => {
   });
 
   test("bases : Préférences ouvertes par le joueur, étape du rôle passée s'il en a un", async () => {
+    const prefs = etapes("base").findIndex((e) => e.titre == "Les Préférences");
     lire(`document.body.innerHTML = "<div class='o_toolbarOutil'><span id='o_itemParametre'></span></div>";
       $(".o_toolbarOutil")[0].getBoundingClientRect = () =>
         ({ left: 10, top: 100, right: 210, bottom: 140, width: 200, height: 40 });
-      Tutoriel.demarrer("base")`);
+      Tutoriel.demarrer("base"); Tutoriel.aller(${prefs}, 1)`);
     expect(titre()).toBe("Les Préférences");
     expect(lire(`$("#o_tutoBulle .o_tutoNote").text()`)).toBe("");
     lire(`$("<div id='o_boiteParametre'></div>").appendTo(document.body)`);
     await new Promise((r) => setTimeout(r, 0));
     expect(lire(`$("#o_tutoBulle .o_tutoNote").text()`)).toBe("✓ Préférences ouvertes.");
-    lire(`Tutoriel.fermer(); monProfil.parametre.role.valeur = 3; Tutoriel.demarrer("base")`);
+    lire(`Tutoriel.fermer(); monProfil.parametre.role.valeur = 3;
+      Tutoriel.demarrer("base"); Tutoriel.aller(${prefs}, 1)`);
     bouton(".o_tutoSuivant");
-    expect(titre()).toBe("Un problème ?");
+    expect(titre()).toBe("Autre moyen de mettre à jour");
     // le rôle choisi dans les Préférences ouvertes compte avant d'être enregistré
     lire(`monProfil.parametre.role.valeur = 0;
       $("<select id='role'><option value='0'>Aucun</option><option value='2' selected>Grenier</option></select>").appendTo(document.body)`);
     expect(lire(`Tutoriel.parcoursRole()`)).toBe("grenier");
+  });
+
+  test("« Précédent » vers une action déjà faite : ✓ sans repartir seul (signalé par le mainteneur, 06/12/2026)", async () => {
+    const prefs = etapes("base").findIndex((e) => e.titre == "Les Préférences");
+    // Préférences ouvertes : l'étape est faite dès qu'elle s'affiche
+    lire(`document.body.innerHTML = "<div class='o_toolbarOutil'><span id='o_itemParametre'></span></div><div id='o_boiteParametre'></div>";
+      $(".o_toolbarOutil")[0].getBoundingClientRect = () =>
+        ({ left: 10, top: 100, right: 210, bottom: 140, width: 200, height: 40 });
+      monProfil.parametre.role.valeur = 3;
+      Tutoriel.demarrer("base"); Tutoriel.aller(${prefs + 1}, 1)`);
+    expect(titre()).toBe("Autre moyen de mettre à jour");
+    bouton(".o_tutoPrecedent");
+    expect(titre()).toBe("Les Préférences");
+    expect(lire(`$("#o_tutoBulle .o_tutoNote").text()`)).toBe("✓ Préférences ouvertes.");
+    await new Promise((r) => setTimeout(r, lire(`MS_BRAVO_TUTORIEL`) + 100));
+    expect(titre()).toBe("Les Préférences");
+    // une DOM qui bouge ensuite (horloge…) ne la fait pas repartir non plus
+    lire(`$("<span>").appendTo(document.body)`);
+    await new Promise((r) => setTimeout(r, lire(`MS_BRAVO_TUTORIEL`) + 100));
+    expect(titre()).toBe("Les Préférences");
+    // en avançant, une étape déjà faite passe seule à la suivante
+    bouton(".o_tutoPrecedent");
+    expect(titre()).toBe("Ta version");
+    bouton(".o_tutoSuivant");
+    await new Promise((r) => setTimeout(r, lire(`MS_BRAVO_TUTORIEL`) + 100));
+    expect(titre()).toBe("Autre moyen de mettre à jour");
+  });
+
+  test("« Précédent » grisé quand les étapes d'avant sont passées (déjà faites)", async () => {
+    try {
+      lire(`TUTORIELS.essai = { titre: "Essai", etapes: [
+          { titre: "A", texte: "a", si: () => false },
+          { titre: "B", texte: "b", si: () => Promise.resolve(false) },
+          { titre: "C", texte: "c" },
+          { titre: "D", texte: "d" } ] };
+        Tutoriel.demarrer("essai")`);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(titre()).toBe("C");
+      for (let k = 0; k < 3; k++) await new Promise((r) => setTimeout(r, 0));
+      expect(lire(`$("#o_tutoBulle .o_tutoPrecedent").prop("disabled")`)).toBe(true);
+      bouton(".o_tutoSuivant");
+      expect(titre()).toBe("D");
+      expect(lire(`$("#o_tutoBulle .o_tutoPrecedent").prop("disabled")`)).toBe(false);
+      bouton(".o_tutoPrecedent");
+      expect(titre()).toBe("C");
+      for (let k = 0; k < 3; k++) await new Promise((r) => setTimeout(r, 0));
+      expect(lire(`$("#o_tutoBulle .o_tutoPrecedent").prop("disabled")`)).toBe(true);
+    } finally {
+      lire(`Tutoriel.fermer(); delete TUTORIELS.essai`);
+    }
+  });
+
+  test("bases : mot de passe du site de suivi demandé tant que le site n'est pas accepté ou le mot de passe absent", async () => {
+    const etape = etapes("base").findIndex((e) => e.titre == "Ton mot de passe du site de suivi");
+    const si = (accepte: boolean, code: string, site = true) =>
+      lire<Promise<boolean> | boolean>(`(window.OuafSuivi = { site: () => (${site} ? {} : null),
+        siteAccepte: () => Promise.resolve(${accepte}), codeEnregistre: () => Promise.resolve("${code}") },
+        TUTORIELS.base.etapes[${etape}].si())`);
+    try {
+      expect(await si(true, "x")).toBe(false);
+      expect(await si(false, "x")).toBe(true);
+      expect(await si(true, "")).toBe(true);
+      expect(await si(false, "", false)).toBe(false);
+      lire(`document.body.innerHTML = "<span id='o_siteConvoisEtat'><span class='green'>(accepté)</span></span>" +
+        "<p id='o_ouafCodeEtat'><span class='red'>Aucun mot de passe enregistré.</span></p>"`);
+      expect(lire(`TUTORIELS.base.etapes[${etape}].fait()`)).toBe(false);
+      lire(`$("#o_ouafCodeEtat").html("<span class='green'>Mot de passe enregistré.</span>")`);
+      expect(lire(`TUTORIELS.base.etapes[${etape}].fait()`)).toBe(true);
+    } finally {
+      lire(`delete window.OuafSuivi`);
+    }
   });
 
   test("fin de parcours : celui du rôle du joueur mis en avant", () => {
@@ -280,7 +353,8 @@ describe("parcours", () => {
       const boite = $(".o_toolbarOutil")[0];
       boite.getBoundingClientRect = () => ({ left: 10, top: haut, right: 210, bottom: haut + 100, width: 200, height: 100 });
       boite.scrollIntoView = () => defile++;
-      Tutoriel._sondes = 1; Tutoriel.demarrer("base")`);
+      Tutoriel._sondes = 1; Tutoriel.demarrer("base");
+      Tutoriel.aller(${etapes("base").findIndex((e) => e.titre == "Les Préférences")}, 1)`);
     expect(titre()).toBe("Les Préférences");
     expect(lire(`$("#o_tutoBulle .o_tutoNote").text()`)).toContain("première icône");
     expect(lire(`Tutoriel._cible`)).toBeNull();

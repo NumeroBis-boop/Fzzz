@@ -78,7 +78,6 @@ describe("affichages ajoutés : seuls ceux de la liste du mainteneur ont leur ca
       "messagerieCompacte",
       "messagerieMiseEnForme",
       "messagerieSmileys",
-      "messagerieSmileysAlliance",
       "profilRetour",
       "profilTrajet",
       "profilSurveiller",
@@ -92,9 +91,6 @@ describe("affichages ajoutés : seuls ceux de la liste du mainteneur ont leur ca
       "chatCouleur",
       "chatMiseEnForme",
       "chatSmileys",
-      "chatMesGif",
-      "chatGifAlliance",
-      "chatSmileysAlliance",
       "forumSection",
       "menuRapide",
       "membresEtats",
@@ -112,12 +108,13 @@ describe("affichages ajoutés : seuls ceux de la liste du mainteneur ont leur ca
     expect(new Set(dansOnglets).size).toBe(dansOnglets.length);
     expect(reglables.filter((c) => !declarees.includes(c))).toEqual([]);
     // la liste du mainteneur (29 affichages, dont la messagerie décochée par défaut sauf les
-    // smileys), plus les boutons GIF et Smileys du forum et les 9 colonnes de la vue
-    // « Floods et chasses en cours » de la page Membres (demandes du 14/11/2026), et ses
-    // colonnes « État de la colonie » et « Retour » (demande du 15/11/2026), le
-    // remplissage des entrepôts et le bilan de la récolte (demandes du 16/11/2026), les trois
-    // marques cumulables d'un joueur qui ne veut pas de convois (demande du 19/11/2026)
-    expect(reglables.length).toBe(47);
+    // smileys), plus les 9 colonnes de la vue « Floods et chasses en cours » de la page
+    // Membres (demandes du 14/11/2026), et ses colonnes « État de la colonie » et « Retour »
+    // (demande du 15/11/2026), le remplissage des entrepôts et le bilan de la récolte
+    // (demandes du 16/11/2026), les trois marques cumulables d'un joueur qui ne veut pas de
+    // convois (demande du 19/11/2026) ; les GIF et smileys de l'alliance (chats, forum,
+    // Messagerie) sans case depuis le 06/12/2026, toujours affichés
+    expect(reglables.length).toBe(41);
     const decoches = [
       ...lire("class/Utils.js")
         .match(/const AFFICHAGES_REGLABLES = \{([\s\S]*?)\n\};/)![1]!
@@ -136,7 +133,6 @@ describe("affichages ajoutés : seuls ceux de la liste du mainteneur ont leur ca
       "membresFloodsProchain",
       "membresFloodsVariation",
       "membresFloodsTrajet",
-      "membresFloodsRetour",
       "membresFloodsEtat",
     ]);
   });

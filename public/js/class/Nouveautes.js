@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.171.4",
+    notes: [
+      "Sur téléphone, les messages du chat de l'alliance reprennent la taille du reste du chat.",
+    ],
+  },
+  {
     version: "1.171.3",
     notes: [
       "Le tutoriel est ouvert à tous les joueurs qui ont un rôle (Chasseur, Grenier ou Passeur) dans les réglages de l'alliance.",

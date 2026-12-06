@@ -291,7 +291,7 @@ class Joueur {
       "checkbox",
       false,
     );
-    // efficace seulement avec l'affectation automatique du Compte+ : à choisir
+    // sans effet hors de l'affectation automatique du Compte+ (CommerceFzzz.remplirMateriaux)
     this._parametre["convoisAvantRecolte"] = new Parametre(
       "convoisAvantRecolte",
       "Convois : ouvrières revenues avant la récolte comptées",

@@ -26,6 +26,10 @@ const RECOLTE_RETOUR_PASSE = 90000;
 // temps laissé au joueur pour lancer le convoi rempli : son retour est compté
 // depuis la fin de ce délai, que le message rappelle
 const RECOLTE_DELAI_ENVOI = 5 * 60000;
+// option « Convoi avant la récolte » sans affectation automatique (Compte+ sur
+// Nourriture ou Matériaux) : les ouvrières revenues restent sans travail
+const SANS_AFFECTATION_RECOLTE =
+  "Sans l'affectation automatique des ouvrières (Compte+ réglé sur Nourriture ou Matériaux, page Ressources), celles qui reviennent de convoi ne sont pas remises sur ton TdC d'elles-mêmes : remplissage habituel.";
 const RECOLTES_EXAMINEES_MAX = 48 * 14;
 // pages Ressources et Armée relues au plus une fois par minute (clics successifs)
 const RECOLTE_VALIDITE_LECTURE = 60000;
@@ -562,7 +566,9 @@ class CommerceFzzz {
    * nécessaires. Les ouvrières qui exploitent le terrain (une par cm²)
    * restent à la fourmilière : seules les autres partent en convoi. Option
    * « convoisAvantRecolte » : le calcul est refait avec ce qui arrive avant
-   * chaque récolte (remplirAvantRecolte).
+   * chaque récolte (remplirAvantRecolte), seulement avec le Compte+ : sans son
+   * affectation automatique, les ouvrières qui reviennent ne sont pas remises
+   * sur le TdC d'elles-mêmes.
    *
    * @static
    * @method remplirMateriaux
@@ -576,7 +582,11 @@ class CommerceFzzz {
       libres = total - Math.min(total, Utils.terrain || 0),
       avantRecolte = !!monProfil.parametre?.["convoisAvantRecolte"]?.valeur,
       ecrit = CommerceFzzz.ecrireConvoi(du, libres);
-    if (!avantRecolte) return void CommerceFzzz.avisCapacite(ecrit);
+    if (avantRecolte && !Utils.comptePlus)
+      Journal.info("Convois", "remplissage avant la récolte", {
+        message: SANS_AFFECTATION_RECOLTE,
+      });
+    if (!avantRecolte || !Utils.comptePlus) return void CommerceFzzz.avisCapacite(ecrit);
     return CommerceFzzz.remplirAvantRecolte(du, libres, ecrit, trajet);
   }
   /**
@@ -649,6 +659,13 @@ class CommerceFzzz {
     return CommerceFzzz.lireRecolte()
       .then((lu) => {
         if (jeton != CommerceFzzz._jetonRecolte) return;
+        if (!lu.automatique) {
+          Journal.info("Convois", "remplissage avant la récolte", {
+            message: SANS_AFFECTATION_RECOLTE,
+          });
+          if (intacts()) CommerceFzzz.avisCapacite(ecrit);
+          return;
+        }
         let parOuvriere = Utils.parOuvriere(),
           maintenant = Horloge.maintenant(),
           envoi = trajet != null ? maintenant + RECOLTE_DELAI_ENVOI : null,
@@ -667,7 +684,6 @@ class CommerceFzzz {
         Journal.info("Convois", "remplissage avant la récolte", {
           message: CommerceFzzz.messageRecolte(calcul, habituelles, {
             reduit: refait.reduit,
-            automatique: lu.automatique,
             armee: lu.armee,
             inconnues: lu.attaquesInconnues,
             envoi,
@@ -684,7 +700,6 @@ class CommerceFzzz {
           attaquesInconnues: lu.attaquesInconnues,
           armee: lu.armee,
           trajet,
-          automatique: lu.automatique,
           champsGardes: garde,
         });
         if (!garde) CommerceFzzz.avisCapacite(refait);
@@ -707,7 +722,7 @@ class CommerceFzzz {
    * @method messageRecolte
    * @param {Object} calcul résultat de libresAvantRecolte
    * @param {Number} habituelles ouvrières libres du remplissage habituel
-   * @param {Object} d {reduit, automatique, armee (page Armée lue : vrai,
+   * @param {Object} d {reduit, armee (page Armée lue : vrai,
    *   illisible : faux, pas lue : null), inconnues, envoi (ms, convoi à lancer
    *   avant, ou null), garde}
    * @return {String}
@@ -741,9 +756,6 @@ class CommerceFzzz {
       if (d.envoi)
         texte += ` Valable si tu lances le convoi d'ici ${moment(d.envoi).format("HH[h]mm")}.`;
     }
-    if (ecart > 0 && !d.automatique)
-      texte +=
-        " Sans affectation automatique des ouvrières (Compte+ réglé sur Nourriture ou Matériaux, page Ressources), affecte toi-même celles qui arrivent avant chaque récolte.";
     if (d.armee === false)
       texte += " Page Armée illisible : le terrain de tes floods en cours n'est pas compté.";
     else if (d.inconnues)
@@ -929,8 +941,9 @@ class CommerceFzzz {
     return (CommerceFzzz._recolteEnCours = lire("/Ressources.php")
       .then((ressources) => {
         let lu = CommerceFzzz.analyserRecolte(ressources);
+        // sans affectation automatique, le calcul ne sert pas : page Armée non lue
         return (
-          attaques
+          attaques && lu.automatique
             ? lire("/Armee.php").then(
                 (armee) => CommerceFzzz.attaquesArmee(armee.html, lu.chassesLues),
                 () => ({ liste: [], inconnues: 0, lue: false }),

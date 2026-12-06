@@ -409,7 +409,7 @@ describe("mes floods : la prise de la synthèse, sinon les troupes", () => {
 describe("clic sur un montant du Récapitulatif", () => {
   // page Convois : bloc du joueur (15 000 ouvrières, TdC 14 000), convois en
   // cours (Alpha de retour à 14h20:30, Bravo à 14h30:10), encadré Compte+ et formulaire
-  const ouvrirConvois = (attaques = 0, comptePlus = false) =>
+  const ouvrirConvois = (attaques = 0, comptePlus = true) =>
     lire(`(() => {
       window.TOASTS = []; window.LECTURES = [];
       $.toast = (o) => TOASTS.push(o.text);
@@ -470,7 +470,7 @@ describe("clic sur un montant du Récapitulatif", () => {
 
   test("option cochée : Ressources puis Armée lues, A + B − E à la récolte de 14h30, valable 5 min", async () => {
     option(true);
-    ouvrirConvois();
+    ouvrirConvois(1);
     synthese();
     pages(RESSOURCES());
     // destinataire à 40 min : convoi lancé d'ici 14h05, de retour à 14h45
@@ -533,17 +533,46 @@ describe("clic sur un montant du Récapitulatif", () => {
     expect(message()).not.toContain("Valable si");
   });
 
-  test("sans affectation automatique, ou avec un flood aux troupes inconnues : le message le dit", async () => {
+  // signalement de Boursouf (06/12/2026) : option cochée par le profil des
+  // greniers, sans Compte+, le convoi prenait les ouvrières de son TdC
+  test("sans Compte+ : remplissage habituel, aucune page lue, le journal le dit", async () => {
+    option(true);
+    ouvrirConvois(0, false);
+    synthese();
+    pages(RESSOURCES());
+    await lire(`CommerceFzzz.remplirMateriaux(300000, 600)`);
+    expect(champs()).toEqual(["19000", "19000", "1000", "1000"]);
+    expect(lire(`LECTURES`)).toEqual([]);
+    expect(toast()).toBe(
+      "Matériaux réduits à 19 000 sur 300 000 : ouvrières à garder pour exploiter le terrain.",
+    );
+    expect(message()).toBe(
+      "Sans l'affectation automatique des ouvrières (Compte+ réglé sur Nourriture ou Matériaux, page Ressources), celles qui reviennent de convoi ne sont pas remises sur ton TdC d'elles-mêmes : remplissage habituel.",
+    );
+  });
+
+  test("Compte+ réglé sur la croix : Ressources lue, pas Armée, remplissage habituel gardé", async () => {
     option(true);
     ouvrirConvois(2);
     synthese();
-    pages(RESSOURCES(1800, "rien"), false, ARMEE(ATTAQUE(504, "Golf", 4000)));
+    pages(RESSOURCES(1800, "rien"));
+    // de retour avant la récolte : avec l'affectation automatique, toutes les ouvrières partiraient
+    await lire(`CommerceFzzz.remplirMateriaux(300000, 600)`);
+    expect(champs()).toEqual(["19000", "19000", "1000", "1000"]);
+    expect(lire(`LECTURES`)).toEqual(["/Ressources.php"]);
+    expect(lire<string[]>(`TOASTS`).map(espaces)).toEqual([
+      "Matériaux réduits à 19 000 sur 300 000 : ouvrières à garder pour exploiter le terrain.",
+    ]);
+    expect(message()).toContain("remplissage habituel");
+  });
+
+  test("flood aux troupes inconnues : le message le dit", async () => {
+    option(true);
+    ouvrirConvois(2);
+    synthese();
+    pages(RESSOURCES(), false, ARMEE(ATTAQUE(504, "Golf", 4000)));
     await lire(`CommerceFzzz.remplirMateriaux(100000, 2400)`);
-    const texte = message();
-    expect(texte).toContain(
-      "Sans affectation automatique des ouvrières (Compte+ réglé sur Nourriture ou Matériaux, page Ressources), affecte toi-même celles qui arrivent avant chaque récolte.",
-    );
-    expect(texte).toContain(
+    expect(message()).toContain(
       "1 flood en cours sans troupes connues : son terrain n'est pas compté.",
     );
   });
@@ -620,7 +649,7 @@ describe("clic sur un montant du Récapitulatif", () => {
 
   test("deux clics de suite : seul le dernier s'applique, pages lues une fois pour la minute", async () => {
     option(true);
-    ouvrirConvois();
+    ouvrirConvois(1);
     synthese();
     pages(RESSOURCES());
     await lire(

@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.171.1",
+    notes: [
+      "Convois : l'option « Convoi avant la récolte » ne sert plus qu'avec le Compte+ réglé sur l'affectation automatique Nourriture ou Matériaux. Sans elle, un clic sur un montant du Récapitulatif garde de nouveau les ouvrières qui exploitent ton TdC.",
+    ],
+  },
+  {
     version: "1.171.0",
     notes: [
       "Tutoriel « Les bases » : l'étape du rôle est toujours montrée, deux étapes présentent le choix des pages où l'extension agit et la case « Désactiver l'extension », et la numérotation des étapes n'a plus de trou. La colonne « Retour » des floods reste cochée pour les Greniers.",

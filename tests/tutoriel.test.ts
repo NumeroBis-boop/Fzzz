@@ -307,6 +307,47 @@ describe("parcours", () => {
     }
   });
 
+  test("une étape montrée garde sa place même faite depuis : pas de trou après un retour", async () => {
+    const progres = async () => {
+      for (let k = 0; k < 3; k++) await new Promise((r) => setTimeout(r, 0));
+      return lire<string>(`$("#o_tutoBulle .o_tutoProgres").text()`).replace(/^.* · /, "");
+    };
+    try {
+      lire(`window.essaiSi = true; TUTORIELS.essai = { titre: "Essai", etapes: [
+          { titre: "A", texte: "a" },
+          { titre: "B", texte: "b", si: () => Promise.resolve(window.essaiSi) },
+          { titre: "C", texte: "c" } ] };
+        Tutoriel.demarrer("essai")`);
+      expect(await progres()).toBe("étape 1 / 3");
+      bouton(".o_tutoSuivant");
+      expect(await progres()).toBe("étape 2 / 3");
+      expect(titre()).toBe("B");
+      // B faite : son « si » devient faux, elle reste montrée dans ce parcours
+      lire(`window.essaiSi = false`);
+      bouton(".o_tutoSuivant");
+      expect(await progres()).toBe("étape 3 / 3");
+      expect(lire(`$("#o_tutoBulle .o_tutoPrecedent").prop("disabled")`)).toBe(false);
+      bouton(".o_tutoPrecedent");
+      expect(titre()).toBe("B");
+      bouton(".o_tutoPrecedent");
+      expect(titre()).toBe("A");
+      bouton(".o_tutoSuivant");
+      expect(titre()).toBe("B");
+      expect(await progres()).toBe("étape 2 / 3");
+      bouton(".o_tutoSuivant");
+      expect(await progres()).toBe("étape 3 / 3");
+      // nouveau parcours : B passée, sans trou
+      lire(`Tutoriel.demarrer("essai")`);
+      expect(await progres()).toBe("étape 1 / 2");
+      bouton(".o_tutoSuivant");
+      for (let k = 0; k < 3; k++) await new Promise((r) => setTimeout(r, 0));
+      expect(titre()).toBe("C");
+      expect(await progres()).toBe("étape 2 / 2");
+    } finally {
+      lire(`Tutoriel.fermer(); delete TUTORIELS.essai; delete window.essaiSi`);
+    }
+  });
+
   test("« Précédent » grisé quand les étapes d'avant sont passées (déjà faites)", async () => {
     try {
       lire(`TUTORIELS.essai = { titre: "Essai", etapes: [

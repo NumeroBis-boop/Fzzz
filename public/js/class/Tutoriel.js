@@ -609,7 +609,7 @@ class Tutoriel {
         else Tutoriel.afficher();
       };
     // étape d'une autre page qui serait passée : sa page ne s'ouvre pas pour rien
-    if (page && !page.est(location) && etape.si)
+    if (page && !page.est(location) && etape.si && !etat.vues.includes(j))
       return Tutoriel._quand(etape, (oui) => {
         if (vers != Tutoriel._vers) return;
         if (oui) ouvrir();
@@ -672,7 +672,9 @@ class Tutoriel {
         `<button type='button' class='o_button f_success o_tutoAller'>Aller à la page ${page.nom}</button>`,
       );
     }
-    if (!etape.si) return Tutoriel._afficherEtape(parcours, etat.etape, etape);
+    // déjà montrée dans ce parcours : elle garde sa place (« ✓ » si faite depuis)
+    if (!etape.si || etat.vues.includes(etat.etape))
+      return Tutoriel._afficherEtape(parcours, etat.etape, etape);
     let numero = ++Tutoriel._numero,
       sens = Tutoriel._sens;
     Tutoriel._quand(etape, (oui) => {
@@ -1030,7 +1032,7 @@ class Tutoriel {
     let j = Tutoriel.etapePossible(parcours, i - 1, -1);
     if (j < 0) return suite(-1);
     let etape = TUTORIELS[parcours].etapes[j];
-    if (!etape.si) return suite(j);
+    if (!etape.si || Tutoriel.etat().vues.includes(j)) return suite(j);
     Tutoriel._quand(etape, (oui) => (oui ? suite(j) : Tutoriel._precedente(parcours, j, suite)));
   }
   /**

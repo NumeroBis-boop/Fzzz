@@ -29,8 +29,12 @@
  * d'un bloc large qui en contient beaucoup, jusqu'à 1,5 fois : les blocs de
  * l'extension l'étaient (info-bulle des délais 20/11/2026, Préférences 21/11,
  * conseil du Bouclier 28/11), pas les cellules étroites du jeu. Leur texte
- * garde sa taille, comme celui du jeu ; <html> porte aussi des classes o_. */
-:is([class^="o_"], [class*=" o_"], [id^="o_"]):not(html) {
+ * garde sa taille, comme celui du jeu ; <html> porte aussi des classes o_.
+ * Un champ ou un bouton suit son parent : posé parmi ceux du jeu, il en garde
+ * la taille (« GIF » du chat plus grand qu'« Envoyer », téléphone, 06/12/2026). */
+:is([class^="o_"], [class*=" o_"], [id^="o_"]):not(html):not(input):not(button):not(select):not(
+    textarea
+  ) {
   -moz-text-size-adjust: none;
   -webkit-text-size-adjust: none;
   text-size-adjust: none;
@@ -237,6 +241,11 @@ html:not(.o_origineGenerale):not(.o_sans_styleFormulaires) select:required {
 }
 .o_button:hover {
   box-shadow: inset 0px 0px 10px 0px #aba;
+}
+/* boîtes Préférences et Combat : une seule taille, même dans un paragraphe en
+   petit (mot de passe du site, adresse du script) ou le tableau du simulateur */
+:is(#o_boiteParametre, #o_boiteCombat) .o_button {
+  font-size: calc(1.1 * 0.9rem);
 }
 .o_input {
   background-color: inherit;
@@ -1711,6 +1720,26 @@ select.o_lieu3 option {
 .o_lieu2:disabled,
 .o_lieu3:disabled {
   opacity: 0.6;
+}
+/* bouton de l'extension : le bord dessiné dedans, pour garder la hauteur des
+   autres boutons (« Lancer + partager » à côté de « Synchroniser ») */
+.o_button.o_lieu1 {
+  --o-lieu-bord: #1b5e20;
+}
+.o_button.o_lieu2 {
+  --o-lieu-bord: #b35f00;
+}
+.o_button.o_lieu3 {
+  --o-lieu-bord: #8e1b1b;
+}
+.o_button:is(.o_lieu1, .o_lieu2, .o_lieu3) {
+  border-width: 0 !important;
+  box-shadow: inset 0 0 0 1px var(--o-lieu-bord);
+}
+.o_button:is(.o_lieu1, .o_lieu2, .o_lieu3):hover {
+  box-shadow:
+    inset 0 0 0 1px var(--o-lieu-bord),
+    inset 0px 0px 10px 0px #aba;
 }
 #o_tableStatArmee td:nth-child(2) {
   padding-left: 10px;
@@ -3207,10 +3236,9 @@ html:not(.o_desactivee):not(.o_originePage)
   white-space: nowrap;
   margin-right: 6px;
 }
-.o_ouafLigne .o_button {
+/* boutons natifs, comme « Lancer le convoi », « Demander » et « Vérifier » */
+.o_ouafLigne button {
   margin: 0;
-  padding: 1px 6px;
-  font-size: var(--fzzz-petit);
 }
 .o_ouafOui {
   color: var(--fzzz-succes);

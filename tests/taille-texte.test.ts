@@ -27,8 +27,13 @@ describe("taille du texte de l'extension sur téléphone", () => {
       expect(avecTaille[0]![2]).toMatch(new RegExp(`(^|[\\s;])${propriete}: none;`));
   });
 
-  test("les éléments de l'extension, par classe ou par identifiant ; ni <html> ni ceux du jeu", () => {
-    const selecteur = String(avecTaille[0]![1]).trim();
+  test("les éléments de l'extension, par classe ou par identifiant ; ni <html>, ni ceux du jeu, ni les champs et boutons", () => {
+    // sur plusieurs lignes après oxfmt ; happy-dom refuse un saut de ligne dans :not()
+    const selecteur = String(avecTaille[0]![1])
+      .replace(/\s+/g, " ")
+      .replace(/\( /g, "(")
+      .replace(/ \)/g, ")")
+      .trim();
     const touche = (html: string) =>
       lire<boolean>(
         `(() => { let t = document.createElement("template"); t.innerHTML = ${JSON.stringify(html)}; return t.content.firstElementChild.matches(${JSON.stringify(selecteur)}); })()`,
@@ -45,6 +50,10 @@ describe("taille du texte de l'extension sur téléphone", () => {
       `<td class="desciption_amelioration"></td>`,
       `<div class="pas_sur_telephone"></div>`,
       `<div class="foo_o_bar"></div>`,
+      // posés parmi les boutons du jeu (chat, Messagerie) : la taille des siens
+      `<input type="button" id="o_gifBouton">`,
+      `<button type="button" class="o_button">`,
+      `<select class="o_lieu1"></select>`,
     ])
       expect([html, touche(html)]).toEqual([html, false]);
     // <html> porte des classes o_ (o_chrome, o_originePage, o_sans_…) : la page du jeu entière

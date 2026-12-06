@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.171.2",
+    notes: [
+      "Boutons : « GIF » et « Smileys » du chat reprennent la taille d'« Envoyer » sur téléphone, les boutons des lignes de convoi celle de « Lancer le convoi », et ceux des Préférences et de la boîte Combat ont tous la même taille. Les boutons qui lancent des floods sont tous verts (terrain), ceux de la boîte Combat compris.",
+    ],
+  },
+  {
     version: "1.171.1",
     notes: [
       "Convois : l'option « Convoi avant la récolte » ne sert plus qu'avec le Compte+ réglé sur l'affectation automatique Nourriture ou Matériaux. Sans elle, un clic sur un montant du Récapitulatif garde de nouveau les ouvrières qui exploitent ton TdC.",

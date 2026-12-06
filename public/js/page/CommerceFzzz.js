@@ -284,7 +284,7 @@ class CommerceFzzz {
           $l = ($case || $(c.elt)).find(".o_ouafLigne");
         if (!$l.length) {
           $l = $(
-            `<span class='o_ouafLigne'><span class='o_ouafOui'>✅ Enregistré</span><button type='button' class='o_button o_ouafEnvoyer'>📤 Envoyer au suivi</button><button type='button' class='o_button o_ouafNoter'>📝 Noter dans le forum</button></span>`,
+            `<span class='o_ouafLigne'><span class='o_ouafOui'>✅ Enregistré</span><button type='button' class='o_ouafEnvoyer'>📤 Envoyer au suivi</button><button type='button' class='o_ouafNoter'>📝 Noter dans le forum</button></span>`,
           );
           // après le « - » du jeu : dans la colonne des états, sinon dans la ligne
           let noeud = c.elt.firstChild,

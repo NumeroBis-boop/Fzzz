@@ -612,6 +612,9 @@ describe("toucher (téléphone)", () => {
     const selecteur = /([^{}]*)\{[^}]*-moz-text-size-adjust: none;/
       .exec(css)![1]!
       .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/\s+/g, " ")
+      .replace(/\( /g, "(")
+      .replace(/ \)/g, ")")
       .trim();
     expect(
       lire(

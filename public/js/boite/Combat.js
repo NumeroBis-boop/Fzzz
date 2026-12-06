@@ -775,8 +775,8 @@ class BoiteCombat extends Boite {
             <div id="o_mfResultats" class="o_marginT15"></div>
             <p id="o_mfRecap" class="o_marginT15"></p>
             ${this._mfUnitesGardees.html()}
-            <div class='o_pile o_marginT15'><button id="o_mfLancer" class="o_button f_success" type="button" disabled>Lancer ces attaques</button>
-            ${Utils.sansConfigAlliance() ? "" : `<button id="o_mfLancerPartager" class="o_button f_info" type="button" disabled title="Lance les attaques, puis les publie dans le forum de l'alliance (partage des floods)">Lancer + partager</button>`}</div>
+            <div class='o_pile o_marginT15'><button id="o_mfLancer" class="o_button o_lieu1" type="button" disabled>Lancer ces attaques</button>
+            ${Utils.sansConfigAlliance() ? "" : `<button id="o_mfLancerPartager" class="o_button o_lieu1" type="button" disabled title="Lance les attaques, puis les publie dans le forum de l'alliance (partage des floods)">Lancer + partager</button>`}</div>
         </div>`);
     /**
      * Cibles sélectionnées par l'utilisateur. Chaque entrée :
@@ -1516,7 +1516,7 @@ class BoiteCombat extends Boite {
             <thead><tr><th id="o_placementJ" class="cursor" colspan="2">${IMG_FLECHE} Joueur 1 ${IMG_FLECHE}</th><th></th><th>Joueur(s)</th></tr></thead>
             <tr><td></td><td><input type="text" id="o_pseudoTemps" placeholder="Pseudo"/></td><td>→</td><td><input type="text" id="o_cibleJoueurTemps" placeholder="Pseudo1, Pseudo2..."/></td></tr>
             <tr><td>Vitesse d'attaque</td><td><input type="text" id="o_vaTemps" value="0" size="5"/></td><td></td><td></td></tr>
-            <tr><td>Dernier mouvement</td><td><input id="o_dernierMvt" placeholder="JJ-MM-AAAA HH:mm"/></td><td></td><td><button id="o_calculerTemps">Calculer</button></td></tr>
+            <tr><td>Dernier mouvement</td><td><input id="o_dernierMvt" placeholder="JJ-MM-AAAA HH:mm"/></td><td></td><td><button type="button" id="o_calculerTemps" class="o_button">Calculer</button></td></tr>
             <tr><td>Délai capture (min)</td><td><input id="o_delaiCapture" value="1" size="5"/></td><td></td><td></td></tr>
             <tr class="reduce"><td colspan="4"><em>Le temps maximal d'un trajet est de <span id="o_indicationTemps">${this.calculerLimiteTemps(0)}</span>.</em></td></tr>
             </table>
@@ -1526,8 +1526,8 @@ class BoiteCombat extends Boite {
             <tr><td>Ennemi</td><td><input type="text" id="o_estVaEnnemi" placeholder="Pseudo"/></td><td></td><td></td></tr>
             <tr><td>1ère cible touchée</td><td><input type="text" id="o_estVaCible1" placeholder="Pseudo"/></td><td>à</td><td><input id="o_estVaHeure1" placeholder="JJ-MM-AAAA HH:mm"/></td></tr>
             <tr><td>2ème cible touchée</td><td><input type="text" id="o_estVaCible2" placeholder="Pseudo"/></td><td>à</td><td><input id="o_estVaHeure2" placeholder="JJ-MM-AAAA HH:mm"/></td></tr>
-            <tr><td>Temps en loge (s)</td><td><input id="o_estVaLoge" value="0" size="5"/></td><td></td><td><button id="o_estVaEstimer">Estimer</button></td></tr>
-            <tr id="o_estVaResultatRow" class="reduce" style="display:none;"><td colspan="4" class="centre"><span id="o_estVaResultatText"></span> <button id="o_estVaUtiliser" style="display:none;">Utiliser cette va</button></td></tr>
+            <tr><td>Temps en loge (s)</td><td><input id="o_estVaLoge" value="0" size="5"/></td><td></td><td><button type="button" id="o_estVaEstimer" class="o_button">Estimer</button></td></tr>
+            <tr id="o_estVaResultatRow" class="reduce" style="display:none;"><td colspan="4" class="centre"><span id="o_estVaResultatText"></span> <button type="button" id="o_estVaUtiliser" class="o_button" style="display:none;">Utiliser cette va</button></td></tr>
             </table>`;
     $("#o_tabsCombat4").append(html);
     return this.eventCalculatrice();

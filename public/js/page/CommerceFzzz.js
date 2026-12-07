@@ -31,8 +31,17 @@ const RECOLTE_DELAI_ENVOI = 5 * 60000;
 const SANS_AFFECTATION_RECOLTE =
   "Sans l'affectation automatique des ouvrières (Compte+ réglé sur Nourriture ou Matériaux, page Ressources), celles qui reviennent de convoi ne sont pas remises sur ton TdC d'elles-mêmes : remplissage habituel.";
 const RECOLTES_EXAMINEES_MAX = 48 * 14;
-// pages Ressources et Armée relues au plus une fois par minute (clics successifs)
+// pages Ressources et Armée relues au plus une fois par minute (clics successifs) ;
+// l'encart Compte+ de la page n'est cru que pendant cette minute après son ouverture
 const RECOLTE_VALIDITE_LECTURE = 60000;
+// attaques lues seulement si l'une peut arriver avant le retour du convoi, compté
+// avec cette marge pour la durée des lectures elles-mêmes
+const RECOLTE_MARGE_LECTURE = 10 * 60000;
+// « Lancer le convoi » bloqué pendant le calcul (signalements de KWHWWYMWN,
+// 07/12/2026 : convois lancés avec le remplissage habituel, flood pas compté) ;
+// au plus ce temps, le calcul continuant derrière
+const MS_CALCUL_CONVOI_MAX = 15000;
+const LIBELLE_CALCUL_CONVOI = "Calcul en cours…";
 // convoi en cours du joueur : quantités de nourriture et de matériaux
 const LIGNE_CONVOI_ENVOYE = /Vous allez livrer\s+([\d\s  ]+)\D+?et\s+([\d\s  ]+)\D+?à\s/i;
 // convoi enregistré sur le site de suivi : le Récapitulatif relit « Mes convois »
@@ -580,8 +589,10 @@ class CommerceFzzz {
     if (!$("#input_nbMateriaux").length) return;
     let total = Utils.ouvrieres,
       libres = total - Math.min(total, Utils.terrain || 0),
-      avantRecolte = !!monProfil.parametre?.["convoisAvantRecolte"]?.valeur,
-      ecrit = CommerceFzzz.ecrireConvoi(du, libres);
+      avantRecolte = !!monProfil.parametre?.["convoisAvantRecolte"]?.valeur;
+    // un nouveau clic remplace le remplissage dont l'heure de départ est surveillée
+    CommerceFzzz._remplissage = null;
+    let ecrit = CommerceFzzz.ecrireConvoi(du, libres);
     if (avantRecolte && !Utils.comptePlus)
       Journal.info("Convois", "remplissage avant la récolte", {
         message: SANS_AFFECTATION_RECOLTE,
@@ -643,6 +654,8 @@ class CommerceFzzz {
    * pages Ressources et Armée lues au clic. Les champs ne sont réécrits que
    * s'ils gardent les valeurs écrites au clic (le joueur a pu les changer
    * entre-temps) ; sans lecture possible, le remplissage habituel reste.
+   * « Lancer le convoi » est bloqué jusqu'au résultat (bloquerLancement) : la
+   * note du journal donne la durée du calcul et ses requêtes au jeu.
    *
    * @static
    * @method remplirAvantRecolte
@@ -655,8 +668,21 @@ class CommerceFzzz {
     let jeton = (CommerceFzzz._jetonRecolte = (CommerceFzzz._jetonRecolte || 0) + 1),
       intacts = () =>
         $("#input_nbMateriaux").val() == ecrit.mat &&
-        String($("#input_nbOuvriere").val()) == String(ecrit.ouvrieres);
-    return CommerceFzzz.lireRecolte()
+        String($("#input_nbOuvriere").val()) == String(ecrit.ouvrieres),
+      debut = performance.now(),
+      requetes = typeof COMPTE_REQUETES == "undefined" ? 0 : COMPTE_REQUETES.nombre,
+      // dernier instant où une arrivée peut compter : retour du convoi lancé au
+      // plus tard (RECOLTE_DELAI_ENVOI), plus la marge des lectures
+      limite =
+        trajet != null
+          ? Horloge.maintenant() +
+            RECOLTE_DELAI_ENVOI +
+            trajet * 1000 +
+            RECOLTE_AVANCE_RETOUR +
+            RECOLTE_MARGE_LECTURE
+          : Infinity;
+    CommerceFzzz.bloquerLancement(jeton);
+    return CommerceFzzz.lireRecolte(limite)
       .then((lu) => {
         if (jeton != CommerceFzzz._jetonRecolte) return;
         if (!lu.automatique) {
@@ -699,10 +725,22 @@ class CommerceFzzz {
           attaques: calcul.attaques,
           attaquesInconnues: lu.attaquesInconnues,
           armee: lu.armee,
+          ...(lu.attaquesApres ? { attaquesApres: lu.attaquesApres } : {}),
           trajet,
           champsGardes: garde,
+          duree: Math.round((performance.now() - debut) / 100) / 10,
+          requetes: (typeof COMPTE_REQUETES == "undefined" ? 0 : COMPTE_REQUETES.nombre) - requetes,
         });
-        if (!garde) CommerceFzzz.avisCapacite(refait);
+        if (!garde) {
+          if (envoi != null)
+            CommerceFzzz._remplissage = {
+              mat: String(refait.mat),
+              ouvrieres: String(refait.ouvrieres),
+              calcul: maintenant,
+              envoi,
+            };
+          CommerceFzzz.avisCapacite(refait);
+        }
       })
       .catch((err) => {
         if (jeton != CommerceFzzz._jetonRecolte) return;
@@ -712,7 +750,91 @@ class CommerceFzzz {
           err && err.message,
         );
         CommerceFzzz.avisCapacite(ecrit);
+      })
+      .then(() => CommerceFzzz.debloquerLancement(jeton));
+  }
+  /**
+   * Bouton « Lancer le convoi » du jeu, dans le formulaire que remplit le
+   * Récapitulatif.
+   *
+   * @static
+   * @method boutonLancer
+   * @return {JQuery}
+   */
+  static boutonLancer() {
+    return $("#input_nbMateriaux").closest("form").find("input[name='convoi']");
+  }
+  /**
+   * Pendant le calcul d'avant la récolte, les champs gardent le remplissage
+   * habituel : « Lancer le convoi » est bloqué pour qu'il ne parte pas avant
+   * le résultat. Rien n'est cliqué ni envoyé (règles du s5) ; au plus
+   * MS_CALCUL_CONVOI_MAX, le calcul pouvant encore réécrire les champs après.
+   *
+   * @static
+   * @method bloquerLancement
+   * @param {Number} jeton calcul en cours
+   */
+  static bloquerLancement(jeton) {
+    let $b = CommerceFzzz.boutonLancer();
+    if (!$b.length) return;
+    if (!$b.is("[data-o-libelle]"))
+      $b.attr({
+        "data-o-libelle": String($b.val()),
+        "data-o-desactive": $b.prop("disabled") ? "1" : "0",
       });
+    $b.prop("disabled", true).val(LIBELLE_CALCUL_CONVOI);
+    CommerceFzzz.surveillerLancement();
+    setTimeout(() => CommerceFzzz.debloquerLancement(jeton), MS_CALCUL_CONVOI_MAX);
+  }
+  /**
+   * Fin du calcul `jeton` (résultat, échec ou délai) : le bouton revient tel
+   * que le jeu l'avait mis, sauf si un clic plus récent calcule encore.
+   *
+   * @static
+   * @method debloquerLancement
+   * @param {Number} jeton
+   */
+  static debloquerLancement(jeton) {
+    let $b = CommerceFzzz.boutonLancer();
+    if (jeton != CommerceFzzz._jetonRecolte || !$b.is("[data-o-libelle]")) return;
+    $b.val(String($b.attr("data-o-libelle")))
+      .prop("disabled", $b.attr("data-o-desactive") == "1")
+      .removeAttr("data-o-libelle data-o-desactive");
+  }
+  /**
+   * Au lancement du convoi : rien pendant le calcul, et une confirmation quand
+   * les champs gardent un remplissage calculé pour un départ déjà passé (page
+   * restée ouverte) : son retour, et donc les récoltes qu'il couvre, ont changé.
+   *
+   * @static
+   * @method surveillerLancement
+   */
+  static surveillerLancement() {
+    $("#input_nbMateriaux")
+      .closest("form")
+      .off("submit.o_recolte")
+      .on("submit.o_recolte", (e) => {
+        if (CommerceFzzz.boutonLancer().is("[data-o-libelle]")) return void e.preventDefault();
+        let r = CommerceFzzz._remplissage;
+        if (
+          r &&
+          Horloge.maintenant() > r.envoi &&
+          $("#input_nbMateriaux").val() == r.mat &&
+          String($("#input_nbOuvriere").val()) == r.ouvrieres &&
+          !confirm(CommerceFzzz.texteRemplissagePasse(r))
+        )
+          e.preventDefault();
+      });
+  }
+  /**
+   * @static
+   * @method texteRemplissagePasse
+   * @param {{calcul: Number, envoi: Number}} r
+   * @return {String}
+   */
+  static texteRemplissagePasse(r) {
+    let h = (/** @type {Number} */ t) => moment(t).format("HH[h]mm");
+    return `Ce convoi a été calculé à ${h(r.calcul)} pour partir avant ${h(r.envoi)} : les ouvrières à garder pour tes récoltes ont pu changer. Reclique sur le montant du Récapitulatif pour le recalculer.\n\nLancer quand même ?`;
   }
   /**
    * Détail du remplissage avant la récolte, noté au journal de débug (la
@@ -908,18 +1030,37 @@ class CommerceFzzz {
   }
   /**
    * Pages Ressources puis Armée lues pour le remplissage avant la récolte,
-   * gardées une minute pour les clics suivants. La page Armée n'est lue que si
-   * l'encart Compte+ montre des attaques en cours, ou sans lui.
+   * gardées une minute pour les clics suivants. Les requêtes au jeu partant une
+   * à une (Requetes.js), le calcul n'attend que ce qui peut compter : la page
+   * Armée n'est lue que si une attaque peut arriver avant `limite` (retour du
+   * convoi), d'après l'encart Compte+ quand la page a été ouverte il y a moins
+   * d'une minute, et la synthèse des floods (forum, pages des cibles) ne porte
+   * que sur celles-là.
    *
    * @static
    * @method lireRecolte
-   * @return {Promise} voir analyserRecolte, plus {attaques, attaquesInconnues, armee}
+   * @param {Number} [limite] dernier instant où une arrivée compte (ms) ; sans : toutes
+   * @return {Promise} voir analyserRecolte, plus {attaques, attaquesInconnues,
+   *   armee, attaquesApres (mes attaques laissées de côté : arrivée après `limite`),
+   *   limite}
    */
-  static lireRecolte() {
-    let garde = CommerceFzzz._recolteLue;
-    if (garde && Horloge.maintenant() - garde.instant < RECOLTE_VALIDITE_LECTURE)
+  static lireRecolte(limite = Infinity) {
+    let garde = CommerceFzzz._recolteLue,
+      encours = CommerceFzzz._recolteEnCours;
+    if (
+      garde &&
+      Horloge.maintenant() - garde.instant < RECOLTE_VALIDITE_LECTURE &&
+      (!garde.attaquesApres || limite <= garde.limite)
+    )
       return Promise.resolve(garde);
-    if (CommerceFzzz._recolteEnCours) return CommerceFzzz._recolteEnCours;
+    // lecture en cours pour une fenêtre plus courte : la suivante attend sa fin
+    if (encours)
+      return encours.limite >= limite
+        ? encours
+        : encours.then(
+            () => CommerceFzzz.lireRecolte(limite),
+            () => CommerceFzzz.lireRecolte(limite),
+          );
     let lire = (url) => {
       let avant = Horloge.maintenant();
       return Promise.resolve($.get(url)).then(
@@ -936,31 +1077,80 @@ class CommerceFzzz {
       );
     };
     let fin = () => (CommerceFzzz._recolteEnCours = null),
-      attaques =
-        !Utils.comptePlus || (parseInt($("#ligne_attaque strong").first().text()) || 0) > 0;
-    return (CommerceFzzz._recolteEnCours = lire("/Ressources.php")
-      .then((ressources) => {
-        let lu = CommerceFzzz.analyserRecolte(ressources);
-        // sans affectation automatique, le calcul ne sert pas : page Armée non lue
-        return (
-          attaques && lu.automatique
-            ? lire("/Armee.php").then(
-                (armee) => CommerceFzzz.attaquesArmee(armee.html, lu.chassesLues),
-                () => ({ liste: [], inconnues: 0, lue: false }),
-              )
-            : Promise.resolve({ liste: [], inconnues: 0, lue: null })
-        ).then((a) => {
-          let resultat = {
-            ...lu,
-            attaques: a.liste,
-            attaquesInconnues: a.inconnues,
-            armee: a.lue,
-          };
-          CommerceFzzz._recolteLue = resultat;
-          return resultat;
-        });
-      })
-      .finally(fin));
+      encart = CommerceFzzz.encartAttaques(),
+      attaques = encart == null || encart.nombre > 0,
+      // toutes celles de l'encart arrivent trop tard : page Armée non lue
+      apres = attaques && encart != null && encart.premiere >= limite ? encart.nombre : 0,
+      promesse = lire("/Ressources.php")
+        .then((ressources) => {
+          let lu = CommerceFzzz.analyserRecolte(ressources);
+          // sans affectation automatique, le calcul ne sert pas : page Armée non lue
+          return (
+            attaques && !apres && lu.automatique
+              ? lire("/Armee.php").then(
+                  (armee) => CommerceFzzz.attaquesArmee(armee.html, lu.chassesLues, limite),
+                  () => ({ liste: [], inconnues: 0, lue: false }),
+                )
+              : Promise.resolve({ liste: [], inconnues: 0, lue: null, apres })
+          ).then((a) => {
+            let resultat = {
+              ...lu,
+              attaques: a.liste,
+              attaquesInconnues: a.inconnues,
+              armee: a.lue,
+              attaquesApres: lu.automatique ? a.apres || 0 : 0,
+              limite,
+            };
+            CommerceFzzz._recolteLue = resultat;
+            return resultat;
+          });
+        })
+        .finally(fin);
+    promesse.limite = limite;
+    return (CommerceFzzz._recolteEnCours = promesse);
+  }
+  /**
+   * Ligne « attaques » de l'encart Compte+ de la page : nombre et première
+   * arrivée (le compte à rebours resteTemps du jeu, en secondes depuis
+   * l'ouverture de la page ; vérifié sur une page enregistrée : celle de la
+   * première attaque de son info-bulle). Crue seulement la première minute :
+   * une attaque lancée ensuite d'un autre onglet n'y est pas.
+   *
+   * @static
+   * @method encartAttaques
+   * @return {{nombre: Number, premiere: Number}|null} null : à lire sur la page
+   *   Armée (pas de Compte+, ou page ouverte depuis une minute ou plus) ;
+   *   premiere (ms) : Infinity sans attaque, -Infinity quand son compte à
+   *   rebours est illisible (page Armée lue)
+   */
+  static encartAttaques() {
+    let ouverture = CommerceFzzz.ouverture(),
+      $ligne = $("#ligne_attaque");
+    if (!Utils.comptePlus || Horloge.maintenant() - ouverture >= RECOLTE_VALIDITE_LECTURE)
+      return null;
+    let nombre = parseInt($ligne.find("strong").first().text()) || 0,
+      secondes = parseInt(
+        ($ligne
+          .find("script")
+          .text()
+          .match(/resteTemps\((\d+)/) || [])[1],
+      );
+    return {
+      nombre,
+      premiere: !nombre ? Infinity : secondes >= 0 ? ouverture + secondes * 1000 : -Infinity,
+    };
+  }
+  /**
+   * Heure du serveur au début du chargement de la page (performance.now()
+   * compte depuis), un peu avant que le jeu écrive ses comptes à rebours : une
+   * arrivée calculée d'après elle n'est jamais plus tard que la vraie.
+   *
+   * @static
+   * @method ouverture
+   * @return {Number} ms
+   */
+  static ouverture() {
+    return Horloge.maintenant() - performance.now();
   }
   /**
    * Page Ressources lue au clic : prochaine récolte (prise au plus tôt, depuis
@@ -1009,11 +1199,13 @@ class CommerceFzzz {
    * @method attaquesArmee
    * @param {String} html page Armée
    * @param {Array} chassesLues mes chasses (PageRessource.lireChasses)
-   * @return {Promise<{liste: Array, inconnues: Number, lue: Boolean}>} liste
-   *   [{arrivee (ms), terrain}] ; inconnues : floods sans prise ni troupes
-   *   connues ; lue : faux si ce n'est pas une page Armée
+   * @param {Number} [limite] attaques arrivant à cet instant (ms) ou après : ni simulées ni comptées
+   * @return {Promise<{liste: Array, inconnues: Number, lue: Boolean, apres?: Number}>}
+   *   liste [{arrivee (ms), terrain}] ; inconnues : floods sans prise ni
+   *   troupes connues ; lue : faux si ce n'est pas une page Armée ; apres :
+   *   attaques laissées de côté (arrivée à `limite` ou après)
    */
-  static attaquesArmee(html, chassesLues) {
+  static attaquesArmee(html, chassesLues, limite = Infinity) {
     // page de connexion ou autre : floods inconnus, signalé dans le message
     if (!/Troupes en Garnison/i.test(html))
       return Promise.resolve({ liste: [], inconnues: 0, lue: false });
@@ -1023,10 +1215,15 @@ class CommerceFzzz {
         .filter((l) => l.cible)
         .map((l) => ({ ligne: l, capture: captures.find((c) => c.id == l.id) || null }));
     if (!attaques.length) return Promise.resolve({ liste: [], inconnues: 0, lue: true });
-    return AttaqueLancee.mouvements(attaques, null, chassesLues).then((mouvements) => {
+    // celles qui arrivent après le retour du convoi ne changent ni le calcul ni
+    // la prise des précédentes : pas simulées, ni leurs cibles lues
+    let avant = attaques.filter((a) => !(a.ligne.arrivee && a.ligne.arrivee.valueOf() >= limite)),
+      apres = attaques.length - avant.length;
+    if (!avant.length) return Promise.resolve({ liste: [], inconnues: 0, lue: true, apres });
+    return AttaqueLancee.mouvements(avant, null, chassesLues).then((mouvements) => {
       let liste = [],
         inconnues = 0;
-      attaques.forEach((a) => {
+      avant.forEach((a) => {
         let e = mouvements.floods[a.ligne.id],
           unites = Object.values(
             a.ligne.troupesNatif
@@ -1037,7 +1234,7 @@ class CommerceFzzz {
         if (terrain == null) inconnues++;
         else liste.push({ arrivee: a.ligne.arrivee.valueOf(), terrain });
       });
-      return { liste, inconnues, lue: true };
+      return { liste, inconnues, lue: true, ...(apres ? { apres } : {}) };
     });
   }
   /**

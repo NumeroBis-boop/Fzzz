@@ -394,6 +394,35 @@ describe("mes floods : la prise de la synthèse, sinon les troupes", () => {
     expect(lire(`FLOODS.liste`)).toEqual([{ arrivee: a("14:30:30"), terrain: 0 }]);
   });
 
+  test("attaques qui arrivent à la limite ou après : ni simulées ni comptées", async () => {
+    const html = ARMEE(
+      ATTAQUE(501, "Cible", 1830, TROUPES("5 000 Jeunes Soldates Naines", "14h30")) +
+        ATTAQUE(502, "Autre", 3010, TROUPES("20 000 Jeunes Soldates Naines", "14h50")),
+    );
+    const limite = (hhmmss: string) =>
+      lire(
+        `CommerceFzzz.attaquesArmee(${JSON.stringify(html)}, [], ${a(hhmmss)}).then((r) => (window.FLOODS = r))`,
+      );
+    synthese({ 501: { prise: 4000 } });
+    await limite("14:30:30");
+    expect(lire(`[FLOODS, MOUV.appels.length]`)).toEqual([
+      { liste: [], inconnues: 0, lue: true, apres: 2 },
+      0,
+    ]);
+    // la première avant : seule simulée (sa prise ne dépend pas de la suivante)
+    await limite("14:30:31");
+    expect(lire(`FLOODS`)).toEqual({
+      liste: [{ arrivee: a("14:30:30"), terrain: 4000 }],
+      inconnues: 0,
+      lue: true,
+      apres: 1,
+    });
+    expect(lire(`MOUV.appels`)).toEqual([{ ids: [501], chasses: true }]);
+    await limite("14:50:11");
+    expect(lire(`FLOODS.liste.length`)).toBe(2);
+    expect(lire(`[FLOODS.apres, MOUV.appels[1].ids]`)).toEqual([undefined, [501, 502]]);
+  });
+
   test("pas une page Armée (connexion) : signalé ; aucune attaque : synthèse pas calculée", async () => {
     synthese();
     await floods("<html>connexion</html>");
@@ -409,20 +438,25 @@ describe("mes floods : la prise de la synthèse, sinon les troupes", () => {
 describe("clic sur un montant du Récapitulatif", () => {
   // page Convois : bloc du joueur (15 000 ouvrières, TdC 14 000), convois en
   // cours (Alpha de retour à 14h20:30, Bravo à 14h30:10), encadré Compte+ et formulaire
-  const ouvrirConvois = (attaques = 0, comptePlus = true) =>
+  // premiere : première arrivée que l'encart donne (resteTemps, secondes depuis
+  // l'ouverture) ; ouverteDepuis : page ouverte depuis tant de secondes
+  const ouvrirConvois = (attaques = 0, comptePlus = true, premiere = -1, ouverteDepuis = 0) =>
     lire(`(() => {
       window.TOASTS = []; window.LECTURES = [];
       $.toast = (o) => TOASTS.push(o.text);
       journalInstalle = true; localStorage.removeItem(CLE_JOURNAL);
       CommerceFzzz._recolteLue = null; CommerceFzzz._recolteEnCours = null;
+      CommerceFzzz._remplissage = null;
+      CommerceFzzz.ouverture = () => NOW - ${ouverteDepuis * 1000};
       document.body.innerHTML = '<div id="data"><div id="nb_ouvrieres">15000</div><div id="nb_materiaux">3460273</div><div id="quantite_tdc">14000</div></div>'
         + ${comptePlus ? `'<div id="menuComptePlus"><a class="boutonStatJoueur">Stat</a></div>'` : "''"}
-        + ${attaques ? `'<table><tr id="ligne_attaque"><td><a href="Armee.php"><strong>${attaques}</strong> attaque</a></td></tr></table>'` : "''"}
+        + ${attaques ? `'<table><tr id="ligne_attaque"><td><a href="Armee.php"><strong>${attaques}</strong> attaque</a></td><td>${premiere >= 0 ? `<script type="text/x-jeu">resteTemps(${premiere},"temps_attaque");</script>` : ""}</td></tr></table>'` : "''"}
         + '<div id="centre"><h3>Convois en cours:</h3>'
         + '<strong>- Vous allez livrer 200 000 <img alt="nourritures"/> et 0 <img alt="materiaux"/> à  <a href="Membre.php?Pseudo=Alpha">Alpha</a> dans 20m 30s  </strong> - <small><em>Retour le 14 nov. à 14h20</em></small><br />'
         + '<strong>- Vous allez livrer 0 <img alt="nourritures"/> et 150 000 <img alt="materiaux"/> à  <a href="Membre.php?Pseudo=Bravo">Bravo</a> dans 30m 10s  </strong> - <small><em>Retour le 14 nov. à 14h30</em></small><br />'
-        + '</div><input id="pseudo_convoi"><input id="input_nbNourriture" value="1 000"><input id="nbNourriture" value="1000">'
-        + '<input id="input_nbMateriaux"><input id="nbMateriaux"><input id="input_nbOuvriere"><input id="nbOuvriere">';
+        + '</div><form><input id="pseudo_convoi"><input id="input_nbNourriture" value="1 000"><input id="nbNourriture" value="1000">'
+        + '<input id="input_nbMateriaux"><input id="nbMateriaux"><input id="input_nbOuvriere"><input id="nbOuvriere">'
+        + '<input type="submit" name="convoi" value="Lancer le convoi"></form>';
     })()`);
   const pages = (ressources: string, echec = false, armee: string | false = ARMEE()) =>
     lire(`(() => {
@@ -571,7 +605,8 @@ describe("clic sur un montant du Récapitulatif", () => {
     ouvrirConvois(2);
     synthese();
     pages(RESSOURCES(), false, ARMEE(ATTAQUE(504, "Golf", 4000)));
-    await lire(`CommerceFzzz.remplirMateriaux(100000, 2400)`);
+    // destinataire à 2 h : le flood (15h06) arrive avant le retour du convoi
+    await lire(`CommerceFzzz.remplirMateriaux(100000, 7200)`);
     expect(message()).toContain(
       "1 flood en cours sans troupes connues : son terrain n'est pas compté.",
     );
@@ -665,6 +700,234 @@ describe("clic sur un montant du Récapitulatif", () => {
     await lire(`NOW += 60000; CommerceFzzz.remplirMateriaux(300000, 2400)`);
     expect(lire(`LECTURES`).length).toBe(4);
     lire(`NOW -= 60000`);
+  });
+
+  // signalements de KWHWWYMWN (07/12/2026) : convois lancés avant la fin du
+  // calcul, avec le remplissage habituel
+  const bouton = () =>
+    lire<[boolean, string]>(
+      `[$("input[name='convoi']").prop("disabled"), String($("input[name='convoi']").val())]`,
+    );
+  // envoi du formulaire du jeu : vrai s'il part
+  const envoyer = () =>
+    lire<boolean>(
+      `$("form")[0].dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))`,
+    );
+
+  test("« Lancer le convoi » bloqué pendant le calcul, rendu tel que le jeu l'avait mis ensuite", async () => {
+    option(true);
+    ouvrirConvois();
+    synthese();
+    pages(RESSOURCES());
+    expect(bouton()).toEqual([false, "Lancer le convoi"]);
+    const lecture = lire(`CommerceFzzz.remplirMateriaux(300000, 600)`);
+    expect(bouton()).toEqual([true, "Calcul en cours…"]);
+    expect(envoyer()).toBe(false);
+    await lecture;
+    expect(bouton()).toEqual([false, "Lancer le convoi"]);
+    expect(lire(`$("input[name='convoi']").is("[data-o-libelle], [data-o-desactive]")`)).toBe(
+      false,
+    );
+    expect(envoyer()).toBe(true);
+  });
+
+  test("bouton désactivé par le jeu : le reste ; lecture impossible : rendu aussi", async () => {
+    option(true);
+    ouvrirConvois();
+    synthese();
+    pages(RESSOURCES());
+    lire(`$("input[name='convoi']").prop("disabled", true)`);
+    await lire(`CommerceFzzz.remplirMateriaux(300000, 600)`);
+    expect(bouton()).toEqual([true, "Lancer le convoi"]);
+    ouvrirConvois();
+    pages(RESSOURCES(), true);
+    await lire(`CommerceFzzz.remplirMateriaux(300000, 600)`);
+    expect(bouton()).toEqual([false, "Lancer le convoi"]);
+  });
+
+  test("option décochée ou sans Compte+ : bouton jamais bloqué", () => {
+    option(false);
+    ouvrirConvois();
+    pages(RESSOURCES());
+    lire(`CommerceFzzz.remplirMateriaux(300000, 600)`);
+    expect(bouton()).toEqual([false, "Lancer le convoi"]);
+    option(true);
+    ouvrirConvois(0, false);
+    lire(`CommerceFzzz.remplirMateriaux(300000, 600)`);
+    expect(bouton()).toEqual([false, "Lancer le convoi"]);
+    expect(lire(`LECTURES`)).toEqual([]);
+  });
+
+  test("un clic plus récent calcule encore : la fin du premier ne débloque pas ; au plus 15 s", () => {
+    ouvrirConvois();
+    lire(`(() => {
+      let t = window.setTimeout;
+      window.MINUTERIES = [];
+      window.setTimeout = (f, d) => (MINUTERIES.push([f, d]), 0);
+      try {
+        CommerceFzzz._jetonRecolte = 7; CommerceFzzz.bloquerLancement(7);
+        CommerceFzzz._jetonRecolte = 8; CommerceFzzz.bloquerLancement(8);
+      } finally { window.setTimeout = t; }
+    })()`);
+    lire(`CommerceFzzz.debloquerLancement(7)`);
+    expect(bouton()).toEqual([true, "Calcul en cours…"]);
+    expect(lire(`MINUTERIES.map((m) => m[1])`)).toEqual([15000, 15000]);
+    // délai du premier : sans effet ; du second : bouton rendu, libellé d'origine
+    lire(`MINUTERIES[0][0]()`);
+    expect(bouton()).toEqual([true, "Calcul en cours…"]);
+    lire(`MINUTERIES[1][0]()`);
+    expect(bouton()).toEqual([false, "Lancer le convoi"]);
+  });
+
+  test("remplissage calculé pour un départ passé : confirmation ; champs changés ou nouveau clic : aucune", async () => {
+    option(true);
+    ouvrirConvois();
+    synthese();
+    pages(RESSOURCES());
+    await lire(`CommerceFzzz.remplirMateriaux(300000, 600)`);
+    lire(
+      `window.CONFIRMATIONS = []; window.REPONSE = false; window.confirm = (t) => (CONFIRMATIONS.push(t), REPONSE)`,
+    );
+    // dans les 5 minutes : aucune question
+    lire(`NOW += 5 * 60000`);
+    try {
+      expect(envoyer()).toBe(true);
+      expect(lire(`CONFIRMATIONS`)).toEqual([]);
+      lire(`NOW += 1000`);
+      expect(envoyer()).toBe(false);
+      expect(lire<string[]>(`CONFIRMATIONS`)).toEqual([
+        "Ce convoi a été calculé à 14h00 pour partir avant 14h05 : les ouvrières à garder pour tes récoltes ont pu changer. Reclique sur le montant du Récapitulatif pour le recalculer.\n\nLancer quand même ?",
+      ]);
+      lire(`REPONSE = true`);
+      expect(envoyer()).toBe(true);
+      // matériaux changés à la main : ce n'est plus le remplissage calculé
+      lire(`$("#input_nbMateriaux").val("5000")`);
+      expect(envoyer()).toBe(true);
+      expect(lire(`CONFIRMATIONS.length`)).toBe(2);
+      // nouveau clic, option décochée entre-temps : remplissage habituel, aucune question
+      option(false);
+      lire(`CommerceFzzz.remplirMateriaux(300000, 600)`);
+      expect(lire(`CommerceFzzz._remplissage`)).toBe(null);
+      expect(envoyer()).toBe(true);
+      expect(lire(`CONFIRMATIONS.length`)).toBe(2);
+    } finally {
+      lire(`NOW -= 5 * 60000 + 1000`);
+    }
+  });
+
+  test("temps de trajet inconnu : pas d'heure de départ, aucune confirmation", async () => {
+    option(true);
+    ouvrirConvois();
+    synthese();
+    pages(RESSOURCES());
+    await lire(`CommerceFzzz.remplirMateriaux(300000)`);
+    lire(`window.CONFIRMATIONS = []; window.confirm = (t) => (CONFIRMATIONS.push(t), false)`);
+    lire(`NOW += 60 * 60000`);
+    try {
+      expect(envoyer()).toBe(true);
+      expect(lire(`CONFIRMATIONS`)).toEqual([]);
+    } finally {
+      lire(`NOW -= 60 * 60000`);
+    }
+  });
+
+  test("encart Compte+ : première attaque après le retour du convoi, page Armée ni synthèse lues", async () => {
+    option(true);
+    // destinataire à 10 min : limite 14h00 + 5 + 10 + 1 + 10 min de marge = 14h26
+    ouvrirConvois(1, true, 7200);
+    synthese();
+    pages(RESSOURCES());
+    await lire(`CommerceFzzz.remplirMateriaux(300000, 600)`);
+    expect(lire(`LECTURES`)).toEqual(["/Ressources.php"]);
+    expect(lire(`MOUV.appels`)).toEqual([]);
+    expect(champs()).toEqual(["299000", "299000", "15000", "15000"]);
+    const note = lire<Record<string, unknown>>(
+      `JSON.parse(Journal.entrees().find((e) => e.m == "remplissage avant la récolte").d)`,
+    );
+    expect(note).toMatchObject({ attaquesApres: 1, armee: null, requetes: 0 });
+    expect(typeof note.duree).toBe("number");
+    // première arrivée à 14h15, avant la limite : lue
+    ouvrirConvois(1, true, 900);
+    pages(RESSOURCES());
+    await lire(`CommerceFzzz.remplirMateriaux(300000, 600)`);
+    expect(lire(`LECTURES`)).toEqual(["/Ressources.php", "/Armee.php"]);
+  });
+
+  test("page ouverte depuis une minute : l'encart n'est plus cru, la page Armée est lue", async () => {
+    option(true);
+    synthese();
+    // encart sans attaque ni première arrivée lointaine : la page Armée fait foi
+    ouvrirConvois(0, true, -1, 60);
+    pages(RESSOURCES());
+    await lire(`CommerceFzzz.remplirMateriaux(300000, 600)`);
+    expect(lire(`LECTURES`)).toEqual(["/Ressources.php", "/Armee.php"]);
+    ouvrirConvois(1, true, 7200, 60);
+    pages(RESSOURCES());
+    await lire(`CommerceFzzz.remplirMateriaux(300000, 600)`);
+    expect(lire(`LECTURES`)).toEqual(["/Ressources.php", "/Armee.php"]);
+  });
+
+  test("lecture gardée sans les attaques : un clic vers plus loin relit, puis la lecture complète sert", async () => {
+    option(true);
+    ouvrirConvois(1, true, 7200);
+    synthese();
+    pages(RESSOURCES());
+    await lire(`CommerceFzzz.remplirMateriaux(300000, 600)`);
+    // destinataire à 2 h : l'attaque de 16h00 peut compter
+    await lire(`CommerceFzzz.remplirMateriaux(300000, 7200)`);
+    expect(lire(`LECTURES`)).toEqual(["/Ressources.php", "/Ressources.php", "/Armee.php"]);
+    await lire(`CommerceFzzz.remplirMateriaux(300000, 600)`);
+    expect(lire(`LECTURES`).length).toBe(3);
+  });
+
+  test("page Armée : seules les attaques d'avant le retour simulées ; un clic vers plus loin relit", async () => {
+    option(true);
+    // sans Compte+ dans l'encart (page ouverte depuis une minute) : page Armée lue
+    ouvrirConvois(2, true, -1, 60);
+    synthese({ 501: { prise: 500 }, 502: { prise: 9000 } });
+    const armee = ARMEE(
+      ATTAQUE(501, "Cible", 600, TROUPES("500 Jeunes Soldates Naines", "14h10")) +
+        ATTAQUE(502, "Autre", 7200, TROUPES("9 000 Jeunes Soldates Naines", "16h00")),
+    );
+    pages(RESSOURCES(), false, armee);
+    await lire(`CommerceFzzz.remplirMateriaux(300000, 600)`);
+    expect(lire(`MOUV.appels.map((x) => x.ids)`)).toEqual([[501]]);
+    expect(
+      lire(
+        `JSON.parse(Journal.entrees().find((e) => e.m == "remplissage avant la récolte").d).attaquesApres`,
+      ),
+    ).toBe(1);
+    // destinataire à 2 h : l'attaque de 16h00 compte, la lecture gardée ne sert pas
+    await lire(`CommerceFzzz.remplirMateriaux(300000, 7200)`);
+    expect(lire(`LECTURES`)).toEqual([
+      "/Ressources.php",
+      "/Armee.php",
+      "/Ressources.php",
+      "/Armee.php",
+    ]);
+    expect(lire(`MOUV.appels.map((x) => x.ids)`)).toEqual([[501], [501, 502]]);
+  });
+
+  test("requêtes au jeu comptées dans la note", async () => {
+    option(true);
+    ouvrirConvois(1);
+    synthese();
+    pages(RESSOURCES());
+    lire(`(() => {
+      window.COMPTE_REQUETES = { nombre: 5 };
+      let get = $.get;
+      $.get = (url) => (COMPTE_REQUETES.nombre++, get(url));
+    })()`);
+    try {
+      await lire(`CommerceFzzz.remplirMateriaux(300000, 2400)`);
+      expect(
+        lire(
+          `JSON.parse(Journal.entrees().find((e) => e.m == "remplissage avant la récolte").d).requetes`,
+        ),
+      ).toBe(2);
+    } finally {
+      lire(`delete window.COMPTE_REQUETES`);
+    }
   });
 });
 

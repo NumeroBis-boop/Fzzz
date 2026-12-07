@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.172.2",
+    notes: [
+      "Convois : avec « Convoi avant la récolte », « Lancer le convoi » reste grisé jusqu'à la fin du calcul, et une confirmation est demandée si tu lances après l'heure jusqu'à laquelle le calcul est valable. Le calcul ne lit plus la page Armée quand aucune de tes attaques n'arrive avant le retour du convoi, et ne simule que celles qui arrivent avant.",
+    ],
+  },
+  {
     version: "1.172.1",
     notes: [
       "Pendant le tutoriel, la ligne inventée joueur_fictif est tout en haut du tableau des membres, quel que soit le tri. Dans le tutoriel des bases, l'étape de sa synthèse attend ton clic sur « Suivant » au lieu de passer seule à la suivante.",

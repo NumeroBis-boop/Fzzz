@@ -572,9 +572,11 @@ class BoiteParametre extends Boite {
         "Journal de débug",
         `<p class='left o_reglage'><button type='button' id='o_copierJournal' class='o_button'>Copier le journal de débug</button></p>
         <p id='o_copierJournalEtat' class='left small'></p>
+        <p class='left o_reglage'><button type='button' id='o_exporterJournalDetaille' class='o_button'>Exporter le journal détaillé</button></p>
+        <p id='o_exporterJournalDetailleEtat' class='left small'></p>
         ${this.aide(
-          "Pour signaler un bug : copie le journal, puis colle-le dans ton message.",
-          `Le journal garde, dans ce navigateur et pour ce serveur, les 200 dernières notes de l'extension : notifications, erreurs, étapes des lectures et des envois. Les adresses des fichiers Google et les mots de passe y sont masqués. Les jours où il contient une erreur, il est aussi envoyé une fois au Google Sheet des stats membres de l'alliance (${this.lienOnglet("Partage", "onglet Partage de données")}).`,
+          "Pour signaler un bug : copie le journal, puis colle-le dans ton message. Pour un problème de remplissage d'un convoi, exporte plutôt le journal détaillé et joins le fichier.",
+          `Le journal garde, dans ce navigateur et pour ce serveur, les 200 dernières notes de l'extension : notifications, erreurs, étapes des lectures et des envois. Le journal détaillé y ajoute, pour chacun des ${TRACES_RECOLTE_MAX} derniers clics sur un montant du Récapitulatif (page Convois), les étapes du calcul « Convoi avant la récolte » datées depuis le clic, chaque requête au jeu de la page pendant ce calcul (son attente dans la file, sa durée), le blocage de « Lancer le convoi » et le lancement : un fichier texte. Les adresses des fichiers Google et les mots de passe y sont masqués, l'armée n'y est pas. Les jours où il contient une erreur, le journal est aussi envoyé une fois au Google Sheet des stats membres de l'alliance (${this.lienOnglet("Partage", "onglet Partage de données")}).`,
         )}`,
       )}`);
     Tutoriel.brancher();
@@ -586,6 +588,10 @@ class BoiteParametre extends Boite {
       e.preventDefault();
       let $etat = $("#o_copierJournalEtat");
       Journal.copier($etat, (texte) => $etat.text(texte));
+    });
+    $("#o_exporterJournalDetaille").on("click", (e) => {
+      e.preventDefault();
+      BoiteParametre.exporterJournalDetaille($("#o_exporterJournalDetailleEtat"));
     });
     this.majEtiquettes();
     return this;
@@ -1025,6 +1031,38 @@ class BoiteParametre extends Boite {
     return this;
   }
   /**
+   * Fichier texte du journal détaillé (TraceRecolte.texte) ; sans
+   * téléchargement possible, ou s'il n'arrive pas, le texte à copier.
+   *
+   * @static
+   * @method exporterJournalDetaille
+   * @param {any} $etat ligne d'état sous le bouton
+   */
+  static exporterJournalDetaille($etat) {
+    let texte = TraceRecolte.texte(),
+      n = TraceRecolte.liste().length,
+      nom = `journal-detaille-${location.hostname.split(".")[0]}-${moment(Horloge.maintenant()).format("YYYY-MM-DD-HH[h]mm")}.txt`,
+      copier = () =>
+        Journal.copier(
+          $etat,
+          (t) => $etat.text(t),
+          texte,
+          "Journal détaillé copié : colle-le dans ton message.",
+        );
+    try {
+      Classeur.telecharger(texte, nom, "text/plain;charset=utf-8");
+    } catch (err) {
+      return void copier();
+    }
+    $etat.html(
+      `Fichier « ${Utils.echapper(nom)} » enregistré (${numeral(n).format()} clic${n > 1 ? "s" : ""} sur un montant) : joins-le à ton message. <a href='#' class='o_journalDetailleCopier'>Pas de fichier ? Copier le texte</a>`,
+    );
+    $etat.find(".o_journalDetailleCopier").on("click", (e) => {
+      e.preventDefault();
+      copier();
+    });
+  }
+  /**
    * Préférences → Partage de données : ce qu'une alliance règle dans son forum
    * pour que l'extension marche chez elle, sur n'importe quel serveur.
    *
@@ -1047,9 +1085,11 @@ class BoiteParametre extends Boite {
       greniers: "pseudos des greniers : rôle Grenier et réglages des greniers par défaut",
       passeurs: "pseudos des passeurs : rôle Passeur par défaut",
       journal:
-        "pseudos de ceux qui ont le journal de l'extension et les boutons qui rangent le forum",
+        "pseudos de ceux qui ont la boîte « Journal » sous « Extension OUAF », le flood fictif de l'alerte des floods (mode test) et, avec la ligne « Convoi de test », le convoi de test du Récapitulatif",
       convoiEssai:
         "pseudo qui reçoit l'avance d'essai de 1 matériau du tutoriel Grenier, quand le grenier n'a aucun convoi à faire (sans cette ligne, le tutoriel n'en propose pas)",
+      convoiTest:
+        "pseudo et montant, par exemple « Pseudo 10000 » (10 000 sans montant) : pour les joueurs de la ligne « Journal », une ligne « (test) » en tête du Récapitulatif de la page Convois, dont le montant se clique comme ceux du site de suivi, pour essayer le remplissage ; le convoi lancé ensuite est un vrai convoi",
     };
     let serveur = location.hostname.split(".")[0];
     return (

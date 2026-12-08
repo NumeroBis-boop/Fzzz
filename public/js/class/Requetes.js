@@ -52,6 +52,15 @@ const PAUSE_AVANT_FOND = 1000;
  * sujet inchangé (PartageChasses.sujetGarde).
  */
 const COMPTE_REQUETES = { nombre: 0, duree: 0, forum: 0, dureeForum: 0, cache: 0 };
+/**
+ * Dernières requêtes au jeu de la page, pour le journal détaillé
+ * (TraceRecolte) : adresse, file, instants (performance.now(), ms) de l'ajout,
+ * de l'envoi et de la réponse, requêtes devant elle à l'ajout, statut.
+ * Rien n'est gardé d'une page à l'autre.
+ */
+const REQUETES_GARDEES = 150;
+/** @type {Array<{url: String, methode: String, appel: String, file: String, ajoutee: Number, devant: Number, envoyee: Number|null, finie: Number|null, essais: Number, statut: String|Number|null, taille: Number|null}>} */
+const JOURNAL_REQUETES = [];
 
 (function () {
   const ajaxOriginal = $.ajax,
@@ -129,8 +138,11 @@ const COMPTE_REQUETES = { nombre: 0, duree: 0, forum: 0, dureeForum: 0, cache: 0
     if (requete.timeout == null) requete.timeout = DELAI_MAX;
     let envoyer = (essai) =>
       new Promise((fin) => {
+        note.essais = essai;
         ajaxOriginal(requete).then(
           (data, statut, jqXHR) => {
+            note.statut = jqXHR ? jqXHR.status : statut;
+            note.taille = typeof data == "string" ? data.length : null;
             appeler(success, [data, statut, jqXHR]);
             appeler(complete, [jqXHR, statut]);
             differe.resolve(data, statut, jqXHR);
@@ -144,6 +156,7 @@ const COMPTE_REQUETES = { nombre: 0, duree: 0, forum: 0, dureeForum: 0, cache: 0
             )
               setTimeout(() => envoyer(essai + 1).then(fin), DELAI_ESSAI * essai);
             else {
+              note.statut = (jqXHR && jqXHR.status) || statut || "échec";
               appeler(error, [jqXHR, statut, erreur]);
               appeler(complete, [jqXHR, statut]);
               differe.reject(jqXHR, statut, erreur);
@@ -153,10 +166,31 @@ const COMPTE_REQUETES = { nombre: 0, duree: 0, forum: 0, dureeForum: 0, cache: 0
         );
       });
     let forum = /\/alliance\.php\?forum_menu/i.test(String(url)),
+      file = action || estAction(requete) ? "action" : fond ? "fond" : "lecture",
+      note = {
+        url: String(url).replace(location.origin, ""),
+        methode: String(requete.method || requete.type || "GET").toUpperCase(),
+        // fonction xajax du forum (callGetTopic…), sans ses arguments
+        appel:
+          (/xajax=(\w+)/.exec(typeof requete.data == "string" ? requete.data : "") ||
+            (requete.data && typeof requete.data == "object" && requete.data.xajax
+              ? [null, String(requete.data.xajax)]
+              : []))[1] || "",
+        file,
+        ajoutee: performance.now(),
+        devant: actions.length + lectures.length + fonds.length + (enCours ? 1 : 0),
+        envoyee: /** @type {Number|null} */ (null),
+        finie: /** @type {Number|null} */ (null),
+        essais: 0,
+        statut: /** @type {String|Number|null} */ (null),
+        taille: /** @type {Number|null} */ (null),
+      },
       tache = () => {
         let depart = performance.now();
+        note.envoyee = depart;
         return envoyer(1).then(() => {
           let duree = performance.now() - depart;
+          note.finie = performance.now();
           COMPTE_REQUETES.nombre++;
           COMPTE_REQUETES.duree += duree;
           if (forum) {
@@ -165,7 +199,9 @@ const COMPTE_REQUETES = { nombre: 0, duree: 0, forum: 0, dureeForum: 0, cache: 0
           }
         });
       };
-    (action || estAction(requete) ? actions : fond ? fonds : lectures).push(tache);
+    JOURNAL_REQUETES.push(note);
+    if (JOURNAL_REQUETES.length > REQUETES_GARDEES) JOURNAL_REQUETES.shift();
+    (file == "action" ? actions : file == "fond" ? fonds : lectures).push(tache);
     suivante();
     return differe.promise();
   };

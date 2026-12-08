@@ -153,6 +153,47 @@ describe("Général : « Journal de débug » (demande du mainteneur, 20/11/2026
       "Journal de débug",
     );
   });
+
+  test("« Exporter le journal détaillé » : un fichier texte ; sans fichier, le même texte à copier", async () => {
+    construire();
+    lire(`Journal.installer(); Journal.info("Convois", "remplissage avant la récolte");
+      TraceRecolte.terminer(TraceRecolte.debut({ montant: 10000 }), "résultat écrit");
+      window.FICHIERS = [];
+      window.Classeur = { telecharger: (texte, nom, type) => FICHIERS.push({ texte, nom, type }) };`);
+    expect(lire(`$("#o_exporterJournalDetaille").text()`)).toBe("Exporter le journal détaillé");
+    expect(
+      lire(
+        `$("#o_exporterJournalDetaille").closest(".o_sectionParam").find(".o_titreParam").text()`,
+      ),
+    ).toBe("Journal de débug");
+    lire(`$("#o_exporterJournalDetaille").trigger("click")`);
+    const f = lire<{ texte: string; nom: string; type: string }>(`FICHIERS[0]`);
+    expect(f.nom).toBe("journal-detaille-s5-2026-11-14-10h00.txt");
+    expect(f.type).toBe("text/plain;charset=utf-8");
+    expect(f.texte).toBe(lire<string>(`TraceRecolte.texte()`));
+    expect(f.texte).toContain("résultat écrit");
+    expect(f.texte).toContain("remplissage avant la récolte");
+    expect(lire<string>(`$("#o_exporterJournalDetailleEtat").text()`)).toContain(
+      "Fichier « journal-detaille-s5-2026-11-14-10h00.txt » enregistré (1 clic sur un montant)",
+    );
+    // pas de fichier : le lien copie le même texte
+    lire(`window.COPIE = null; Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: (t) => { COPIE = t; return Promise.resolve(); } } });
+      $("#o_exporterJournalDetailleEtat .o_journalDetailleCopier").trigger("click")`);
+    await lire(`new Promise((r) => setTimeout(r, 0))`);
+    expect(lire<string>(`COPIE`)).toBe(f.texte);
+    expect(lire(`$("#o_exporterJournalDetailleEtat").text()`)).toBe(
+      "Journal détaillé copié : colle-le dans ton message.",
+    );
+    // téléchargement impossible : copié directement
+    lire(`COPIE = null; Classeur.telecharger = () => { throw new Error("non"); };
+      $("#o_exporterJournalDetaille").trigger("click")`);
+    await lire(`new Promise((r) => setTimeout(r, 0))`);
+    expect(lire<string>(`COPIE`)).toBe(f.texte);
+    // trouvé par la recherche des Préférences
+    expect(lire<string[]>(`boite.chercher("journal détaillé").map((r) => r.section)`)).toContain(
+      "Journal de débug",
+    );
+  });
 });
 
 describe("onglets de la liste du mainteneur", () => {

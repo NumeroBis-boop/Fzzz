@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.173.0",
+    notes: [
+      "Préférences → Général : « Exporter le journal détaillé » enregistre un fichier qui décrit tes clics sur un montant du Récapitulatif (étapes du calcul, attente et durée de chaque lecture), à joindre à un signalement. Les joueurs de la ligne « Journal » des réglages de l'alliance peuvent y avoir un convoi de test, à régler dans le sujet « Réglages de l'extension ».",
+    ],
+  },
+  {
     version: "1.172.2",
     notes: [
       "Convois : avec « Convoi avant la récolte », « Lancer le convoi » reste grisé jusqu'à la fin du calcul, et une confirmation est demandée si tu lances après l'heure jusqu'à laquelle le calcul est valable. Le calcul ne lit plus la page Armée quand aucune de tes attaques n'arrive avant le retour du convoi, et ne simule que celles qui arrivent avant.",

@@ -46,6 +46,8 @@ const LIBELLE_CALCUL_CONVOI = "Calcul en cours…";
 const LIGNE_CONVOI_ENVOYE = /Vous allez livrer\s+([\d\s  ]+)\D+?et\s+([\d\s  ]+)\D+?à\s/i;
 // convoi enregistré sur le site de suivi : le Récapitulatif relit « Mes convois »
 const EVENEMENT_CONVOI_ENREGISTRE = "o_convoiEnregistre";
+// convoi de test du Récapitulatif (ligne « Convoi de test » des réglages) sans montant écrit
+const MONTANT_CONVOI_TEST = 10000;
 // Récapitulatif : info-bulle d'un destinataire qui ne veut pas de convois
 const TITRE_SANS_RECEPTION =
   "Ne veut pas de convois : case « Je ne souhaite pas recevoir de convois » cochée sur le site de suivi";
@@ -592,13 +594,35 @@ class CommerceFzzz {
       avantRecolte = !!monProfil.parametre?.["convoisAvantRecolte"]?.valeur;
     // un nouveau clic remplace le remplissage dont l'heure de départ est surveillée
     CommerceFzzz._remplissage = null;
+    let trace = (CommerceFzzz._trace = TraceRecolte.debut({
+      montant: du,
+      trajet,
+      option: avantRecolte,
+      comptePlus: !!Utils.comptePlus,
+      presentes: total,
+      terrain: Utils.terrain,
+      libres,
+      stock: Utils.materiaux,
+      parOuvriere: Utils.parOuvriere(),
+    }));
     let ecrit = CommerceFzzz.ecrireConvoi(du, libres);
+    TraceRecolte.noter(trace, "remplissage habituel écrit", {
+      materiaux: ecrit.mat,
+      ouvrieres: ecrit.ouvrieres,
+      reduit: ecrit.reduit,
+    });
+    CommerceFzzz.suivreLancement();
     if (avantRecolte && !Utils.comptePlus)
       Journal.info("Convois", "remplissage avant la récolte", {
         message: SANS_AFFECTATION_RECOLTE,
       });
-    if (!avantRecolte || !Utils.comptePlus) return void CommerceFzzz.avisCapacite(ecrit);
-    return CommerceFzzz.remplirAvantRecolte(du, libres, ecrit, trajet);
+    if (!avantRecolte || !Utils.comptePlus) {
+      TraceRecolte.terminer(trace, "pas de calcul", {
+        raison: avantRecolte ? "sans Compte+" : "option « Convoi avant la récolte » décochée",
+      });
+      return void CommerceFzzz.avisCapacite(ecrit);
+    }
+    return CommerceFzzz.remplirAvantRecolte(du, libres, ecrit, trajet, trace);
   }
   /**
    * Matériaux et ouvrières du convoi pour `libres` ouvrières disponibles.
@@ -663,8 +687,9 @@ class CommerceFzzz {
    * @param {Number} habituelles ouvrières libres du remplissage habituel
    * @param {Object} ecrit ce que ecrireConvoi a écrit au clic
    * @param {Number|null} [trajet] temps de trajet vers le destinataire (s)
+   * @param {any} [trace] journal détaillé du clic (TraceRecolte)
    */
-  static remplirAvantRecolte(du, habituelles, ecrit, trajet = null) {
+  static remplirAvantRecolte(du, habituelles, ecrit, trajet = null, trace = null) {
     let jeton = (CommerceFzzz._jetonRecolte = (CommerceFzzz._jetonRecolte || 0) + 1),
       intacts = () =>
         $("#input_nbMateriaux").val() == ecrit.mat &&
@@ -681,11 +706,22 @@ class CommerceFzzz {
             RECOLTE_AVANCE_RETOUR +
             RECOLTE_MARGE_LECTURE
           : Infinity;
+    CommerceFzzz._traceCalcul = { jeton, trace };
+    TraceRecolte.noter(trace, "calcul lancé", {
+      calcul: jeton,
+      attaquesComptéesJusqua:
+        limite == Infinity ? "toutes (trajet inconnu)" : moment(limite).format("HH:mm:ss"),
+    });
     CommerceFzzz.bloquerLancement(jeton);
-    return CommerceFzzz.lireRecolte(limite)
+    return CommerceFzzz.lireRecolte(limite, trace)
       .then((lu) => {
-        if (jeton != CommerceFzzz._jetonRecolte) return;
+        if (jeton != CommerceFzzz._jetonRecolte)
+          return void TraceRecolte.terminer(trace, "résultat ignoré : clic plus récent");
         if (!lu.automatique) {
+          TraceRecolte.terminer(
+            trace,
+            "pas d'affectation automatique (Compte+, page Ressources) : remplissage habituel",
+          );
           Journal.info("Convois", "remplissage avant la récolte", {
             message: SANS_AFFECTATION_RECOLTE,
           });
@@ -707,6 +743,21 @@ class CommerceFzzz {
           }),
           garde = !intacts(),
           refait = garde ? ecrit : CommerceFzzz.ecrireConvoi(du, calcul.libres);
+        TraceRecolte.terminer(
+          trace,
+          garde ? "résultat, champs changés entre-temps : gardés" : "résultat écrit",
+          {
+            libres: calcul.libres,
+            habituelles,
+            recolte: calcul.recolte == null ? null : moment(calcul.recolte).format("HH:mm:ss"),
+            revenues: calcul.revenues,
+            chasses: calcul.gagne,
+            attaques: calcul.attaques,
+            materiaux: refait.mat,
+            ouvrieres: refait.ouvrieres,
+            lancerAvant: envoi == null ? null : moment(envoi).format("HH:mm:ss"),
+          },
+        );
         Journal.info("Convois", "remplissage avant la récolte", {
           message: CommerceFzzz.messageRecolte(calcul, habituelles, {
             reduit: refait.reduit,
@@ -743,7 +794,9 @@ class CommerceFzzz {
         }
       })
       .catch((err) => {
-        if (jeton != CommerceFzzz._jetonRecolte) return;
+        if (jeton != CommerceFzzz._jetonRecolte)
+          return void TraceRecolte.terminer(trace, "échec ignoré : clic plus récent");
+        TraceRecolte.terminer(trace, "échec : remplissage habituel", err && err.message);
         Journal.erreur(
           "Convois",
           "remplissage avant la récolte : remplissage habituel",
@@ -751,7 +804,7 @@ class CommerceFzzz {
         );
         CommerceFzzz.avisCapacite(ecrit);
       })
-      .then(() => CommerceFzzz.debloquerLancement(jeton));
+      .then(() => CommerceFzzz.debloquerLancement(jeton, "fin du calcul"));
   }
   /**
    * Bouton « Lancer le convoi » du jeu, dans le formulaire que remplit le
@@ -776,6 +829,10 @@ class CommerceFzzz {
    */
   static bloquerLancement(jeton) {
     let $b = CommerceFzzz.boutonLancer();
+    TraceRecolte.noter(
+      CommerceFzzz._traceDe(jeton),
+      $b.length ? "« Lancer le convoi » bloqué" : "« Lancer le convoi » introuvable : pas bloqué",
+    );
     if (!$b.length) return;
     if (!$b.is("[data-o-libelle]"))
       $b.attr({
@@ -784,7 +841,20 @@ class CommerceFzzz {
       });
     $b.prop("disabled", true).val(LIBELLE_CALCUL_CONVOI);
     CommerceFzzz.surveillerLancement();
-    setTimeout(() => CommerceFzzz.debloquerLancement(jeton), MS_CALCUL_CONVOI_MAX);
+    setTimeout(
+      () => CommerceFzzz.debloquerLancement(jeton, "délai de 15 s dépassé, calcul pas fini"),
+      MS_CALCUL_CONVOI_MAX,
+    );
+  }
+  /**
+   * @private
+   * @static
+   * @param {Number} jeton
+   * @return {any} trace du calcul `jeton` (TraceRecolte), null sinon
+   */
+  static _traceDe(jeton) {
+    let c = CommerceFzzz._traceCalcul;
+    return c && c.jeton == jeton ? c.trace : null;
   }
   /**
    * Fin du calcul `jeton` (résultat, échec ou délai) : le bouton revient tel
@@ -793,10 +863,12 @@ class CommerceFzzz {
    * @static
    * @method debloquerLancement
    * @param {Number} jeton
+   * @param {String} [raison] pour le journal détaillé
    */
-  static debloquerLancement(jeton) {
+  static debloquerLancement(jeton, raison = "") {
     let $b = CommerceFzzz.boutonLancer();
     if (jeton != CommerceFzzz._jetonRecolte || !$b.is("[data-o-libelle]")) return;
+    TraceRecolte.noter(CommerceFzzz._traceDe(jeton), "« Lancer le convoi » rendu", raison || null);
     $b.val(String($b.attr("data-o-libelle")))
       .prop("disabled", $b.attr("data-o-desactive") == "1")
       .removeAttr("data-o-libelle data-o-desactive");
@@ -814,17 +886,62 @@ class CommerceFzzz {
       .closest("form")
       .off("submit.o_recolte")
       .on("submit.o_recolte", (e) => {
-        if (CommerceFzzz.boutonLancer().is("[data-o-libelle]")) return void e.preventDefault();
+        if (CommerceFzzz.boutonLancer().is("[data-o-libelle]")) {
+          TraceRecolte.noter(CommerceFzzz._trace, "lancement tenté pendant le calcul : refusé");
+          return void e.preventDefault();
+        }
         let r = CommerceFzzz._remplissage;
         if (
           r &&
           Horloge.maintenant() > r.envoi &&
           $("#input_nbMateriaux").val() == r.mat &&
-          String($("#input_nbOuvriere").val()) == r.ouvrieres &&
-          !confirm(CommerceFzzz.texteRemplissagePasse(r))
-        )
-          e.preventDefault();
+          String($("#input_nbOuvriere").val()) == r.ouvrieres
+        ) {
+          let oui = confirm(CommerceFzzz.texteRemplissagePasse(r));
+          TraceRecolte.noter(CommerceFzzz._trace, "confirmation : heure limite du calcul passée", {
+            reponse: oui ? "lancer quand même" : "annuler",
+          });
+          if (!oui) e.preventDefault();
+        }
       });
+  }
+  /**
+   * Journal détaillé : l'envoi du formulaire du convoi après un clic sur un
+   * montant, lancé ou annulé (lu après les autres gestionnaires, au niveau du
+   * document). Rien n'est changé à l'envoi.
+   *
+   * @static
+   * @method suivreLancement
+   */
+  static suivreLancement() {
+    if (CommerceFzzz._lancementSuivi) return;
+    CommerceFzzz._lancementSuivi = true;
+    $(document).on("submit.o_traceRecolte", "form", (e) => {
+      let $f = $(e.currentTarget);
+      if (!$f.find("#input_nbMateriaux").length || !CommerceFzzz._trace) return;
+      let r = CommerceFzzz._remplissage,
+        mat = String($("#input_nbMateriaux").val()),
+        ouvrieres = String($("#input_nbOuvriere").val());
+      TraceRecolte.noter(
+        CommerceFzzz._trace,
+        e.isDefaultPrevented() ? "envoi du formulaire annulé" : "convoi lancé (formulaire envoyé)",
+        {
+          materiaux: mat,
+          ouvrieres,
+          remplissage: !r
+            ? "pas de remplissage calculé gardé"
+            : mat == r.mat && ouvrieres == r.ouvrieres
+              ? "celui du calcul"
+              : "changé depuis le calcul",
+          ...(r
+            ? {
+                lancerAvant: moment(r.envoi).format("HH:mm:ss"),
+                apresLimite: Horloge.maintenant() > r.envoi,
+              }
+            : {}),
+        },
+      );
+    });
   }
   /**
    * @static
@@ -1040,32 +1157,56 @@ class CommerceFzzz {
    * @static
    * @method lireRecolte
    * @param {Number} [limite] dernier instant où une arrivée compte (ms) ; sans : toutes
+   * @param {any} [trace] journal détaillé du clic (TraceRecolte)
    * @return {Promise} voir analyserRecolte, plus {attaques, attaquesInconnues,
    *   armee, attaquesApres (mes attaques laissées de côté : arrivée après `limite`),
    *   limite}
    */
-  static lireRecolte(limite = Infinity) {
+  static lireRecolte(limite = Infinity, trace = null) {
     let garde = CommerceFzzz._recolteLue,
       encours = CommerceFzzz._recolteEnCours;
     if (
       garde &&
       Horloge.maintenant() - garde.instant < RECOLTE_VALIDITE_LECTURE &&
       (!garde.attaquesApres || limite <= garde.limite)
-    )
+    ) {
+      TraceRecolte.noter(
+        trace,
+        "pages Ressources et Armée lues il y a moins d'une minute : reprises",
+        {
+          age: `${Math.round((Horloge.maintenant() - garde.instant) / 1000)} s`,
+        },
+      );
       return Promise.resolve(garde);
+    }
     // lecture en cours pour une fenêtre plus courte : la suivante attend sa fin
-    if (encours)
+    if (encours) {
+      TraceRecolte.noter(
+        trace,
+        encours.limite >= limite
+          ? "lecture d'un clic précédent en cours : reprise"
+          : "lecture d'un clic précédent en cours (fenêtre plus courte) : attendue, puis relue",
+      );
       return encours.limite >= limite
         ? encours
         : encours.then(
-            () => CommerceFzzz.lireRecolte(limite),
-            () => CommerceFzzz.lireRecolte(limite),
+            () => CommerceFzzz.lireRecolte(limite, trace),
+            () => CommerceFzzz.lireRecolte(limite, trace),
           );
+    }
     let lire = (url) => {
       let avant = Horloge.maintenant();
+      TraceRecolte.noter(trace, `${url} demandée`);
       return Promise.resolve($.get(url)).then(
-        (html) => ({ html: String(html), avant, apres: Horloge.maintenant() }),
+        (html) => {
+          TraceRecolte.noter(trace, `${url} reçue`, { caracteres: String(html).length });
+          return { html: String(html), avant, apres: Horloge.maintenant() };
+        },
         (jqXHR) => {
+          TraceRecolte.noter(trace, `${url} en échec`, {
+            statut: jqXHR && jqXHR.status,
+            texte: jqXHR && jqXHR.statusText,
+          });
           throw new Error(
             jqXHR && jqXHR.status == 503
               ? "le jeu traitait une autre action"
@@ -1080,32 +1221,64 @@ class CommerceFzzz {
       encart = CommerceFzzz.encartAttaques(),
       attaques = encart == null || encart.nombre > 0,
       // toutes celles de l'encart arrivent trop tard : page Armée non lue
-      apres = attaques && encart != null && encart.premiere >= limite ? encart.nombre : 0,
-      promesse = lire("/Ressources.php")
-        .then((ressources) => {
-          let lu = CommerceFzzz.analyserRecolte(ressources);
-          // sans affectation automatique, le calcul ne sert pas : page Armée non lue
-          return (
-            attaques && !apres && lu.automatique
-              ? lire("/Armee.php").then(
-                  (armee) => CommerceFzzz.attaquesArmee(armee.html, lu.chassesLues, limite),
-                  () => ({ liste: [], inconnues: 0, lue: false }),
-                )
-              : Promise.resolve({ liste: [], inconnues: 0, lue: null, apres })
-          ).then((a) => {
-            let resultat = {
-              ...lu,
-              attaques: a.liste,
-              attaquesInconnues: a.inconnues,
-              armee: a.lue,
-              attaquesApres: lu.automatique ? a.apres || 0 : 0,
-              limite,
-            };
-            CommerceFzzz._recolteLue = resultat;
-            return resultat;
-          });
-        })
-        .finally(fin);
+      apres = attaques && encart != null && encart.premiere >= limite ? encart.nombre : 0;
+    TraceRecolte.noter(
+      trace,
+      "encart Compte+ des attaques",
+      encart == null
+        ? {
+            cru: false,
+            raison: !Utils.comptePlus
+              ? "pas de Compte+"
+              : `page ouverte depuis ${Math.round((Horloge.maintenant() - CommerceFzzz.ouverture()) / 1000)} s (crue la première minute)`,
+          }
+        : {
+            cru: true,
+            attaques: encart.nombre,
+            premiereArrivee: !encart.nombre
+              ? "aucune"
+              : encart.premiere == -Infinity
+                ? "illisible"
+                : moment(encart.premiere).format("HH:mm:ss"),
+            pageArmee: !attaques
+              ? "pas lue : aucune attaque"
+              : apres
+                ? "pas lue : première arrivée après la fenêtre"
+                : "à lire",
+          },
+    );
+    let promesse = lire("/Ressources.php")
+      .then((ressources) => {
+        let lu = CommerceFzzz.analyserRecolte(ressources);
+        TraceRecolte.noter(trace, "page Ressources analysée", {
+          recolte: moment(lu.recolte).format("HH:mm:ss"),
+          presentes: lu.presentes,
+          terrain: lu.terrain,
+          chasses: lu.chasses.length,
+          affectationAutomatique: lu.automatique,
+        });
+        // sans affectation automatique, le calcul ne sert pas : page Armée non lue
+        return (
+          attaques && !apres && lu.automatique
+            ? lire("/Armee.php").then(
+                (armee) => CommerceFzzz.attaquesArmee(armee.html, lu.chassesLues, limite, trace),
+                () => ({ liste: [], inconnues: 0, lue: false }),
+              )
+            : Promise.resolve({ liste: [], inconnues: 0, lue: null, apres })
+        ).then((a) => {
+          let resultat = {
+            ...lu,
+            attaques: a.liste,
+            attaquesInconnues: a.inconnues,
+            armee: a.lue,
+            attaquesApres: lu.automatique ? a.apres || 0 : 0,
+            limite,
+          };
+          CommerceFzzz._recolteLue = resultat;
+          return resultat;
+        });
+      })
+      .finally(fin);
     promesse.limite = limite;
     return (CommerceFzzz._recolteEnCours = promesse);
   }
@@ -1200,26 +1373,38 @@ class CommerceFzzz {
    * @param {String} html page Armée
    * @param {Array} chassesLues mes chasses (PageRessource.lireChasses)
    * @param {Number} [limite] attaques arrivant à cet instant (ms) ou après : ni simulées ni comptées
+   * @param {any} [trace] journal détaillé du clic (TraceRecolte)
    * @return {Promise<{liste: Array, inconnues: Number, lue: Boolean, apres?: Number}>}
    *   liste [{arrivee (ms), terrain}] ; inconnues : floods sans prise ni
    *   troupes connues ; lue : faux si ce n'est pas une page Armée ; apres :
    *   attaques laissées de côté (arrivée à `limite` ou après)
    */
-  static attaquesArmee(html, chassesLues, limite = Infinity) {
+  static attaquesArmee(html, chassesLues, limite = Infinity, trace = null) {
     // page de connexion ou autre : floods inconnus, signalé dans le message
-    if (!/Troupes en Garnison/i.test(html))
+    if (!/Troupes en Garnison/i.test(html)) {
+      TraceRecolte.noter(trace, "page Armée illisible (pas de « Troupes en Garnison »)");
       return Promise.resolve({ liste: [], inconnues: 0, lue: false });
+    }
     let captures = AttaqueLancee.charger(),
       attaques = AttaqueLancee.extraireLignes(Utils.parseHtml(html))
         // un renfort n'a pas de cible
         .filter((l) => l.cible)
         .map((l) => ({ ligne: l, capture: captures.find((c) => c.id == l.id) || null }));
-    if (!attaques.length) return Promise.resolve({ liste: [], inconnues: 0, lue: true });
+    if (!attaques.length) {
+      TraceRecolte.noter(trace, "page Armée analysée", { attaques: 0 });
+      return Promise.resolve({ liste: [], inconnues: 0, lue: true });
+    }
     // celles qui arrivent après le retour du convoi ne changent ni le calcul ni
     // la prise des précédentes : pas simulées, ni leurs cibles lues
     let avant = attaques.filter((a) => !(a.ligne.arrivee && a.ligne.arrivee.valueOf() >= limite)),
       apres = attaques.length - avant.length;
+    TraceRecolte.noter(trace, "page Armée analysée", {
+      attaques: attaques.length,
+      avantLaFenetre: avant.length,
+      apres,
+    });
     if (!avant.length) return Promise.resolve({ liste: [], inconnues: 0, lue: true, apres });
+    TraceRecolte.noter(trace, "simulation des floods (forum, pages des cibles au besoin)");
     return AttaqueLancee.mouvements(avant, null, chassesLues).then((mouvements) => {
       let liste = [],
         inconnues = 0;
@@ -1234,8 +1419,35 @@ class CommerceFzzz {
         if (terrain == null) inconnues++;
         else liste.push({ arrivee: a.ligne.arrivee.valueOf(), terrain });
       });
+      TraceRecolte.noter(trace, "simulation des floods terminée", {
+        comptes: liste.length,
+        inconnus: inconnues,
+        terrain: liste.reduce((x, a) => x + a.terrain, 0),
+      });
       return { liste, inconnues, lue: true, ...(apres ? { apres } : {}) };
     });
+  }
+  /**
+   * Convoi de test des joueurs de la ligne « Journal » des réglages de
+   * l'alliance (demande du mainteneur, 08/12/2026 : essayer le calcul d'avant
+   * la récolte sans convoi à faire) : le pseudo et le montant de la ligne
+   * « Convoi de test » (« Pseudo 10000 », « 10 000 » accepté), jamais écrits
+   * dans le code.
+   *
+   * @static
+   * @method convoiTest
+   * @return {{pseudo: String, montant: Number}|null}
+   */
+  static convoiTest() {
+    if (!Journal.pourCeJoueur()) return null;
+    let mots = ReglagesAlliance.reglages().convoiTest || [],
+      nombre = (/** @type {String} */ m) => /^\d[\d.]*$/.test(m),
+      pseudo = mots.find((m) => !nombre(m)),
+      chiffres = mots.filter(nombre).join("").replace(/\./g, ""),
+      montant = chiffres ? parseInt(chiffres) : MONTANT_CONVOI_TEST;
+    if (!pseudo || !(montant > 0)) return null;
+    if (pseudo.toLowerCase() == String($("#pseudo").text()).trim().toLowerCase()) return null;
+    return { pseudo, montant };
   }
   /**
    * Bloc « Récapitulatif » sous les convois en cours : pour chaque membre
@@ -1468,11 +1680,29 @@ class CommerceFzzz {
         $bloc.find("#o_convoisMembresTous:not(.o_enCours)").toggle(!tous);
         $bloc.find("#o_convoisMembresRetirer").toggleClass("o_convoisLienInactif", !suivis.length);
       },
+      // convoi de test (ligne « Journal ») : en tête, hors tri, sans ✕ ni data-pseudo
+      // (le tutoriel compte les membres suivis par tr[data-pseudo])
+      ligneTest = () => {
+        let test = CommerceFzzz.convoiTest();
+        if (!test) return "";
+        let p =
+            Object.keys(connus).find((k) => k.toLowerCase() == test.pseudo.toLowerCase()) ||
+            test.pseudo,
+          t = trajet(p),
+          titre = `Convoi de test (ligne « Convoi de test » des réglages de l'alliance, joueurs de la ligne « Journal ») : clic pour remplir un convoi de ${numeral(test.montant).format()} vers ${p}, comme un montant du site de suivi. Le lancer envoie un vrai convoi.`;
+        return `<tr class='o_convoisTest' title='${Utils.echapper(titre)}'><td>${Utils.echapper(p)} <span class='small'>(test)</span></td>
+          <td><a href='#' class='o_convoisTestMontant' data-test-pseudo='${Utils.echapper(p)}' data-montant='${test.montant}'>${numeral(test.montant).format()}</a></td>
+          ${colonneStatut ? "<td class='small'>test</td>" : ""}
+          <td>${t == null ? "<span class='small' title='Position inconnue : « Actualiser les positions » en bas de ce tableau'>?</span>" : hms(t)}</td>
+          <td class='o_convoisMembreRetour'>${t == null ? "—" : Horloge.clic().add(t, "s").format("DD/MM HH:mm")}</td><td></td></tr>`;
+      },
       afficher = () => {
         let vides = $bloc.find(".o_convoisMembreVide").length || (suivis.length ? 0 : 1);
         $bloc
           .find("tbody")
-          .html(ordonnes().map(ligne).join("") + Array(vides).fill(ligne("")).join(""));
+          .html(
+            ligneTest() + ordonnes().map(ligne).join("") + Array(vides).fill(ligne("")).join(""),
+          );
         $bloc.find(".o_convoisTotalMontant").html(total());
         icones();
         majPositions();
@@ -1507,6 +1737,14 @@ class CommerceFzzz {
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
       e.preventDefault();
       preparer(String($(e.currentTarget).closest("tr").data("pseudo")));
+    });
+    $bloc.on("click", ".o_convoisTestMontant", (e) => {
+      e.preventDefault();
+      // attr : data() lirait un pseudo fait de chiffres comme un nombre
+      preparer(
+        String($(e.currentTarget).attr("data-test-pseudo")),
+        parseInt(String($(e.currentTarget).attr("data-montant"))) || 0,
+      );
     });
     $bloc.on("click", ".o_convoisMembreMontant", (e) => {
       e.preventDefault();

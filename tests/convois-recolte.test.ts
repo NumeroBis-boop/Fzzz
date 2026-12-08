@@ -929,6 +929,161 @@ describe("clic sur un montant du Récapitulatif", () => {
       lire(`delete window.COMPTE_REQUETES`);
     }
   });
+
+  // journal détaillé (demande du mainteneur, 08/12/2026) : chaque étape d'un clic ;
+  // etape : détail de la dernière étape de ce nom
+  const etapes = () => lire<string[]>(`TraceRecolte.liste()[0].etapes.map((e) => e.e)`);
+  const etape = (nom: string) =>
+    lire<any>(
+      `(TraceRecolte.liste()[0].etapes.slice().reverse().find((e) => e.e == ${JSON.stringify(nom)}) || {}).d`,
+    );
+  const nouvelleTrace = () =>
+    lire(`localStorage.removeItem("fzzz_tracesRecolte"); TraceRecolte._ouvertes.clear()`);
+
+  test("journal détaillé : du clic au lancement, chaque étape et ses valeurs", async () => {
+    option(true);
+    ouvrirConvois(1);
+    synthese();
+    pages(RESSOURCES());
+    nouvelleTrace();
+    await lire(`CommerceFzzz.remplirMateriaux(300000, 2400)`);
+    expect(envoyer()).toBe(true);
+    expect(etapes()).toEqual([
+      "clic sur un montant",
+      "remplissage habituel écrit",
+      "calcul lancé",
+      "« Lancer le convoi » bloqué",
+      "encart Compte+ des attaques",
+      "/Ressources.php demandée",
+      "/Ressources.php reçue",
+      "page Ressources analysée",
+      "/Armee.php demandée",
+      "/Armee.php reçue",
+      "page Armée analysée",
+      "résultat écrit",
+      "« Lancer le convoi » rendu",
+      "convoi lancé (formulaire envoyé)",
+    ]);
+    expect(etape("clic sur un montant")).toMatchObject({
+      montant: 300000,
+      trajet: 2400,
+      option: true,
+      comptePlus: true,
+      presentes: 15000,
+      terrain: 14000,
+      libres: 1000,
+    });
+    expect(etape("remplissage habituel écrit")).toMatchObject({
+      materiaux: "19000",
+      ouvrieres: 1000,
+    });
+    // 14h00 + 5 min + 40 min de trajet + 1 min + 10 min de marge
+    expect(etape("calcul lancé").attaquesComptéesJusqua).toBe("14:56:00");
+    expect(etape("encart Compte+ des attaques")).toEqual({
+      cru: true,
+      attaques: 1,
+      premiereArrivee: "illisible",
+      pageArmee: "à lire",
+    });
+    expect(etape("page Ressources analysée")).toMatchObject({
+      recolte: "14:30:00",
+      chasses: 0,
+      affectationAutomatique: true,
+    });
+    expect(etape("résultat écrit")).toMatchObject({
+      libres: 11000,
+      habituelles: 1000,
+      recolte: "14:30:00",
+      materiaux: "219000",
+      ouvrieres: 11000,
+      lancerAvant: "14:05:00",
+    });
+    expect(etape("« Lancer le convoi » rendu")).toBe("fin du calcul");
+    expect(etape("convoi lancé (formulaire envoyé)")).toEqual({
+      materiaux: "219000",
+      ouvrieres: "11000",
+      remplissage: "celui du calcul",
+      lancerAvant: "14:05:00",
+      apresLimite: false,
+    });
+    expect(typeof lire(`TraceRecolte.liste()[0].fin`)).toBe("number");
+  });
+
+  test("journal détaillé : lancement refusé pendant le calcul, confirmation après l'heure limite", async () => {
+    option(true);
+    ouvrirConvois();
+    synthese();
+    pages(RESSOURCES());
+    nouvelleTrace();
+    const lecture = lire(`CommerceFzzz.remplirMateriaux(300000, 600)`);
+    expect(envoyer()).toBe(false);
+    expect(etapes().slice(-2)).toEqual([
+      "lancement tenté pendant le calcul : refusé",
+      "envoi du formulaire annulé",
+    ]);
+    await lecture;
+    lire(`window.confirm = () => false; NOW += 6 * 60000`);
+    try {
+      expect(envoyer()).toBe(false);
+      expect(etapes().slice(-2)).toEqual([
+        "confirmation : heure limite du calcul passée",
+        "envoi du formulaire annulé",
+      ]);
+      expect(etape("confirmation : heure limite du calcul passée")).toEqual({ reponse: "annuler" });
+      expect(etape("envoi du formulaire annulé")).toMatchObject({ apresLimite: true });
+    } finally {
+      lire(`NOW -= 6 * 60000`);
+    }
+  });
+
+  test("journal détaillé : option décochée, « pas de calcul » ; encart qui évite la page Armée", async () => {
+    option(false);
+    ouvrirConvois();
+    pages(RESSOURCES());
+    nouvelleTrace();
+    lire(`CommerceFzzz.remplirMateriaux(300000, 600)`);
+    expect(etapes()).toEqual([
+      "clic sur un montant",
+      "remplissage habituel écrit",
+      "pas de calcul",
+    ]);
+    expect(etape("pas de calcul")).toEqual({
+      raison: "option « Convoi avant la récolte » décochée",
+    });
+    option(true);
+    ouvrirConvois(1, true, 7200);
+    synthese();
+    pages(RESSOURCES());
+    nouvelleTrace();
+    await lire(`CommerceFzzz.remplirMateriaux(300000, 600)`);
+    expect(etape("encart Compte+ des attaques")).toMatchObject({
+      premiereArrivee: "16:00:00",
+      pageArmee: "pas lue : première arrivée après la fenêtre",
+    });
+    expect(etapes()).not.toContain("/Armee.php demandée");
+  });
+
+  test("journal détaillé : floods simulés notés en nombres, jamais l'armée", async () => {
+    option(true);
+    ouvrirConvois(1);
+    synthese({ 501: { prise: 9000 } });
+    pages(
+      RESSOURCES(),
+      false,
+      ARMEE(ATTAQUE(501, "Cible", 2400, TROUPES("9 000 Jeunes Soldates Naines", "14h40"))),
+    );
+    nouvelleTrace();
+    await lire(`CommerceFzzz.remplirMateriaux(300000, 7200)`);
+    expect(etape("page Armée analysée")).toEqual({ attaques: 1, avantLaFenetre: 1, apres: 0 });
+    expect(etape("simulation des floods terminée")).toEqual({
+      comptes: 1,
+      inconnus: 0,
+      terrain: 9000,
+    });
+    const texte = lire<string>(`TraceRecolte.texte()`);
+    expect(texte).toContain("simulation des floods terminée");
+    expect(texte).not.toMatch(/Soldate|Jeunes/);
+  });
 });
 
 describe("Préférences → Convois", () => {

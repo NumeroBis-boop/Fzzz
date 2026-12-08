@@ -22,6 +22,8 @@ const REGLAGES_ALLIANCE = {
   passeurs: { nom: "Passeurs", type: "liste" },
   journal: { nom: "Journal", type: "liste" },
   convoiEssai: { nom: "Destinataire du convoi d'essai", type: "liste" },
+  // pseudo et montant (« Pseudo 10000 ») : convoi de test du Récapitulatif des joueurs de la ligne Journal
+  convoiTest: { nom: "Convoi de test", type: "liste" },
 };
 // lecture gardée relue au plus une fois par heure, à l'ouverture d'une page
 const REGLAGES_RELECTURE = 3600000;
@@ -33,7 +35,7 @@ class ReglagesAlliance {
   /**
    * @static
    * @method vides
-   * @return {{siteConvois: String, feuilleRc: String, autorisesRc: Array<String>, feuilleStats: String, chefs: Array<String>, chasseurs: Array<String>, greniers: Array<String>, passeurs: Array<String>, journal: Array<String>, convoiEssai: Array<String>, lignes: Array<String>, fichiers: Array<String>}}
+   * @return {{siteConvois: String, feuilleRc: String, autorisesRc: Array<String>, feuilleStats: String, chefs: Array<String>, chasseurs: Array<String>, greniers: Array<String>, passeurs: Array<String>, journal: Array<String>, convoiEssai: Array<String>, convoiTest: Array<String>, lignes: Array<String>, fichiers: Array<String>}}
    *   fichiers : lignes de Google Sheet qui donnent l'adresse du fichier au lieu de celle de son script
    */
   static vides() {
@@ -48,6 +50,7 @@ class ReglagesAlliance {
       passeurs: [],
       journal: [],
       convoiEssai: [],
+      convoiTest: [],
       lignes: [],
       fichiers: [],
     };

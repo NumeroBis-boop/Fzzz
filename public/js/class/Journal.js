@@ -292,16 +292,22 @@ class Journal {
    * @method copier
    * @param {any} $apres élément jQuery après lequel montrer le texte à copier à la main
    * @param {function(String): void} etat écrit où en est la copie
+   * @param {String|null} [autre] texte à copier au lieu du journal (journal détaillé)
+   * @param {String} [copie] message une fois cet autre texte copié
    * @return {Promise<void>}
    */
-  static copier($apres, etat) {
-    let texte = Journal.texte(),
+  static copier($apres, etat, autre = null, copie = "") {
+    let texte = autre == null ? Journal.texte() : autre,
       n = Journal.entrees().length,
-      copie = () => {
+      fait = () => {
         $apres.next(".o_journalCopie").remove();
-        etat(`Journal copié (${n} entrée${n > 1 ? "s" : ""}) : colle-le dans ton message.`);
+        etat(
+          autre == null
+            ? `Journal copié (${n} entrée${n > 1 ? "s" : ""}) : colle-le dans ton message.`
+            : copie,
+        );
       },
-      parSelection = () => (Journal._copierParSelection(texte) ? copie() : manuelle()),
+      parSelection = () => (Journal._copierParSelection(texte) ? fait() : manuelle()),
       manuelle = () => {
         let $zone = $apres.next(".o_journalCopie");
         if (!$zone.length)
@@ -311,7 +317,7 @@ class Journal {
       };
     if (!navigator.clipboard || !navigator.clipboard.writeText)
       return Promise.resolve(parSelection());
-    return navigator.clipboard.writeText(texte).then(copie, parSelection);
+    return navigator.clipboard.writeText(texte).then(fait, parSelection);
   }
   /**
    * Copie par une zone de texte invisible sélectionnée (execCommand) ; lecture
@@ -472,7 +478,6 @@ class Journal {
    * Heure du serveur ; celle du PC si l'horloge n'est pas encore chargée
    * (erreur pendant le chargement des scripts).
    *
-   * @private
    * @static
    * @return {Number}
    */
@@ -484,7 +489,6 @@ class Journal {
     }
   }
   /**
-   * @private
    * @static
    * @return {String}
    */
@@ -496,7 +500,6 @@ class Journal {
     }
   }
   /**
-   * @private
    * @static
    * @return {String}
    */
@@ -518,7 +521,6 @@ class Journal {
     return `${Journal._gestionnaire()} | ${navigator.userAgent}`;
   }
   /**
-   * @private
    * @static
    * @return {String}
    */
@@ -530,3 +532,197 @@ class Journal {
     }
   }
 }
+
+const CLE_TRACES_RECOLTE = "fzzz_tracesRecolte";
+const TRACES_RECOLTE_MAX = 10;
+const TRACE_ETAPES_MAX = 80;
+const TRACE_REQUETES_MAX = 80;
+
+/**
+ * Journal détaillé des clics sur un montant du Récapitulatif (demande du
+ * mainteneur, 08/12/2026 : analyser le calcul d'avant la récolte) : étapes
+ * datées depuis le clic, requêtes au jeu de la page pendant le calcul (attente
+ * dans la file, réseau), blocage et lancement du convoi. Gardé dans ce
+ * navigateur, pour ce serveur (TRACES_RECOLTE_MAX clics), exporté par
+ * Préférences → Général. Pas d'armée : nombres d'ouvrières et de cm² seulement.
+ *
+ * @class TraceRecolte
+ */
+class TraceRecolte {
+  /**
+   * @static
+   * @method debut
+   * @param {Object} contexte ce que le clic sait déjà (montant, trajet, option, ouvrières…)
+   * @return {any} la trace, à passer à noter et terminer
+   */
+  static debut(contexte) {
+    let debut = performance.now(),
+      trace = {
+        id: `${Math.round(debut)}-${Math.random().toString(36).slice(2, 6)}`,
+        heure: Journal._maintenant(),
+        debut,
+        page: Math.round(debut),
+        contexte,
+        etapes: [],
+        requetes: [],
+        fin: null,
+      };
+    TraceRecolte._ouvertes.add(trace);
+    if (!TraceRecolte._suivi) {
+      TraceRecolte._suivi = true;
+      window.addEventListener("pagehide", () =>
+        TraceRecolte._ouvertes.forEach((t) =>
+          TraceRecolte.noter(t, "page quittée avant la fin du calcul"),
+        ),
+      );
+    }
+    TraceRecolte.noter(trace, "clic sur un montant", contexte);
+    return trace;
+  }
+  /**
+   * @static
+   * @method noter
+   * @param {any} trace celle de debut (rien si null)
+   * @param {String} etape
+   * @param {any} [detail]
+   */
+  static noter(trace, etape, detail) {
+    if (!trace) return;
+    if (trace.etapes.length < TRACE_ETAPES_MAX)
+      trace.etapes.push({
+        ms: Math.round(performance.now() - trace.debut),
+        e: etape,
+        ...(detail == null ? {} : { d: detail }),
+      });
+    TraceRecolte._garder(trace);
+  }
+  /**
+   * Fin du calcul : les requêtes de la trace sont celles de la page entre le
+   * clic et maintenant ; les étapes notées ensuite (lancement) n'en ajoutent plus.
+   *
+   * @static
+   * @method terminer
+   * @param {any} trace
+   * @param {String} etape
+   * @param {any} [detail]
+   */
+  static terminer(trace, etape, detail) {
+    if (!trace || trace.fin != null) return;
+    TraceRecolte._requetes(trace);
+    trace.fin = Math.round(performance.now() - trace.debut);
+    TraceRecolte._ouvertes.delete(trace);
+    TraceRecolte.noter(trace, etape, detail);
+  }
+  /**
+   * @private
+   * @static
+   * @param {any} trace
+   */
+  static _requetes(trace) {
+    if (trace.fin != null || typeof JOURNAL_REQUETES == "undefined") return;
+    let rel = (/** @type {Number|null} */ t) => (t == null ? null : Math.round(t - trace.debut));
+    trace.requetes = JOURNAL_REQUETES.filter((r) => r.finie == null || r.finie >= trace.debut)
+      .slice(-TRACE_REQUETES_MAX)
+      .map((r) => ({
+        u: Journal.masquer(r.url),
+        m: r.methode,
+        a: r.appel,
+        f: r.file,
+        aj: rel(r.ajoutee),
+        dv: r.devant,
+        env: rel(r.envoyee),
+        fin: rel(r.finie),
+        e: r.essais,
+        s: r.statut,
+        o: r.taille,
+      }));
+  }
+  /**
+   * @private
+   * @static
+   * @param {any} trace
+   */
+  static _garder(trace) {
+    TraceRecolte._requetes(trace);
+    // gardée à sa place : l'ordre reste celui des clics
+    let liste = TraceRecolte.liste(),
+      i = liste.findIndex((t) => t.id == trace.id);
+    if (i >= 0) liste[i] = trace;
+    else liste.unshift(trace);
+    try {
+      localStorage.setItem(CLE_TRACES_RECOLTE, JSON.stringify(liste.slice(0, TRACES_RECOLTE_MAX)));
+    } catch (e) {}
+  }
+  /**
+   * Traces gardées, de la plus récente à la plus ancienne.
+   *
+   * @static
+   * @method liste
+   * @return {Array<any>}
+   */
+  static liste() {
+    try {
+      let l = JSON.parse(localStorage.getItem(CLE_TRACES_RECOLTE) || "[]");
+      return Array.isArray(l) ? l : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  /**
+   * Texte du journal détaillé : les calculs d'avant la récolte, puis le
+   * journal de débug.
+   *
+   * @static
+   * @method texte
+   * @return {String}
+   */
+  static texte() {
+    let s = (/** @type {Number|null} */ ms) =>
+        ms == null ? "—" : `${numeral(ms / 1000).format("0,0.000")} s`,
+      signe = (/** @type {Number|null} */ ms) => (ms == null ? "—" : `+${s(ms)}`),
+      date = (/** @type {Number} */ t) => moment(t).format("DD/MM/YYYY HH:mm:ss"),
+      traces = TraceRecolte.liste(),
+      lignes = [
+        `Journal détaillé ${Journal._nom()} v${Journal._version()}, exporté le ${date(Journal._maintenant())} (heure du jeu)`,
+        `Gestionnaire : ${Journal._gestionnaire()} | Navigateur : ${navigator.userAgent}`,
+        `Page : ${location.origin}${location.pathname}`,
+        "",
+        `=== Clics sur un montant du Récapitulatif (calcul « Convoi avant la récolte ») : ${traces.length}, du plus récent au plus ancien ===`,
+        "Instants comptés depuis le clic. Requêtes : toutes celles de la page au jeu pendant le calcul, une à la fois (file : action, puis lecture, puis fond) ; attente = de l'ajout dans la file à l'envoi, réseau = de l'envoi à la réponse.",
+      ];
+    traces.forEach((t) => {
+      let reqs = t.requetes || [],
+        attente = reqs.reduce(
+          (/** @type {Number} */ x, /** @type {any} */ r) => x + (r.env != null ? r.env - r.aj : 0),
+          0,
+        ),
+        reseau = reqs.reduce(
+          (/** @type {Number} */ x, /** @type {any} */ r) =>
+            x + (r.env != null && r.fin != null ? r.fin - r.env : 0),
+          0,
+        );
+      lignes.push(
+        "",
+        `--- Clic du ${date(t.heure)} · page ouverte depuis ${s(t.page)} ---`,
+        `Calcul : ${t.fin == null ? "pas terminé (page quittée, ou encore en cours)" : s(t.fin)} · ${reqs.length} requête(s) au jeu : attente cumulée ${s(attente)}, réseau cumulé ${s(reseau)}`,
+        "Étapes :",
+      );
+      (t.etapes || []).forEach((/** @type {any} */ e) =>
+        lignes.push(
+          `  ${signe(e.ms).padEnd(11)} ${e.e}${e.d == null ? "" : " : " + Journal.texteDe(e.d)}`,
+        ),
+      );
+      if (reqs.length) lignes.push("Requêtes au jeu :");
+      reqs.forEach((/** @type {any} */ r, /** @type {Number} */ i) =>
+        lignes.push(
+          `  ${i + 1}. ${r.m} ${r.u}${r.a ? ` (${r.a})` : ""} [${r.f}] : ajoutée ${signe(r.aj)} (${r.dv} devant), envoyée ${signe(r.env)}, réponse ${signe(r.fin)} · attente ${r.env == null ? "—" : s(r.env - r.aj)} · réseau ${r.env == null || r.fin == null ? "—" : s(r.fin - r.env)} · ${r.s == null ? "sans réponse" : r.s}${r.e > 1 ? ` · ${r.e} essais` : ""}${r.o != null ? ` · ${numeral(r.o / 1024).format("0,0")} Ko` : ""}`,
+        ),
+      );
+    });
+    lignes.push("", "=== Journal de débug ===", "", Journal.texte());
+    return Journal.masquer(lignes.join("\n"));
+  }
+}
+/** @type {Set<any>} calculs pas encore terminés (page quittée pendant le calcul) */
+TraceRecolte._ouvertes = new Set();
+TraceRecolte._suivi = false;

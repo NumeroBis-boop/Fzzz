@@ -253,6 +253,47 @@ describe("retour des convois lu sur la page Convois", () => {
     expect(lire(`CommerceFzzz.retoursConvois(NOW, 20)`)).toEqual([]);
   });
 
+  test("compte à rebours écrit à l'ouverture de la page : un convoi rentré avant la lecture n'est plus compté (KWHWWYMWN)", () => {
+    // le jeu écrit « dans 40s » à la création de la page, ouverte à 13h58:46,
+    // sans le décompter : le convoi rentre à 13h59:26, avant la lecture de
+    // Ressources (14h00) qui le compte déjà parmi les présentes
+    convois(
+      `<strong>- Vous allez livrer 0 <img alt="nourritures" src="n.gif"/> et 200 000 <img alt="materiaux" src="m.gif"/> à  <a href="Membre.php?Pseudo=Delta">Delta</a> dans 40s  </strong> - <small><em>Retour le 14 nov. à 13h59</em></small><br />`,
+    );
+    expect(lire(`CommerceFzzz.retoursConvois(NOW, 20, NOW - 74000)`)).toEqual([]);
+    // compté depuis la lecture (avant la 1.173.3) : 14h00:40, encore dehors
+    expect(lire(`CommerceFzzz.retoursConvois(NOW, 20, NOW)`)).toEqual([
+      { retour: a("14:00:40"), ouvrieres: 10000 },
+    ]);
+    // par défaut, l'heure d'ouverture de la page
+    expect(
+      lire(`(() => {
+        const o = CommerceFzzz.ouverture;
+        CommerceFzzz.ouverture = () => NOW - 74000;
+        try { return CommerceFzzz.retoursConvois(NOW, 20); } finally { CommerceFzzz.ouverture = o; }
+      })()`),
+    ).toEqual([]);
+  });
+
+  test("ouverture de la page : heure du PC au chargement (timeOrigin) ramenée à celle du jeu, veille comprise", () => {
+    const ouverture = (origine: string, maintenantPage: number) =>
+      lire<number>(`(() => {
+        const s = Horloge.serveurA, n = performance.now,
+          d = Object.getOwnPropertyDescriptor(performance, "timeOrigin");
+        Horloge.serveurA = (l) => moment(l + 1000);
+        performance.now = () => ${maintenantPage};
+        Object.defineProperty(performance, "timeOrigin", { value: ${origine}, configurable: true });
+        try { return CommerceFzzz.ouverture(); } finally {
+          Horloge.serveurA = s; performance.now = n;
+          if (d) Object.defineProperty(performance, "timeOrigin", d); else delete performance.timeOrigin;
+        }
+      })()`);
+    // performance.now() resté à 2 s (téléphone en veille) : sans effet
+    expect(ouverture("5000", 2000)).toBe(6000);
+    // navigateur sans timeOrigin : l'heure du jeu moins performance.now()
+    expect(ouverture("undefined", 2000)).toBe(lire<number>(`NOW - 2000`));
+  });
+
   test("lignes en deux colonnes : toujours lues", () => {
     convois(ALPHA + BRAVO);
     lire(`CommerceFzzz.colonnes(CommerceFzzz.lignes().get())`);
@@ -305,6 +346,57 @@ const synthese = (floods: object = {}) =>
       return Promise.resolve({ floods: MOUV.floods, chasses: [], recus: [] });
     };
   })()`);
+
+describe("heure limite de lancement : calcul pour un lancement immédiat (option A du mainteneur, 08/12/2026)", () => {
+  // 15 000 présentes, TdC 14 000, récoltes à 14h30, 15h00… ; un flood de 1 000 cm² arrive à 14h45
+  const calculer = (trajet: number | null, flood = true) =>
+    lire<{
+      calcul: { libres: number; recolte: number | null };
+      envoi: number | null;
+      immediat: boolean;
+    }>(
+      `CommerceFzzz.calculAvantRecolte({ presentes: 15000, terrain: 14000, recolte: ${a("14:30:00")}, maintenant: NOW, retours: [], chasses: [], attaques: ${flood ? `[{ arrivee: ${a("14:45:00")}, terrain: 1000 }]` : "[]"} }, ${trajet})`,
+    );
+
+  test("une récolte de plus compterait pour un lancement dans les 5 min : calcul immédiat, valable jusque-là (KWHWWYMWN)", () => {
+    // trajet 57 min : lancé à 14h00, de retour à 14h57, plus d'une minute avant 15h00 ;
+    // lancé à 14h02, de retour à 14h59 : la récolte de 15h00 (et le flood) compte
+    expect(calculer(3420)).toMatchObject({
+      calcul: { libres: 1000, recolte: a("14:30:00") },
+      envoi: a("14:01:58"),
+      immediat: true,
+    });
+  });
+
+  test("la récolte de plus ne change rien : calcul immédiat, valable 5 min", () => {
+    expect(calculer(3420, false)).toMatchObject({
+      calcul: { libres: 1000 },
+      envoi: a("14:05:00"),
+      immediat: true,
+    });
+  });
+
+  test("heure limite à moins d'une minute : calcul pour un lancement dans 5 min", () => {
+    // trajet 58 min 30 s : la récolte de 15h00 compte dès un lancement à 14h00:30
+    expect(calculer(3510)).toMatchObject({
+      calcul: { libres: 0, recolte: a("15:00:00") },
+      envoi: a("14:05:00"),
+      immediat: false,
+    });
+  });
+
+  test("récolte déjà comptée pour un lancement immédiat : rien ne bascule dans les 5 min", () => {
+    expect(calculer(3600)).toMatchObject({
+      calcul: { libres: 0, recolte: a("15:00:00") },
+      envoi: a("14:05:00"),
+      immediat: true,
+    });
+  });
+
+  test("trajet inconnu : pas d'heure limite", () => {
+    expect(calculer(null)).toMatchObject({ envoi: null, immediat: false });
+  });
+});
 
 describe("page Ressources lue au clic", () => {
   const analyser = (ressources: string) =>
@@ -541,6 +633,53 @@ describe("clic sur un montant du Récapitulatif", () => {
     // destinataire à 40 min : de retour avant 15h00, le flood ne change rien
     await lire(`CommerceFzzz.remplirMateriaux(300000, 2400)`);
     expect(champs()).toEqual(["219000", "219000", "11000", "11000"]);
+  });
+
+  test("lancement immédiat : un flood d'une récolte où le convoi sera rentré ne réduit pas le convoi (KWHWWYMWN)", async () => {
+    option(true);
+    ouvrirConvois(1);
+    synthese({ 501: { prise: 9000 } });
+    pages(
+      RESSOURCES(),
+      false,
+      ARMEE(ATTAQUE(501, "Cible", 2400, TROUPES("9 000 Jeunes Soldates Naines", "14h40"))),
+    );
+    lire(`window.CONFIRMATIONS = []; window.confirm = (t) => (CONFIRMATIONS.push(t), false)`);
+    // destinataire à 57 min : lancé avant 14h02, de retour avant 14h59 ; la
+    // récolte de 15h00, après le flood de 14h40, ne compte pas
+    await lire(`CommerceFzzz.remplirMateriaux(300000, 3420)`);
+    expect(champs()).toEqual(["219000", "219000", "11000", "11000"]);
+    expect(message()).toBe(
+      "Récolte de 14h30 : 10 000 ouvrières de plus pour le convoi (comptées : 10 000 de retour de convoi). Matériaux réduits à 219 000 sur 300 000 : ouvrières à garder pour exploiter le terrain. Valable si tu lances le convoi d'ici 14h01.",
+    );
+    lire(`NOW += 118000`);
+    try {
+      expect(envoyer()).toBe(true);
+      lire(`NOW += 1000`);
+      // lancé à 14h01:59 : la récolte de 15h00 peut compter, recalcul proposé
+      expect(envoyer()).toBe(false);
+      expect(lire<string[]>(`CONFIRMATIONS`).map(espaces)).toEqual([
+        "Ce convoi a été calculé à 14h00 pour partir avant 14h01 : les ouvrières à garder pour tes récoltes ont pu changer. Reclique sur le montant du Récapitulatif pour le recalculer. Lancer quand même ?",
+      ]);
+    } finally {
+      lire(`NOW -= 119000`);
+    }
+  });
+
+  test("page ouverte depuis 74 s : un convoi rentré entre l'ouverture et le clic n'est pas compté deux fois (KWHWWYMWN)", async () => {
+    option(true);
+    ouvrirConvois(0, true, -1, 74);
+    // « dans 40s » écrit à l'ouverture (13h58:46) : rentré à 13h59:26, ses 10 000
+    // ouvrières sont parmi les 25 000 présentes de la page Ressources lue à 14h00
+    lire(
+      `$("#centre").html('<h3>Convois en cours:</h3><strong>- Vous allez livrer 0 <img alt="nourritures"/> et 200 000 <img alt="materiaux"/> à  <a href="Membre.php?Pseudo=Delta">Delta</a> dans 40s  </strong> - <small><em>Retour le 14 nov. à 13h59</em></small><br />')`,
+    );
+    synthese();
+    pages(RESSOURCES(1800, "materiaux", "", "14000", "25000"));
+    await lire(`CommerceFzzz.remplirMateriaux(300000, 2400)`);
+    // 25 000 − 14 000, pas 25 000 + 10 000 − 14 000
+    expect(champs()).toEqual(["219000", "219000", "11000", "11000"]);
+    expect(message()).toContain("(comptées : 0 de retour de convoi)");
   });
 
   test("convoi de retour au moins une minute avant la prochaine récolte : toutes les ouvrières présentes", async () => {

@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.173.3",
+    notes: [
+      "Convoi avant la récolte : le calcul vaut pour un lancement immédiat, l'heure limite affichée étant celle où une récolte de plus compterait (au plus 5 min) ; un convoi rentré entre l'ouverture de la page Convois et le clic n'est plus compté deux fois.",
+    ],
+  },
+  {
     version: "1.173.2",
     notes: [
       "Convois : « Convoi avant la récolte » est maintenant coché par défaut ; sans Compte+, il ne change rien.",

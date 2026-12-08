@@ -23,9 +23,16 @@ const RECOLTE_MARGE_RETOUR = 2000;
 // minute « Retour le » du jeu passée depuis 90 s : convoi revenu, quel que soit
 // le compte à rebours affiché (figé si la page a été mise en pause)
 const RECOLTE_RETOUR_PASSE = 90000;
-// temps laissé au joueur pour lancer le convoi rempli : son retour est compté
-// depuis la fin de ce délai, que le message rappelle
+// temps laissé au joueur pour lancer le convoi rempli, au plus : le calcul vaut
+// pour un lancement immédiat, jusqu'à ce qu'une récolte de plus le trouve
+// dehors (option A du mainteneur, 08/12/2026 : KWHWWYMWN, convoi lancé 5 s
+// après le clic, 100 000 ouvrières gardées pour une récolte où il était rentré)
 const RECOLTE_DELAI_ENVOI = 5 * 60000;
+// heure limite à moins de ce temps du calcul : calcul prudent (lancement au bout
+// de RECOLTE_DELAI_ENVOI), une confirmation étant sinon presque sûre
+const RECOLTE_DELAI_ENVOI_MIN = 60000;
+// le jeu date le convoi à la réception du formulaire, après son envoi
+const RECOLTE_MARGE_ENVOI = 2000;
 // option « Convoi avant la récolte » sans affectation automatique (Compte+ sur
 // Nourriture ou Matériaux) : les ouvrières revenues restent sans travail
 const SANS_AFFECTATION_RECOLTE =
@@ -670,10 +677,10 @@ class CommerceFzzz {
     if (ecrit.capacite) $.toast({ ...TOAST_INFO, text: ecrit.reduit });
   }
   /**
-   * Remplissage refait selon la formule du mainteneur (idée de KWHWWYMWN,
-   * option décochée par défaut) : ouvrières disponibles = A + B − E − F à
-   * chaque récolte avant le retour du convoi envoyé (libresAvantRecolte),
-   * pages Ressources et Armée lues au clic. Les champs ne sont réécrits que
+   * Remplissage refait selon la formule du mainteneur (idée de KWHWWYMWN) :
+   * ouvrières disponibles = A + B − E − F à chaque récolte avant le retour du
+   * convoi envoyé (libresAvantRecolte, calculAvantRecolte), pages Ressources et
+   * Armée lues au clic. Les champs ne sont réécrits que
    * s'ils gardent les valeurs écrites au clic (le joueur a pu les changer
    * entre-temps) ; sans lecture possible, le remplissage habituel reste.
    * « Lancer le convoi » est bloqué jusqu'au résultat (bloquerLancement) : la
@@ -726,19 +733,19 @@ class CommerceFzzz {
           if (intacts()) CommerceFzzz.avisCapacite(ecrit);
           return;
         }
-        let parOuvriere = Utils.parOuvriere(),
-          maintenant = Horloge.maintenant(),
-          envoi = trajet != null ? maintenant + RECOLTE_DELAI_ENVOI : null,
-          calcul = CommerceFzzz.libresAvantRecolte({
-            presentes: lu.presentes,
-            terrain: lu.terrain,
-            recolte: lu.recolte,
-            maintenant,
-            retours: CommerceFzzz.retoursConvois(lu.instant, parOuvriere, maintenant),
-            chasses: lu.chasses,
-            attaques: lu.attaques,
-            retourConvoi: envoi != null ? envoi + /** @type {Number} */ (trajet) * 1000 : null,
-          }),
+        let maintenant = Horloge.maintenant(),
+          { calcul, envoi, immediat } = CommerceFzzz.calculAvantRecolte(
+            {
+              presentes: lu.presentes,
+              terrain: lu.terrain,
+              recolte: lu.recolte,
+              maintenant,
+              retours: CommerceFzzz.retoursConvois(lu.instant, Utils.parOuvriere()),
+              chasses: lu.chasses,
+              attaques: lu.attaques,
+            },
+            trajet,
+          ),
           garde = !intacts(),
           refait = garde ? ecrit : CommerceFzzz.ecrireConvoi(du, calcul.libres);
         TraceRecolte.terminer(
@@ -754,6 +761,8 @@ class CommerceFzzz {
             materiaux: refait.mat,
             ouvrieres: refait.ouvrieres,
             lancerAvant: envoi == null ? null : moment(envoi).format("HH:mm:ss"),
+            calculePour:
+              envoi == null ? null : immediat ? "lancement immédiat" : "lancement dans 5 min",
           },
         );
         Journal.info("Convois", "remplissage avant la récolte", {
@@ -1056,22 +1065,65 @@ class CommerceFzzz {
     return limite;
   }
   /**
+   * Calcul pour un convoi lancé tout de suite, et heure limite de son
+   * lancement : celle où une récolte de plus le trouverait encore dehors (son
+   * retour moins d'une minute avant), au plus RECOLTE_DELAI_ENVOI après le
+   * calcul. Une limite à moins de RECOLTE_DELAI_ENVOI_MIN : calcul pour un
+   * lancement au bout de RECOLTE_DELAI_ENVOI. Lancer plus tard ne fait que
+   * compter plus de récoltes (le résultat ne peut que baisser).
+   *
+   * @static
+   * @method calculAvantRecolte
+   * @param {Object} d données de libresAvantRecolte, sans retourConvoi ; d.maintenant : heure du calcul
+   * @param {Number|null} trajet temps de trajet vers le destinataire (s) ; inconnu : pas d'heure limite
+   * @return {{calcul: Object, envoi: Number|null, immediat: Boolean}} envoi :
+   *   lancer avant (ms) ; immediat : calcul pour un lancement tout de suite
+   */
+  static calculAvantRecolte(d, trajet) {
+    if (trajet == null)
+      return {
+        calcul: CommerceFzzz.libresAvantRecolte({ ...d, retourConvoi: null }),
+        envoi: null,
+        immediat: false,
+      };
+    let pour = (/** @type {Number} */ envoi) =>
+        CommerceFzzz.libresAvantRecolte({ ...d, retourConvoi: envoi + trajet * 1000 }),
+      prudent = d.maintenant + RECOLTE_DELAI_ENVOI,
+      immediat = pour(d.maintenant),
+      h = d.recolte;
+    if (d.maintenant > h) h += Math.ceil((d.maintenant - h) / RECOLTE_PERIODE) * RECOLTE_PERIODE;
+    for (let k = 0; k < RECOLTES_EXAMINEES_MAX; k++, h += RECOLTE_PERIODE) {
+      // lancé à cet instant ou après, le convoi est dehors à la récolte h
+      let bascule = h - RECOLTE_AVANCE_RETOUR - trajet * 1000;
+      if (bascule > prudent) break;
+      if (bascule <= d.maintenant || pour(bascule).libres >= immediat.libres) continue;
+      let envoi = bascule - RECOLTE_MARGE_ENVOI;
+      return envoi - d.maintenant < RECOLTE_DELAI_ENVOI_MIN
+        ? { calcul: pour(prudent), envoi: prudent, immediat: false }
+        : { calcul: immediat, envoi, immediat: true };
+    }
+    return { calcul: immediat, envoi: prudent, immediat: true };
+  }
+  /**
    * Convois que je livre, d'après la page Convois : retour à la fin du compte
    * à rebours du jeu (« dans … », le même instant que son « Retour le » en
    * Compte+) et ouvrières qui le portent. Seuls ceux encore partis à `depuis`
    * (lecture de la page Ressources, qui donne les ouvrières présentes)
    * comptent : un convoi revenu avant est déjà parmi les présentes. Pour un
    * retour dans la minute de cette lecture, seul le compte à rebours dit s'il
-   * était déjà revenu : la minute « Retour le » ne le dit pas.
+   * était déjà revenu : la minute « Retour le » ne le dit pas. Le jeu écrit ce
+   * compte à rebours une fois, à la création de la page, sans le décompter :
+   * il part de l'ouverture de la page (KWHWWYMWN, 08/12/2026 : compté depuis le
+   * clic, 74 s après, un convoi rentré entre-temps l'était deux fois).
    *
    * @static
    * @method retoursConvois
    * @param {Number} depuis ms
    * @param {Number} parOuvriere ressources portées par une ouvrière
-   * @param {Number} [maintenant] ms, heure du serveur des comptes à rebours affichés
+   * @param {Number} [affiche] ms, heure du serveur où les comptes à rebours ont été écrits
    * @return {Array} [{retour (ms), ouvrieres}]
    */
-  static retoursConvois(depuis, parOuvriere, maintenant = Horloge.maintenant()) {
+  static retoursConvois(depuis, parOuvriere, affiche = CommerceFzzz.ouverture()) {
     let nombre = (t) => parseInt(String(t).replace(/\D/g, "")) || 0;
     return CommerceFzzz.lignes()
       .get()
@@ -1079,7 +1131,7 @@ class CommerceFzzz {
         let texte = CommerceFzzz.texte(elt),
           m = texte.match(LIGNE_CONVOI_ENVOYE),
           compte = texte.match(/\bdans\s+(.+?)(?:\s+-|$)/i),
-          arrivee = compte ? maintenant + Utils.timeToInt(compte[1]) * 1000 : null,
+          arrivee = compte ? affiche + Utils.timeToInt(compte[1]) * 1000 : null,
           retour = CommerceFzzz.texteRetour(elt),
           minuteJeu = retour == null ? null : CommerceFzzz.minuteRetour(retour, depuis);
         if (!m || (arrivee == null && minuteJeu == null)) return null;
@@ -1312,16 +1364,21 @@ class CommerceFzzz {
     };
   }
   /**
-   * Heure du serveur au début du chargement de la page (performance.now()
-   * compte depuis), un peu avant que le jeu écrive ses comptes à rebours : une
-   * arrivée calculée d'après elle n'est jamais plus tard que la vraie.
+   * Heure du serveur au début du chargement de la page, un peu avant que le jeu
+   * écrive ses comptes à rebours : une arrivée calculée d'après elle n'est
+   * jamais plus tard que la vraie. Prise sur l'horloge du PC (timeOrigin),
+   * ramenée à celle du jeu : performance.now() peut ne pas compter la veille
+   * du téléphone.
    *
    * @static
    * @method ouverture
    * @return {Number} ms
    */
   static ouverture() {
-    return Horloge.maintenant() - performance.now();
+    let origine = performance.timeOrigin;
+    return typeof origine == "number"
+      ? Horloge.serveurA(origine).valueOf()
+      : Horloge.maintenant() - performance.now();
   }
   /**
    * Page Ressources lue au clic : prochaine récolte (prise au plus tôt, depuis

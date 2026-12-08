@@ -612,10 +612,8 @@ class CommerceFzzz {
       reduit: ecrit.reduit,
     });
     CommerceFzzz.suivreLancement();
-    if (avantRecolte && !Utils.comptePlus)
-      Journal.info("Convois", "remplissage avant la récolte", {
-        message: SANS_AFFECTATION_RECOLTE,
-      });
+    // sans Compte+, l'option (cochée par défaut) ne compte pas : rien au journal,
+    // le journal détaillé seul le dit
     if (!avantRecolte || !Utils.comptePlus) {
       TraceRecolte.terminer(trace, "pas de calcul", {
         raison: avantRecolte ? "sans Compte+" : "option « Convoi avant la récolte » décochée",

@@ -79,8 +79,10 @@ const capture = (
   terrain,
   lieu,
 });
+// classement de l'alliance (pseudo en 3e colonne, terrain en 5e), lu avant la
+// page Membres dont la réponse n'a pas le tableau
 const ligneMembre = (pseudo: string, terrain: string) =>
-  `<tr><td></td><td>1</td><td>Membre</td><td><a href="Membre.php?Pseudo=${pseudo}">${pseudo}</a></td><td></td><td>${terrain}</td></tr>`;
+  `<tr><td>1</td><td>Membre</td><td><a href="Membre.php?Pseudo=${pseudo}">${pseudo}</a></td><td></td><td>${terrain}</td></tr>`;
 // mon TdC y est en retard : celui de la page ouverte (100 000) fait foi
 const MEMBRES = `<table id="tabMembresAlliance">${ligneMembre("Moi", "99 000")}${ligneMembre("Autre", "150 000")}${ligneMembre("Cible", "60 000")}</table>`;
 // forum : mon flood 501 et ma chasse de 10h21 déjà partagés, un flood d'Autre sur moi
@@ -143,7 +145,7 @@ beforeEach(() => {
       let adresse = String(url);
       JEU.lues.push(adresse.replace(location.origin, ""));
       if (adresse.endsWith("/Ressources.php")) return Promise.resolve(JEU.ressources ? "<div id='boite_tdc'></div>" : "<div class='boite_connexion_titre'>Connexion</div>");
-      if (adresse.endsWith("/alliance.php?Membres")) return Promise.resolve(${JSON.stringify(MEMBRES)});
+      if (adresse.endsWith("/classementAlliance.php?alliance=OUAF")) return Promise.resolve(${JSON.stringify(MEMBRES)});
       // annulation d'une chasse : le jeu répond par la page Ressources ; délai dépassé, la chasse reste
       if (adresse.includes("/Ressources.php?annuler=")) {
         if (!JEU.refus) JEU.annulees.push(Number(adresse.split("annuler=")[1]));
@@ -241,9 +243,9 @@ describe("contenu : mes attaques, mes chasses et les floods partagés sur moi, d
     ]);
   });
 
-  test("pages lues à l'ouverture : forum, Ressources.php, puis la page Membres (un autre joueur est relié à moi)", async () => {
+  test("pages lues à l'ouverture : forum, Ressources.php, puis le classement de l'alliance (un autre joueur est relié à moi)", async () => {
     await ouvrir();
-    expect(lire(`JEU.lues`)).toEqual(["/Ressources.php", "/alliance.php?Membres"]);
+    expect(lire(`JEU.lues`)).toEqual(["/Ressources.php", "/classementAlliance.php?alliance=OUAF"]);
   });
 
   test("unités d'une attaque et d'une chasse : détail au survol ; plus de bloc « Floods en cours sur … »", async () => {
@@ -426,7 +428,7 @@ describe("contenu : mes attaques, mes chasses et les floods partagés sur moi, d
     expect(lire(`JEU.lues`)).toEqual([
       "/Membre.php?Pseudo=Dehors",
       "/Ressources.php",
-      "/alliance.php?Membres",
+      "/classementAlliance.php?alliance=OUAF",
     ]);
     // 20 % de 55 000 : la cible, hors alliance, n'est connue que par sa page
     expect(lignes().find((l) => l.includes("moi → Dehors"))).toBe(
@@ -694,7 +696,7 @@ describe("chargement : avancement dans le titre du bloc", () => {
     await finir("sujet10", 2500);
     expect(etat()).toBe("chargement 3 / 4, encore ≈ 1 s");
     await finir("sujet11", 3000);
-    // Autre me floode : ses chasses (liste des sujets relue, sujet commun gardé) et la page Membres en plus
+    // Autre me floode : ses chasses (liste des sujets relue, sujet commun gardé) et le classement de l'alliance en plus
     expect(etat()).toBe("chargement 5 / 6, encore ≈ 1 s");
     await finir("liste", 4000);
     expect(lire(`$("#o_attaquesLancees .o_attaquesChargement").length`)).toBe(0);
@@ -826,7 +828,7 @@ describe("le replacement de l'armée passe avant les lectures du bloc", () => {
     lire(`FIN[0]()`);
     await attendre();
     expect(lire(`[JEU.lues, FORUM_LU > 0]`)).toEqual([
-      ["/Ressources.php", "/alliance.php?Membres"],
+      ["/Ressources.php", "/classementAlliance.php?alliance=OUAF"],
       true,
     ]);
     expect(lire(`$("#o_attaquesLancees .o_attaquesChargement").length`)).toBe(0);
@@ -853,11 +855,11 @@ describe("le replacement de l'armée passe avant les lectures du bloc", () => {
     expect(lire(`JEU.lues`)).toEqual([
       "/Membre.php?Pseudo=Dehors",
       "/Ressources.php",
-      "/alliance.php?Membres",
+      "/classementAlliance.php?alliance=OUAF",
     ]);
   });
 
-  test("replacement lancé pendant le chargement : la lecture suivante (page Membres) attend sa fin", async () => {
+  test("replacement lancé pendant le chargement : la lecture suivante (classement de l'alliance) attend sa fin", async () => {
     compter();
     // forum en cours de lecture quand le joueur clique sur « Replacer l'armée »
     lire(`(() => {
@@ -883,7 +885,7 @@ describe("le replacement de l'armée passe avant les lectures du bloc", () => {
     expect(etat()).toBe("en attente : le replacement de l'armée passe d'abord");
     lire(`FIN[1]()`);
     await attendre();
-    expect(lire(`JEU.lues`)).toEqual(["/Ressources.php", "/alliance.php?Membres"]);
+    expect(lire(`JEU.lues`)).toEqual(["/Ressources.php", "/classementAlliance.php?alliance=OUAF"]);
     expect(lignes()).toHaveLength(5);
   });
 
@@ -904,7 +906,7 @@ describe("le replacement de l'armée passe avant les lectures du bloc", () => {
     expect(lire(`JEU.lues`)).toEqual([
       "/Membre.php?Pseudo=Dehors",
       "/Ressources.php",
-      "/alliance.php?Membres",
+      "/classementAlliance.php?alliance=OUAF",
     ]);
   });
 

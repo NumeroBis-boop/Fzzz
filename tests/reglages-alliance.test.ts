@@ -495,9 +495,10 @@ describe("greniers de la liste : rôle et réglages des greniers, une fois par n
     expect(affichages().lanceurChasse).toBe(true);
     expect(lire(`localStorage.getItem("fzzz_profilGrenier")`)).toBe("1");
     // il décoche ensuite un réglage et choisit « Aucun » : rien n'est reposé
+    // (« Convoi avant la récolte », non enregistré ici, garde son défaut coché)
     expect(ouvrir("Delta", { role: 0, floodImpactAuto: false })).toEqual({
       role: 0,
-      cases: [false, false, false],
+      cases: [false, false, true],
     });
   });
 
@@ -506,7 +507,7 @@ describe("greniers de la liste : rôle et réglages des greniers, une fois par n
     expect(ouvrir("Delta", { role: 1 }).role).toBe(1);
     lire(`localStorage.clear()`);
     // « TdC à l'impact dès l'ouverture » coché par défaut pour tous (mainteneur, 06/12/2026)
-    expect(ouvrir("Echo")).toEqual({ role: 0, cases: [true, false, false] });
+    expect(ouvrir("Echo")).toEqual({ role: 0, cases: [true, false, true] });
     expect(lire(`localStorage.getItem("fzzz_profilGrenier")`)).toBeNull();
     expect(affichages().lanceurChasse).toBe(true);
   });

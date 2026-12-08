@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { creerPage } from "./harnais";
 
 /**
- * TdC des membres (page Membres du jeu, sinon classement de l'alliance) : une
+ * TdC des membres (classement de l'alliance, sinon page Membres du jeu) : une
  * lecture coupée (HTTP 0, le plus souvent le joueur qui change de page pendant
  * la lecture) n'est pas une erreur du journal, qui part au fichier les jours
  * d'erreur ; une page du jeu qui répond mal en reste une (journaux du 19 au
@@ -35,7 +35,7 @@ describe("TdC des membres : lecture interrompue ou en échec", () => {
         "info",
         "TdC des membres",
         "lecture interrompue (page quittée ?)",
-        "/alliance.php?Membres : HTTP 0 ; /classementAlliance.php?alliance=OUAF : HTTP 0",
+        "/classementAlliance.php?alliance=OUAF : HTTP 0 ; /alliance.php?Membres : HTTP 0",
       ],
       ["tdc", "{}"],
     ]);
@@ -46,7 +46,7 @@ describe("TdC des membres : lecture interrompue ou en échec", () => {
       [
         "erreur",
         "TdC des membres",
-        "/alliance.php?Membres : HTTP 503 ; /classementAlliance.php?alliance=OUAF : HTTP 0",
+        "/classementAlliance.php?alliance=OUAF : HTTP 503 ; /alliance.php?Membres : HTTP 0",
         undefined,
       ],
       ["tdc", "{}"],
@@ -54,7 +54,7 @@ describe("TdC des membres : lecture interrompue ou en échec", () => {
     expect((await notes([0, 502]))[0]?.[0]).toBe("erreur");
   });
 
-  test("page Membres lisible : aucune note", async () => {
+  test("page au classement lisible : aucune note", async () => {
     expect(await notes([null])).toEqual([["tdc", '{"Alpha":1000}']]);
   });
 });

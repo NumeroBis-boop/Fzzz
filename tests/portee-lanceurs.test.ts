@@ -84,7 +84,11 @@ const attendre = () => new Promise((r) => setTimeout(r, 20));
 // bloc « Mes attaques en cours » de la page Armée, sans attaque à moi : variation
 // et TdC après de chaque flood partagé sur moi (la page Ressources, illisible
 // ici, laisse mes chasses à celles du forum)
-async function armee(forum: object = FORUM, membres = MEMBRES, classement = ILLISIBLE) {
+async function armee(
+  forum: object = FORUM,
+  membres = MEMBRES_SANS_TABLEAU,
+  classement = CLASSEMENT,
+) {
   preparer(forum, membres, classement);
   page.lire(`(() => {
     document.body.innerHTML = "<span id='tag_alliance'>OUAF</span><span id='quantite_tdc'>130008</span><div id='centre'></div>";
@@ -110,7 +114,8 @@ describe("Armée : floods d'un autre membre sur moi", () => {
       [["Moi"], true],
       [["lanceur"], false],
     ]);
-    expect(page.lire(`pagesMembres`)).toBe(1);
+    // la page de l'alliance au classement suffit : la page Membres n'est pas lue
+    expect(page.lire(`[pagesMembres, pagesClassement]`)).toEqual([0, 1]);
   });
 
   test("les chasses de Lanceur comptent : +10 000 à 23h10, le 2e flood sort aussi de portée", async () => {
@@ -126,8 +131,8 @@ describe("Armée : floods d'un autre membre sur moi", () => {
     ]);
   });
 
-  test("page Membres sans tableau : TdC lus sur la page de l'alliance au classement", async () => {
-    expect(await armee(FORUM, MEMBRES_SANS_TABLEAU, CLASSEMENT)).toEqual([
+  test("page au classement illisible : TdC lus sur la page Membres", async () => {
+    expect(await armee(FORUM, MEMBRES, ILLISIBLE)).toEqual([
       "−34 088 (20 %) | 136 353",
       "−27 270 (20 %) | 109 083",
       "0 (hors portée) | 109 083",
@@ -207,43 +212,45 @@ describe("TdC des membres et joueurs reliés", () => {
     ).toEqual({ Moi: 130008, Lanceur: 232643 });
   });
 
-  test("tdcMembres : page Membres, gardée une minute", async () => {
+  // la réponse de la page Membres n'a pas son tableau (le jeu le remplit après
+  // le chargement) : la page au classement est lue d'abord
+  test("tdcMembres : page de l'alliance au classement, gardée une minute", async () => {
     preparer(FORUM, MEMBRES, CLASSEMENT);
     page.lire(`document.body.innerHTML = "<span id='tag_alliance'>OUAF</span>"`);
+    expect(await page.lire(`PartageChasses.tdcMembres()`)).toEqual({
+      Moi: 130008,
+      Lanceur: 232643,
+    });
+    await page.lire(`PartageChasses.tdcMembres()`);
+    expect(page.lire(`[pagesMembres, pagesClassement]`)).toEqual([0, 1]);
+  });
+
+  test("tdcMembres : classement illisible ou refusé, la page Membres ; illisibles : {} et rien de gardé", async () => {
+    page.lire(`document.body.innerHTML = "<span id='tag_alliance'>OUAF</span>"`);
+    preparer(FORUM, MEMBRES, ILLISIBLE);
     expect(await page.lire(`PartageChasses.tdcMembres()`)).toEqual({
       Moi: 130008,
       Lanceur: 232643,
       Autre: 50000,
     });
     await page.lire(`PartageChasses.tdcMembres()`);
-    expect(page.lire(`[pagesMembres, pagesClassement]`)).toEqual([1, 0]);
-  });
-
-  test("tdcMembres : sans tableau ou refusée, la page au classement ; illisibles : {} et rien de gardé", async () => {
-    page.lire(`document.body.innerHTML = "<span id='tag_alliance'>OUAF</span>"`);
-    preparer(FORUM, MEMBRES_SANS_TABLEAU, CLASSEMENT);
-    expect(await page.lire(`PartageChasses.tdcMembres()`)).toEqual({
-      Moi: 130008,
-      Lanceur: 232643,
-    });
-    await page.lire(`PartageChasses.tdcMembres()`);
     expect(page.lire(`[pagesMembres, pagesClassement]`)).toEqual([1, 1]);
-    // page Membres refusée par le jeu
+    // page au classement refusée par le jeu
     preparer(FORUM, MEMBRES, CLASSEMENT);
     page.lire(
-      `let get = $.get; $.get = (url) => String(url).endsWith("?Membres") ? (pagesMembres++, Promise.reject({ status: 503 })) : get(url)`,
+      `let get = $.get; $.get = (url) => String(url).includes("/classementAlliance.php") ? (pagesClassement++, Promise.reject({ status: 503 })) : get(url)`,
     );
-    expect(await page.lire(`PartageChasses.tdcMembres()`)).toMatchObject({ Lanceur: 232643 });
+    expect(await page.lire(`PartageChasses.tdcMembres()`)).toMatchObject({ Autre: 50000 });
     expect(page.lire(`[pagesMembres, pagesClassement]`)).toEqual([1, 1]);
     // aucune lisible : rien de gardé, la lecture suivante recommence
     preparer(FORUM, ILLISIBLE, ILLISIBLE);
     expect(await page.lire(`PartageChasses.tdcMembres()`)).toEqual({});
     await page.lire(`PartageChasses.tdcMembres()`);
     expect(page.lire(`[pagesMembres, pagesClassement]`)).toEqual([2, 2]);
-    // sans alliance : pas de page au classement
+    // sans alliance : pas de page au classement, la page Membres seule
     page.lire(`document.body.innerHTML = ""`);
-    preparer(FORUM, ILLISIBLE, CLASSEMENT);
-    expect(await page.lire(`PartageChasses.tdcMembres()`)).toEqual({});
+    preparer(FORUM, MEMBRES, CLASSEMENT);
+    expect(await page.lire(`PartageChasses.tdcMembres()`)).toMatchObject({ Autre: 50000 });
     expect(page.lire(`[pagesMembres, pagesClassement]`)).toEqual([1, 0]);
   });
 

@@ -9,6 +9,13 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.173.2",
+    notes: [
+      "Convois : « Convoi avant la récolte » est maintenant coché par défaut ; sans Compte+, il ne change rien.",
+      "Les TdC des membres sont lus directement sur le classement de l'alliance : une lecture de moins pour le calcul des convois, « Mes attaques en cours » et le TdC à l'impact.",
+    ],
+  },
+  {
     version: "1.173.1",
     notes: [
       "Journal de débug : les erreurs du jeu lui-même (par exemple sur la Messagerie) sont notées comme information et ne déclenchent plus l'envoi du journal.",

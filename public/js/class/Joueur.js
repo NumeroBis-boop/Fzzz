@@ -31,6 +31,8 @@ const CLE_DEFAUTS_SONDES = "fzzz_defautsSondes";
 // « TdC à l'impact dès l'ouverture » coché par défaut (mainteneur, 06/12/2026) ;
 // décoché, l'ancien défaut, il l'était sans avoir été choisi : coché une fois par navigateur
 const CLE_IMPACT_COCHE = "fzzz_floodImpactCoche";
+// « Convoi avant la récolte » coché par défaut (mainteneur, 08/12/2026), de même
+const CLE_RECOLTE_COCHE = "fzzz_convoisAvantRecolteCoche";
 // répartition des unités entre les chasses du lanceur (SimulationChasse.repartir)
 const REPARTITION_CHASSE = ["Normale", "Mélangée"];
 const REPARTITION_MELANGEE = 1;
@@ -299,7 +301,7 @@ class Joueur {
       "convoisAvantRecolte",
       "Convois : ouvrières revenues avant la récolte comptées",
       "checkbox",
-      false,
+      true,
     );
     // parametre divers
     this._parametre["couleurChat"] = new Parametre(
@@ -748,6 +750,13 @@ class Joueur {
           localStorage.setItem("outiiil_parametre", JSON.stringify(this._parametre));
         }
         localStorage.setItem(CLE_IMPACT_COCHE, "1");
+      }
+      if (!localStorage.getItem(CLE_RECOLTE_COCHE)) {
+        if (data && data.convoisAvantRecolte === false) {
+          this._parametre["convoisAvantRecolte"].valeur = true;
+          localStorage.setItem("outiiil_parametre", JSON.stringify(this._parametre));
+        }
+        localStorage.setItem(CLE_RECOLTE_COCHE, "1");
       }
       if (!localStorage.getItem(CLE_MARQUES_RECOCHEES)) {
         MARQUES_SANS_RECEPTION.forEach((cle) => localStorage.setItem("fzzz_affichage_" + cle, "1"));

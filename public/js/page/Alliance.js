@@ -491,8 +491,8 @@ class PageAlliance {
   }
   /**
    * Positions des membres depuis une autre page que Membres (Récapitulatif de
-   * la page Convois, au clic) : leur liste est lue comme pour les TdC (page
-   * Membres, sinon page de l'alliance au classement), puis comme « Charger /
+   * la page Convois, au clic) : leur liste est lue comme pour les TdC (page de
+   * l'alliance au classement, sinon page Membres), puis comme « Charger /
    * Actualiser » de la Carte.
    *
    * @static

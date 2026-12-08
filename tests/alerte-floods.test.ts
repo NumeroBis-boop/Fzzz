@@ -31,8 +31,10 @@ lire(`window.ORIGINE = { charger: PartageChasses.charger }`);
 const attendre = () => new Promise((r) => setTimeout(r, 20));
 const espaces = (t: string) => t.replace(/[\s  ]+/g, " ").trim();
 
+// classement de l'alliance (pseudo en 3e colonne, terrain en 5e), lu avant la
+// page Membres dont la réponse n'a pas le tableau
 const ligneMembre = (pseudo: string, terrain: string) =>
-  `<tr><td></td><td>1</td><td>Membre</td><td><a href="Membre.php?Pseudo=${pseudo}">${pseudo}</a></td><td></td><td>${terrain}</td></tr>`;
+  `<tr><td>1</td><td>Membre</td><td><a href="Membre.php?Pseudo=${pseudo}">${pseudo}</a></td><td></td><td>${terrain}</td></tr>`;
 const MEMBRES = `<table id="tabMembresAlliance">${ligneMembre("Moi", "99 000")}${ligneMembre("Autre", "150 000")}${ligneMembre("Loin", "1 000 000")}</table>`;
 const flood = (id: number, date: string, lanceur: string, cible: string, unites: number) => ({
   date: "2026-11-12 " + date,
@@ -69,7 +71,7 @@ beforeEach(() => {
     let lirePage = (url) => {
       let adresse = String(url);
       JEU.lues.push(adresse.replace(location.origin, ""));
-      if (adresse.endsWith("/alliance.php?Membres")) return Promise.resolve(${JSON.stringify(MEMBRES)});
+      if (adresse.endsWith("/classementAlliance.php?alliance=OUAF")) return Promise.resolve(${JSON.stringify(MEMBRES)});
       return Promise.reject({ status: 404 });
     };
     $.get = lirePage;
@@ -192,11 +194,14 @@ describe("essais du mainteneur (ligne « Journal » des réglages)", () => {
 });
 
 describe("lectures", () => {
-  test("à l'ouverture : le forum, et la page Membres quand un autre joueur est concerné", async () => {
+  test("à l'ouverture : le forum, et le classement de l'alliance quand un autre joueur est concerné", async () => {
     await installer([flood(700, "10:25", "Autre", "Moi", 30000)]);
     // le forum deux fois : mes partages, puis les chasses du lanceur (sujet
     // gardé une minute dans le vrai forum : pas relu)
-    expect(lire(`[JEU.chargements, JEU.lues]`)).toEqual([2, ["/alliance.php?Membres"]]);
+    expect(lire(`[JEU.chargements, JEU.lues]`)).toEqual([
+      2,
+      ["/classementAlliance.php?alliance=OUAF"],
+    ]);
   });
 
   test("forum illisible : rien ne s'affiche ; sans alliance : rien n'est lu", async () => {

@@ -1694,8 +1694,9 @@ class PartageChasses {
   }
   /**
    * TdC actuels des membres, gardés une minute comme les lectures du forum :
-   * page Membres du jeu, ou, si son tableau n'y est pas (le jeu peut le
-   * remplir après coup, comme le forum), page de l'alliance au classement.
+   * page de l'alliance au classement, ou, si elle est illisible, page Membres
+   * du jeu. La réponse de la page Membres n'a pas son tableau : le jeu le
+   * remplit après le chargement (`xajax_membre()`).
    *
    * @static
    * @method tdcMembres
@@ -1721,14 +1722,17 @@ class PartageChasses {
           });
         },
       );
+    let pages = [["/alliance.php?Membres", 3, 5]];
+    if (Utils.alliance)
+      pages.unshift([
+        "/classementAlliance.php?alliance=" + encodeURIComponent(Utils.alliance),
+        2,
+        4,
+      ]);
     return PartageChasses._enCache("tdcMembres", !frais, () =>
-      lire("/alliance.php?Membres", 3, 5).catch((e) =>
-        Utils.alliance
-          ? lire(
-              "/classementAlliance.php?alliance=" + encodeURIComponent(Utils.alliance),
-              2,
-              4,
-            ).catch((e2) => {
+      lire(...pages[0]).catch((e) =>
+        pages[1]
+          ? lire(...pages[1]).catch((e2) => {
               throw Object.assign(e2, { avant: e });
             })
           : Promise.reject(e),

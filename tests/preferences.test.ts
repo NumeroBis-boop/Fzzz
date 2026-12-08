@@ -380,7 +380,7 @@ describe("onglets de la liste du mainteneur", () => {
     expect(dans("Convois")).toEqual(
       expect.arrayContaining(["o_ouafCode", "o_ouafCodeEnregistrer", "convoisAvantRecolte"]),
     );
-    expect(lire(`$("#convoisAvantRecolte").prop("checked")`)).toBe(false);
+    expect(lire(`$("#convoisAvantRecolte").prop("checked")`)).toBe(true);
     expect(dans("Partage")).toEqual(
       expect.arrayContaining(["o_partageEnvoyer", "o_partageChasses", "o_exportSheetReglage"]),
     );

@@ -488,9 +488,8 @@ describe("clic sur un montant du Récapitulatif", () => {
   const notesRecolte = () =>
     lire<number>(`Journal.entrees().filter((e) => e.m == "remplissage avant la récolte").length`);
 
-  test("option décochée (par défaut) : remplissage habituel, aucune page lue", async () => {
+  test("option décochée : remplissage habituel, aucune page lue", async () => {
     option(false);
-    expect(lire(`new Joueur({ pseudo: "X" }).parametre["convoisAvantRecolte"].valeur`)).toBe(false);
     ouvrirConvois();
     pages(RESSOURCES());
     await lire(`CommerceFzzz.remplirMateriaux(300000, 2400)`);
@@ -569,7 +568,9 @@ describe("clic sur un montant du Récapitulatif", () => {
 
   // signalement de Boursouf (06/12/2026) : option cochée par le profil des
   // greniers, sans Compte+, le convoi prenait les ouvrières de son TdC
-  test("sans Compte+ : remplissage habituel, aucune page lue, le journal le dit", async () => {
+  // l'option, cochée par défaut depuis le 08/12/2026, ne compte pas sans Compte+ :
+  // rien au journal, le journal détaillé seul dit pourquoi
+  test("sans Compte+ : remplissage habituel, aucune page lue, rien au journal", async () => {
     option(true);
     ouvrirConvois(0, false);
     synthese();
@@ -580,9 +581,11 @@ describe("clic sur un montant du Récapitulatif", () => {
     expect(toast()).toBe(
       "Matériaux réduits à 19 000 sur 300 000 : ouvrières à garder pour exploiter le terrain.",
     );
-    expect(message()).toBe(
-      "Sans l'affectation automatique des ouvrières (Compte+ réglé sur Nourriture ou Matériaux, page Ressources), celles qui reviennent de convoi ne sont pas remises sur ton TdC d'elles-mêmes : remplissage habituel.",
-    );
+    expect(notesRecolte()).toBe(0);
+    expect(lire(`TraceRecolte.liste()[0].etapes.at(-1)`)).toMatchObject({
+      e: "pas de calcul",
+      d: { raison: "sans Compte+" },
+    });
   });
 
   test("Compte+ réglé sur la croix : Ressources lue, pas Armée, remplissage habituel gardé", async () => {
@@ -1087,10 +1090,30 @@ describe("clic sur un montant du Récapitulatif", () => {
 });
 
 describe("Préférences → Convois", () => {
-  test("case décochée par défaut", () => {
+  test("case cochée par défaut (mainteneur, 08/12/2026) ; décochée enregistrée : recochée une fois par navigateur", () => {
     const p = lire<{ type: string; valeur: boolean }>(
       `(() => { let x = new Joueur({ pseudo: "X" }).parametre["convoisAvantRecolte"]; return { type: x._type, valeur: x.valeur }; })()`,
     );
-    expect(p).toEqual({ type: "checkbox", valeur: false });
+    expect(p).toEqual({ type: "checkbox", valeur: true });
+    const valeur = (avant: string) =>
+      lire(
+        `(() => { ${avant}; return new Joueur({ pseudo: "X" }).getParametre().parametre.convoisAvantRecolte.valeur; })()`,
+      );
+    expect(valeur(`localStorage.clear()`)).toBe(true);
+    // ancien défaut enregistré avec les autres réglages sans avoir été choisi
+    expect(
+      valeur(
+        `localStorage.clear(); localStorage.setItem("outiiil_parametre", JSON.stringify({ convoisAvantRecolte: false }))`,
+      ),
+    ).toBe(true);
+    expect(lire(`JSON.parse(localStorage.getItem("outiiil_parametre")).convoisAvantRecolte`)).toBe(
+      true,
+    );
+    // décochée ensuite par le joueur : elle reste
+    expect(
+      valeur(
+        `localStorage.setItem("outiiil_parametre", JSON.stringify({ convoisAvantRecolte: false }))`,
+      ),
+    ).toBe(false);
   });
 });

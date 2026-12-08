@@ -195,9 +195,33 @@ describe("notes prises toutes seules", () => {
       const rejet = new Event("unhandledrejection"); rejet.reason = { status: 503, statusText: "Service Unavailable" };
       window.dispatchEvent(rejet);`);
     const e = p.lire<any[]>(`Journal.entrees()`);
-    expect(e.map((x) => [x.s, x.m, x.d])).toEqual([
-      ["JavaScript", "promesse rejetée sans traitement", "requête HTTP 503 Service Unavailable"],
-      ["JavaScript du jeu", "creerMenu is not defined", "util.js?v=1:12"],
+    expect(e.map((x) => [x.n, x.s, x.m, x.d])).toEqual([
+      [
+        "erreur",
+        "JavaScript",
+        "promesse rejetée sans traitement",
+        "requête HTTP 503 Service Unavailable",
+      ],
+      ["info", "JavaScript du jeu", "creerMenu is not defined", "util.js?v=1:12"],
+    ]);
+  });
+
+  test("erreurs du jeu en « info » (page, script inline, jQuery de googleapis), celles de l'extension en « erreur »", () => {
+    const p = creerPage(["js/class/Journal.js"], `var Horloge = { maintenant: () => 1 };`);
+    p.lire(`$.toast = undefined; Journal.installer();
+      const erreur = (message, filename) => window.dispatchEvent(new ErrorEvent("error", { message, filename, lineno: 3460 }));
+      erreur("Cannot read properties of undefined (reading 'top')", "https://s5.fourmizzz.fr/messagerie.php");
+      erreur("a", "https://ajax.googleapis.com/ajax/libs/jquery/1.11.0/jquery.min.js");
+      erreur("b", "chrome-extension://abc/Extension%20OUAF.user.js#1");
+      erreur("c", "https://cdn.jsdelivr.net/gh/NumeroBis-boop/Fzzz@0123abc/public/js/class/Utils.js");
+      erreur("d", "");`);
+    const e = p.lire<any[]>(`Journal.entrees()`);
+    expect(e.map((x) => [x.m, x.n, x.s])).toEqual([
+      ["d", "erreur", "JavaScript"],
+      ["c", "erreur", "JavaScript"],
+      ["b", "erreur", "JavaScript"],
+      ["a", "info", "JavaScript du jeu"],
+      ["Cannot read properties of undefined (reading 'top')", "info", "JavaScript du jeu"],
     ]);
   });
 });

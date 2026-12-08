@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.173.1",
+    notes: [
+      "Journal de débug : les erreurs du jeu lui-même (par exemple sur la Messagerie) sont notées comme information et ne déclenchent plus l'envoi du journal.",
+    ],
+  },
+  {
     version: "1.173.0",
     notes: [
       "Préférences → Général : « Exporter le journal détaillé » enregistre un fichier qui décrit tes clics sur un montant du Récapitulatif (étapes du calcul, attente et durée de chaque lecture), à joindre à un signalement. Les joueurs de la ligne « Journal » des réglages de l'alliance peuvent y avoir un convoi de test, à régler dans le sujet « Réglages de l'extension ».",

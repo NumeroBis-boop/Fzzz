@@ -396,10 +396,13 @@ class Journal {
       };
     });
     window.addEventListener("error", (e) => {
-      let fichier = String(e.filename || "");
+      let fichier = String(e.filename || ""),
+        duJeu = /fourmizzz\.fr|googleapis/.test(fichier);
+      // une erreur du jeu n'est pas à corriger dans l'extension : en « info »,
+      // elle n'envoie pas le journal du jour (EnvoiJournal)
       Journal.noter(
-        "erreur",
-        /fourmizzz\.fr|googleapis/.test(fichier) ? "JavaScript du jeu" : "JavaScript",
+        duJeu ? "info" : "erreur",
+        duJeu ? "JavaScript du jeu" : "JavaScript",
         e.message || "erreur",
         [
           fichier && `${fichier.replace(/^.*\//, "")}${e.lineno ? ":" + e.lineno : ""}`,

@@ -74,6 +74,7 @@ const GRENIER_DECOCHES = [
   "membresFloodsEtat",
   // « Lanceur de chasses »
   "lanceurChasse",
+  "lanceurChasseJsnMin",
 ];
 // réglages à case du joueur, cochés pour un grenier
 const GRENIER_PARAMETRES_COCHES = ["floodImpactAuto", "replacerArmeeAuto", "convoisAvantRecolte"];

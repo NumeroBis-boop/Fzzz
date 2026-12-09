@@ -113,8 +113,9 @@ describe("affichages ajoutés : seuls ceux de la liste du mainteneur ont leur ca
     // (demande du 15/11/2026), le remplissage des entrepôts et le bilan de la récolte
     // (demandes du 16/11/2026), les trois marques cumulables d'un joueur qui ne veut pas de
     // convois (demande du 19/11/2026) ; les GIF et smileys de l'alliance (chats, forum,
-    // Messagerie) sans case depuis le 06/12/2026, toujours affichés
-    expect(reglables.length).toBe(41);
+    // Messagerie) sans case depuis le 06/12/2026, toujours affichés ; la colonne « JSN min »
+    // du lanceur de chasses, décochée par défaut (demande du 09/12/2026)
+    expect(reglables.length).toBe(42);
     const decoches = [
       ...lire("class/Utils.js")
         .match(/const AFFICHAGES_REGLABLES = \{([\s\S]*?)\n\};/)![1]!
@@ -134,6 +135,7 @@ describe("affichages ajoutés : seuls ceux de la liste du mainteneur ont leur ca
       "membresFloodsVariation",
       "membresFloodsTrajet",
       "membresFloodsEtat",
+      "lanceurChasseJsnMin",
     ]);
   });
 

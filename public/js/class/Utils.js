@@ -153,6 +153,8 @@ const AFFICHAGES_FZZZ = {
   ennemisTemps: "Colonne « Temps » (temps de trajet) de la page Ennemies",
   syntheseChasses: "Synthèse des chasses en cours",
   lanceurChasse: "Lanceur de chasses (page Ressources)",
+  lanceurChasseJsnMin:
+    "Colonne « JSN min » du tableau des chasses du lanceur : JSN à envoyer au moins dans chaque chasse (ses pertes max estimées)",
   chassesAnnulerTout: "Bouton « Annuler toutes les chasses »",
   affectationOuvrieres:
     "Affectation des ouvrières préparée à l'ouverture de la page Ressources : choix « Ratio », ligne « Répartition » et champs préremplis",
@@ -319,6 +321,8 @@ const AFFICHAGES_REGLABLES = {
   membresFloodsEtat: false,
   rappelExport: true,
   lanceurChasse: true,
+  // colonne du tableau des chasses, masquée par défaut (mainteneur, 09/12/2026)
+  lanceurChasseJsnMin: false,
   convoisSuiviLignes: true,
   // les trois marques du Récapitulatif (demande du mainteneur, 20/11/2026)
   convoisSansReceptionBarree: true,

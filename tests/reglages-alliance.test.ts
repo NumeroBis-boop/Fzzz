@@ -475,6 +475,7 @@ describe("greniers de la liste : rôle et réglages des greniers, une fois par n
         "membresFloodsTrajet",
         "membresFloodsEtat",
         "lanceurChasse",
+        "lanceurChasseJsnMin",
       ].sort(),
     );
     // colonne « Retour » des floods : cochée pour les greniers aussi (mainteneur, 06/12/2026)

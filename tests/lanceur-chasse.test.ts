@@ -673,4 +673,60 @@ describe("lanceur : unités envoyées en priorité pour l'XP (Préférences)", (
     // texte de l'info-bulle sans guillemet double : l'attribut n'est pas coupé
     expect(lire<string>(`TITRE_XP_CHASSE`)).not.toContain('"');
   });
+
+  /** En-tête du tableau des chasses, puis les cellules « JSN min » et JSN de chaque chasse. */
+  const tableau = () =>
+    lire<{ tete: string[]; min: string[]; rouges: boolean[] }>(`({
+      tete: $("#o_simulationChasse tr:first td").map((i, td) => $(td).text()).get(),
+      min: $("#o_simulationChasse tr:not(:first) td.o_chasseJsnMin").map((i, td) => $(td).text()).get(),
+      rouges: $("#o_simulationChasse tr:not(:first) td.o_chasseJsnMin").map((i, td) => $(td).hasClass("red")).get(),
+    })`);
+
+  test("colonne « JSN min » (demande du mainteneur, 09/12/2026) : masquée par défaut", () => {
+    expect(lire(`Utils.affichage("lanceurChasseJsnMin")`)).toBe(false);
+    const t = tableau();
+    expect(t.tete).not.toContain("JSN min");
+    expect(t.min).toEqual([]);
+    // le reste du tableau ne bouge pas : Chasse, les unités de l'armée, XP
+    expect(t.tete[0]).toBe("Chasse");
+    expect(t.tete[1]).toBe("JSN");
+    expect(t.tete.at(-1)).toBe("XP");
+  });
+
+  test("colonne « JSN min » cochée : pertes max de chaque chasse, après les JSN, en rouge sous ce minimum", () => {
+    lire(`localStorage.setItem("fzzz_affichage_lanceurChasseJsnMin", "1")`);
+    try {
+      creerLanceur();
+      let t = tableau();
+      const attendu = (): string[] =>
+        lire(`lanceur._simu.chasses.map((c) => numeral(Math.round(c.pertes.MAX)).format())`);
+      expect(t.tete.slice(0, 3)).toEqual(["Chasse", "JSN", "JSN min"]);
+      expect(t.tete.at(-1)).toBe("XP");
+      expect(lire(`$("#o_simulationChasse tr:first td.o_chasseJsnMin").attr("title")`)).toBe(
+        lire(`TITRE_JSN_MIN`),
+      );
+      expect(lire<string>(`TITRE_JSN_MIN`)).not.toContain('"');
+      expect(t.min).toEqual(attendu());
+      // marge × 2 par défaut : toutes les chasses au-dessus de leur minimum
+      expect(t.rouges.every((r) => !r)).toBe(true);
+      // une chasse sous son minimum ressort en rouge, et seulement elle (au minimum : pas rouge)
+      lire(
+        `lanceur.majSimulation([[149, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [50, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]], [199, 18, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], { chasses: [{ unites: [], difficulte: 1, pertes: { MAX: 150.2 } }, { unites: [], difficulte: 1, pertes: { MAX: 49.6 } }] })`,
+      );
+      t = tableau();
+      expect(t.tete).toEqual(["Chasse", "JSN", "JSN min", "SN", "XP"]);
+      expect(t.min).toEqual(["150", "50"]);
+      expect(t.rouges).toEqual([true, false]);
+      // armée sans JSN : la colonne suit « Chasse »
+      lire(
+        `lanceur.majSimulation([[0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]], [0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], { chasses: [{ unites: [], difficulte: 1, pertes: { MAX: 12.4 } }] })`,
+      );
+      t = tableau();
+      expect(t.tete.slice(0, 3)).toEqual(["Chasse", "JSN min", "SN"]);
+      expect(t.min).toEqual(["12"]);
+      expect(t.rouges).toEqual([true]);
+    } finally {
+      lire(`localStorage.removeItem("fzzz_affichage_lanceurChasseJsnMin")`);
+    }
+  });
 });

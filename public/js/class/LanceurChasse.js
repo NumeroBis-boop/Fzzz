@@ -29,6 +29,16 @@ const TITRE_XP_CHASSE =
   "1 972 chasses de l'alliance gagnées en un tour (Armes 9 à 12, Bouclier 8 à 12) : " +
   "environ 2,68 × (difficulté de la chasse ÷ attaque + défense + vie de base des unités " +
   "envoyées) puissance 2,32, à ±13 % près en général.";
+/**
+ * Info-bulle de la colonne « JSN min » (affichage lanceurChasseJsnMin), dans un
+ * attribut entre guillemets doubles. Sur 409 chasses du mainteneur (RC du 01/11
+ * au 08/12/2026), les morts n'ont jamais dépassé 80 % des pertes max estimées.
+ */
+const TITRE_JSN_MIN =
+  "JSN à envoyer au moins dans cette chasse : ses pertes max estimées. Les fourmis tuées " +
+  "le sont dans l'ordre JSN, SN, NE, puis les autres unités : en rouge, la chasse emporte " +
+  "moins de JSN, et des SN, des NE ou d'autres unités peuvent mourir. La marge JSN " +
+  "(× pertes max) ajoute des JSN au-delà de ce minimum.";
 
 /**
  * Plusieurs lanceurs peuvent coexister dans une page (celui de Ressources.php,
@@ -1089,24 +1099,28 @@ class LanceurChasse {
    * @method majSimulation
    * @param {Array} repartition
    * @param {Array} unites armée simulée (colonnes affichées)
-   * @param {Object} [plan] résultat d'Armee.resoudreChasse : colonne de l'XP prévue
+   * @param {Object} [plan] résultat d'Armee.resoudreChasse : colonnes de l'XP prévue
+   *   et des JSN min
    */
   majSimulation(repartition, unites = this._armee.unite, plan = null) {
     let taux = plan && plan.chasses ? SimulationChasse.xpPrevue(plan.chasses).taux : null,
-      simulation = `<tr class='gras'><td>Chasse</td>${NOM_RAC_UNITE.slice(1)
-        .map((nom, j) => (unites[j] ? `<td>${nom}</td>` : ""))
-        .join("")}${taux ? `<td title="${TITRE_XP_CHASSE}">XP</td>` : ""}</tr>`;
+      jsnMin =
+        plan && plan.chasses && Utils.affichage("lanceurChasseJsnMin")
+          ? plan.chasses.map((c) => Math.round((c.pertes && c.pertes.MAX) || 0))
+          : null,
+      tete = NOM_RAC_UNITE.slice(1).map((nom, j) => (unites[j] ? `<td>${nom}</td>` : ""));
+    // « JSN min » juste après la colonne des JSN, ou après « Chasse » sans JSN
+    if (jsnMin) tete[0] += `<td class='o_chasseJsnMin' title="${TITRE_JSN_MIN}">JSN min</td>`;
+    let simulation = `<tr class='gras'><td>Chasse</td>${tete.join("")}${taux ? `<td title="${TITRE_XP_CHASSE}">XP</td>` : ""}</tr>`;
     for (let i = 0, l = repartition.length; i < l; i++) {
-      simulation += `<tr><td>${i + 1}</td>`;
-      for (
-        let j = -1;
-        ++j < 14;
-        simulation += unites[j]
-          ? "<td class='small' nowrap>" +
-            (repartition[i][j] ? numeral(repartition[i][j]).format() : "") +
-            "</td>"
-          : ""
+      let cellules = Array.from({ length: 14 }, (_, j) =>
+        unites[j]
+          ? `<td class='small' nowrap>${repartition[i][j] ? numeral(repartition[i][j]).format() : ""}</td>`
+          : "",
       );
+      if (jsnMin)
+        cellules[0] += `<td class='small o_chasseJsnMin${(repartition[i][0] || 0) < jsnMin[i] ? " red gras" : ""}' nowrap>${numeral(jsnMin[i]).format()}</td>`;
+      simulation += `<tr><td>${i + 1}</td>${cellules.join("")}`;
       if (taux)
         simulation += `<td class='small' nowrap>${Utils.decimal(100 * (taux[i] || 0), 2)} %</td>`;
       simulation += `</tr>`;

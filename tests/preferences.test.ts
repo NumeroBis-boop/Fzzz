@@ -221,6 +221,8 @@ describe("onglets de la liste du mainteneur", () => {
       lire<string[]>(`Object.keys(AFFICHAGES_REGLABLES).sort()`),
     );
     expect(cases.filter((c) => !c[2]).map((c) => c[1])).toEqual([
+      // colonne « JSN min » du lanceur de chasses (mainteneur, 09/12/2026)
+      "lanceurChasseJsnMin",
       "messagerieRanger",
       "messagerieCompacte",
       "messagerieNonLus",
@@ -242,6 +244,7 @@ describe("onglets de la liste du mainteneur", () => {
       bilanRecolte: "Ressources",
       affectationOuvrieres: "Ressources",
       lanceurChasse: "Ressources",
+      lanceurChasseJsnMin: "Ressources",
       armeeMiseEnPage: "Armee",
       replacerArmee: "Armee",
       listeAttaques: "Armee",

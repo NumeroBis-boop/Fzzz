@@ -17,7 +17,13 @@ const ONGLETS_PARAMETRE = [
     id: "Ressources",
     titre: "Ressources",
     pages: ["Ressources"],
-    affichages: ["affectationOuvrieres", "lanceurChasse", "remplissageEntrepots", "bilanRecolte"],
+    affichages: [
+      "affectationOuvrieres",
+      "lanceurChasse",
+      "lanceurChasseJsnMin",
+      "remplissageEntrepots",
+      "bilanRecolte",
+    ],
   },
   {
     id: "Armee",
@@ -616,6 +622,7 @@ class BoiteParametre extends Boite {
         ${this.section(
           `Lanceur de chasses ${this.etiquette("Chasseur")}`,
           this.caseAffichage("lanceurChasse") +
+            this.caseAffichage("lanceurChasseJsnMin") +
             p["tdcArriveeMax"].getForm("TdC à l'arrivée proposé, au plus", " cm²") +
             this.aide(
               "Le TdC à l'arrivée proposé est le TdC courant, jusqu'à cette valeur.",

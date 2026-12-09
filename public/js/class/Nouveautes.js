@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.174.0",
+    notes: [
+      "Lanceur de chasses : une colonne « JSN min » peut montrer, pour chaque chasse, les JSN à envoyer au moins (ses pertes max estimées), en rouge quand la chasse en emporte moins. À cocher dans Préférences → Ressources, masquée par défaut.",
+    ],
+  },
+  {
     version: "1.173.6",
     notes: [
       "Convoi avant la récolte : sur certains téléphones, depuis la 1.173.3, les ouvrières d'un convoi sur le point de rentrer n'étaient plus comptées. C'est corrigé.",

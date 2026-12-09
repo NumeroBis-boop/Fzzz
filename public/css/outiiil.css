@@ -3306,11 +3306,6 @@ html:not(.o_desactivee):not(.o_originePage)
 .o_convoisMembres tbody tr:nth-child(even) {
   background-color: rgba(0, 0, 0, 0.05);
 }
-/* convoi de test des joueurs de la ligne « Journal » des réglages */
-.o_convoisMembres tbody tr.o_convoisTest td {
-  font-style: italic;
-  border-bottom: 1px dashed rgba(0, 0, 0, 0.35);
-}
 .o_convoisMembres tfoot td {
   text-align: left;
   padding-top: 4px;

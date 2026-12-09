@@ -53,8 +53,6 @@ const LIBELLE_CALCUL_CONVOI = "Calcul en cours…";
 const LIGNE_CONVOI_ENVOYE = /Vous allez livrer\s+([\d\s  ]+)\D+?et\s+([\d\s  ]+)\D+?à\s/i;
 // convoi enregistré sur le site de suivi : le Récapitulatif relit « Mes convois »
 const EVENEMENT_CONVOI_ENREGISTRE = "o_convoiEnregistre";
-// convoi de test du Récapitulatif (ligne « Convoi de test » des réglages) sans montant écrit
-const MONTANT_CONVOI_TEST = 10000;
 // Récapitulatif : info-bulle d'un destinataire qui ne veut pas de convois
 const TITRE_SANS_RECEPTION =
   "Ne veut pas de convois : case « Je ne souhaite pas recevoir de convois » cochée sur le site de suivi";
@@ -1483,28 +1481,6 @@ class CommerceFzzz {
     });
   }
   /**
-   * Convoi de test des joueurs de la ligne « Journal » des réglages de
-   * l'alliance (demande du mainteneur, 08/12/2026 : essayer le calcul d'avant
-   * la récolte sans convoi à faire) : le pseudo et le montant de la ligne
-   * « Convoi de test » (« Pseudo 10000 », « 10 000 » accepté), jamais écrits
-   * dans le code.
-   *
-   * @static
-   * @method convoiTest
-   * @return {{pseudo: String, montant: Number}|null}
-   */
-  static convoiTest() {
-    if (!Journal.pourCeJoueur()) return null;
-    let mots = ReglagesAlliance.reglages().convoiTest || [],
-      nombre = (/** @type {String} */ m) => /^\d[\d.]*$/.test(m),
-      pseudo = mots.find((m) => !nombre(m)),
-      chiffres = mots.filter(nombre).join("").replace(/\./g, ""),
-      montant = chiffres ? parseInt(chiffres) : MONTANT_CONVOI_TEST;
-    if (!pseudo || !(montant > 0)) return null;
-    if (pseudo.toLowerCase() == String($("#pseudo").text()).trim().toLowerCase()) return null;
-    return { pseudo, montant };
-  }
-  /**
    * Bloc « Récapitulatif » sous les convois en cours : pour chaque membre
    * suivi, temps de trajet (avec la Vitesse d'attaque), heure de retour d'un
    * convoi lancé maintenant, et reste à livrer d'après le site de suivi de l'alliance
@@ -1735,29 +1711,11 @@ class CommerceFzzz {
         $bloc.find("#o_convoisMembresTous:not(.o_enCours)").toggle(!tous);
         $bloc.find("#o_convoisMembresRetirer").toggleClass("o_convoisLienInactif", !suivis.length);
       },
-      // convoi de test (ligne « Journal ») : en tête, hors tri, sans ✕ ni data-pseudo
-      // (le tutoriel compte les membres suivis par tr[data-pseudo])
-      ligneTest = () => {
-        let test = CommerceFzzz.convoiTest();
-        if (!test) return "";
-        let p =
-            Object.keys(connus).find((k) => k.toLowerCase() == test.pseudo.toLowerCase()) ||
-            test.pseudo,
-          t = trajet(p),
-          titre = `Convoi de test (ligne « Convoi de test » des réglages de l'alliance, joueurs de la ligne « Journal ») : clic pour remplir un convoi de ${numeral(test.montant).format()} vers ${p}, comme un montant du site de suivi. Le lancer envoie un vrai convoi.`;
-        return `<tr class='o_convoisTest' title='${Utils.echapper(titre)}'><td>${Utils.echapper(p)} <span class='small'>(test)</span></td>
-          <td><a href='#' class='o_convoisTestMontant' data-test-pseudo='${Utils.echapper(p)}' data-montant='${test.montant}'>${numeral(test.montant).format()}</a></td>
-          ${colonneStatut ? "<td class='small'>test</td>" : ""}
-          <td>${t == null ? "<span class='small' title='Position inconnue : « Actualiser les positions » en bas de ce tableau'>?</span>" : hms(t)}</td>
-          <td class='o_convoisMembreRetour'>${t == null ? "—" : Horloge.clic().add(t, "s").format("DD/MM HH:mm")}</td><td></td></tr>`;
-      },
       afficher = () => {
         let vides = $bloc.find(".o_convoisMembreVide").length || (suivis.length ? 0 : 1);
         $bloc
           .find("tbody")
-          .html(
-            ligneTest() + ordonnes().map(ligne).join("") + Array(vides).fill(ligne("")).join(""),
-          );
+          .html(ordonnes().map(ligne).join("") + Array(vides).fill(ligne("")).join(""));
         $bloc.find(".o_convoisTotalMontant").html(total());
         icones();
         majPositions();
@@ -1792,14 +1750,6 @@ class CommerceFzzz {
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
       e.preventDefault();
       preparer(String($(e.currentTarget).closest("tr").data("pseudo")));
-    });
-    $bloc.on("click", ".o_convoisTestMontant", (e) => {
-      e.preventDefault();
-      // attr : data() lirait un pseudo fait de chiffres comme un nombre
-      preparer(
-        String($(e.currentTarget).attr("data-test-pseudo")),
-        parseInt(String($(e.currentTarget).attr("data-montant"))) || 0,
-      );
     });
     $bloc.on("click", ".o_convoisMembreMontant", (e) => {
       e.preventDefault();

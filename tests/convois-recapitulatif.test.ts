@@ -567,57 +567,19 @@ describe("demande d'avance", () => {
   });
 });
 
-describe("convoi de test des joueurs de la ligne « Journal » (demande du mainteneur, 08/12/2026)", () => {
-  const POSITIONS = [
-    { pseudo: "Alpha", x: 12, y: 10 },
-    { pseudo: "HOTEL", x: 20, y: 30 },
-  ];
-  const premiere = () =>
-    lire<{ classe: string; pseudo: string | undefined; texte: string; montant: string }>(`(() => {
-      let $tr = $("#o_convoisMembres tbody tr").first();
-      return { classe: $tr.attr("class") || "", pseudo: $tr.attr("data-pseudo"), texte: $tr.text().replace(/\\s+/g, " ").trim(), montant: $tr.find(".o_convoisTestMontant").attr("data-montant") };
-    })()`);
-
-  test("ligne « Convoi de test : hotel 12 500 » : en tête, orthographe du jeu, trajet connu, clic qui remplit", async () => {
+describe("convoi de test retiré (demande du mainteneur, 09/12/2026)", () => {
+  test("joueur de la ligne « Journal » avec une lecture gardée qui a la ligne « Convoi de test » : aucune ligne de test", async () => {
     await ouvrir({
-      reglages: { journal: ["moi"], convoiTest: ["hotel", "12", "500"] },
-      positions: POSITIONS,
+      reglages: { journal: ["Moi"], convoiTest: ["Hotel", "12500"] },
+      positions: [
+        { pseudo: "Alpha", x: 12, y: 10 },
+        { pseudo: "Hotel", x: 20, y: 30 },
+      ],
     });
-    const l = premiere();
-    expect(l.classe).toBe("o_convoisTest");
-    // pas de data-pseudo : le tutoriel compte les membres suivis par tr[data-pseudo]
-    expect(l.pseudo).toBeUndefined();
-    expect(l.montant).toBe("12500");
-    expect(l.texte).toStartWith(`HOTEL (test) ${nombre(12500)}`);
-    expect(l.texte).not.toContain("?");
-    expect(lire(`$("#o_convoisMembres tbody tr[data-pseudo]").length`)).toBe(3);
-    // total du site : le convoi de test n'y est pas
-    expect(texte(".o_convoisTotalMontant")).toBe(nombre(8200));
-    lire(`window.REMPLIS = [];
-      CommerceFzzz.remplirDestinataire = (p) => REMPLIS.push(["destinataire", p]);
-      CommerceFzzz.remplirMateriaux = (m, t) => REMPLIS.push(["materiaux", m, t]);
-      $(".o_convoisTestMontant").trigger("click")`);
-    const remplis = lire<any[]>(`REMPLIS`);
-    expect(remplis[0]).toEqual(["destinataire", "HOTEL"]);
-    expect(remplis[1].slice(0, 2)).toEqual(["materiaux", 12500]);
-    expect(remplis[1][2]).toBe(lire(`OuafSuivi.trajet("HOTEL")`));
-    expect(remplis[1][2]).toBeGreaterThan(0);
-    // un tri garde la ligne de test en tête
-    lire(`$("th[data-tri='joueur'] .o_triIcone").trigger("click")`);
-    expect(premiere().classe).toBe("o_convoisTest");
-  });
-
-  test("sans montant : 10 000 ; hors de la ligne « Journal », sans la ligne ou vers soi-même : rien", async () => {
-    await ouvrir({ reglages: { journal: ["Moi"], convoiTest: ["Hotel"] }, positions: POSITIONS });
-    expect(premiere().montant).toBe("10000");
-    for (const reglages of [
-      { journal: ["Autre"], convoiTest: ["Hotel", "10000"] },
-      { journal: ["Moi"] },
-      { journal: ["Moi"], convoiTest: ["moi", "10000"] },
-      { journal: ["Moi"], convoiTest: ["10000"] },
-    ]) {
-      await ouvrir({ reglages, positions: POSITIONS });
-      expect(lire(`$("#o_convoisMembres .o_convoisTest").length`)).toBe(0);
-    }
+    expect(
+      lire(`$("#o_convoisMembres .o_convoisTest, #o_convoisMembres .o_convoisTestMontant").length`),
+    ).toBe(0);
+    expect(lire(`$("#o_convoisMembres tbody tr").first().attr("data-pseudo")`)).toBeTruthy();
+    expect(texte("#o_convoisMembres tbody")).not.toContain("(test)");
   });
 });

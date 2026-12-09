@@ -1084,12 +1084,9 @@ class BoiteParametre extends Boite {
         "pseudos des chasseurs : rôle Chasseur et réglage conseillé du lanceur de chasses (Ratio en Auto, pertes acceptées à 40 %) par défaut",
       greniers: "pseudos des greniers : rôle Grenier et réglages des greniers par défaut",
       passeurs: "pseudos des passeurs : rôle Passeur par défaut",
-      journal:
-        "pseudos de ceux qui ont la boîte « Journal » sous « Extension OUAF », le flood fictif de l'alerte des floods (mode test) et, avec la ligne « Convoi de test », le convoi de test du Récapitulatif",
+      journal: "pseudos de ceux qui ont la boîte « Journal » sous « Extension OUAF »",
       convoiEssai:
         "pseudo qui reçoit l'avance d'essai de 1 matériau du tutoriel Grenier, quand le grenier n'a aucun convoi à faire (sans cette ligne, le tutoriel n'en propose pas)",
-      convoiTest:
-        "pseudo et montant, par exemple « Pseudo 10000 » (10 000 sans montant) : pour les joueurs de la ligne « Journal », une ligne « (test) » en tête du Récapitulatif de la page Convois, dont le montant se clique comme ceux du site de suivi, pour essayer le remplissage ; le convoi lancé ensuite est un vrai convoi",
     };
     let serveur = location.hostname.split(".")[0];
     return (

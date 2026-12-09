@@ -9,10 +9,6 @@
 
 // texte (« dans 23 min ») refait chaque minute, sans lecture
 const MS_ALERTE_FLOODS = 60000;
-// essais du mainteneur (20/11/2026) : la ligne « Journal » des réglages de l'alliance
-// voit un flood fictif quand aucun n'arrive ; à retirer une fois les essais finis
-const ALERTE_FLOODS_ESSAI = true;
-const MINUTES_FLOOD_FICTIF = 20;
 let minuterieAlerteFloods = 0;
 
 /**
@@ -108,62 +104,27 @@ class AlerteFloods {
    * @param {Array} floods voir lire
    * @param {any} maintenant moment, heure du serveur
    * @param {Number} heures
-   * @param {Boolean} [fictif] flood d'essai : signalé, sans lien vers un joueur
    * @return {String}
    */
-  static html(floods, maintenant, heures, fictif = false) {
+  static html(floods, maintenant, heures) {
     let liste = AlerteFloods.prochains(floods, maintenant, heures);
     if (!liste.length) return "";
     let delai = heures < 1 ? `${heures * 60} min` : `${numeral(heures).format()} h`,
       titre =
-        (liste.length == 1
+        liste.length == 1
           ? `⚠️ 1 flood arrive sur toi d'ici <span>${delai}</span>`
-          : `⚠️ ${liste.length} floods arrivent sur toi d'ici <span>${delai}</span>`) +
-        (fictif ? " (test : flood fictif)" : ""),
+          : `⚠️ ${liste.length} floods arrivent sur toi d'ici <span>${delai}</span>`,
       lignes = liste.map((e) => {
         let impact = moment(e.date, "YYYY-MM-DD HH:mm"),
-          lanceur = fictif
-            ? Utils.echapper(e.lanceur)
-            : `<a href='Membre.php?Pseudo=${encodeURIComponent(e.lanceur)}'>${Utils.echapper(e.lanceur)}</a>`;
+          lanceur = `<a href='Membre.php?Pseudo=${encodeURIComponent(e.lanceur)}'>${Utils.echapper(e.lanceur)}</a>`;
         return `<div class='o_alerteFloodsLigne'>${lanceur} à ${impact.format("HH[h]mm")} (dans ${AlerteFloods.dans(impact.valueOf() - maintenant.valueOf())}) : ${PartageChasses.libellePrise({ delta: -e.prise, statut: e.statut, lieu: e.lieu || null })}</div>`;
       });
     return `<div class='o_alerteFloodsTitre'>${titre}</div>${lignes.join("")}`;
   }
   /**
-   * Joueur des essais de l'alerte (ligne « Journal » des réglages de l'alliance).
-   *
-   * @static
-   * @method essai
-   * @return {Boolean}
-   */
-  static essai() {
-    return ALERTE_FLOODS_ESSAI && Journal.pourCeJoueur();
-  }
-  /**
-   * Flood fictif des essais, dans MINUTES_FLOOD_FICTIF minutes.
-   *
-   * @static
-   * @method fictif
-   * @param {any} maintenant moment, heure du serveur
-   * @return {Object} événement comme ceux de lire
-   */
-  static fictif(maintenant) {
-    return {
-      type: "flood",
-      date: Utils.minuteRC(moment(maintenant).add(MINUTES_FLOOD_FICTIF, "minutes")).format(
-        "YYYY-MM-DD HH:mm",
-      ),
-      lanceur: "Exemple",
-      cible: monProfil.pseudo,
-      prise: 12345,
-      statut: "ok",
-    };
-  }
-  /**
    * Lit les floods sur moi et place l'alerte sous les boutons « Envoyer » du
    * lanceur de la page, déjà affiché ; refaite chaque minute sans lecture.
-   * Forum illisible : rien (la page reste celle d'aujourd'hui), noté au journal ;
-   * pendant les essais, le flood fictif quand aucun n'arrive.
+   * Forum illisible : rien (la page reste celle d'aujourd'hui), noté au journal.
    *
    * @static
    * @method installer
@@ -187,10 +148,7 @@ class AlerteFloods {
       })
       .then((floods) => {
         let maj = () => {
-          let maintenant = Horloge.serveur(),
-            html = AlerteFloods.html(floods, maintenant, heures);
-          if (!html && AlerteFloods.essai())
-            html = AlerteFloods.html([AlerteFloods.fictif(maintenant)], maintenant, heures, true);
+          let html = AlerteFloods.html(floods, Horloge.serveur(), heures);
           let $alerte = $("#o_alerteFloods");
           if (!$alerte.length) {
             if (!html) return;

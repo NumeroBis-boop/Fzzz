@@ -68,7 +68,6 @@ describe("lecture du premier message", () => {
       passeurs: ["Echo"],
       journal: ["Alpha"],
       convoiEssai: [],
-      convoiTest: [],
       lignes: [
         "siteConvois",
         "feuilleRc",
@@ -121,7 +120,6 @@ describe("lecture du premier message", () => {
       passeurs: [],
       journal: ["Alpha"],
       convoiEssai: [],
-      convoiTest: [],
       lignes: [
         "siteConvois",
         "feuilleRc",
@@ -565,15 +563,15 @@ describe("journal : joueurs de la ligne « Journal »", () => {
   });
 });
 
-describe("convoi de test des joueurs de la ligne « Journal » (demande du mainteneur, 08/12/2026)", () => {
+describe("ligne « Convoi de test » retirée (demande du mainteneur, 09/12/2026)", () => {
   beforeEach(() => lire(`PartageChasses._html = (d) => d`));
 
-  test("ligne lue comme une liste : pseudo, puis les chiffres du montant", () => {
+  test("ignorée comme toute ligne inconnue", () => {
     const r = reglages(
       `<div class="messageForum">Journal : Alpha<br/>Convoi de test : Hotel 10 000</div>`,
     );
-    expect(r.convoiTest).toEqual(["Hotel", "10", "000"]);
-    expect(r.lignes).toEqual(["journal", "convoiTest"]);
-    expect(reglages(`<div class="messageForum">Journal : Alpha</div>`).convoiTest).toEqual([]);
+    expect(r.journal).toEqual(["Alpha"]);
+    expect(r).not.toHaveProperty("convoiTest");
+    expect(r.lignes).toEqual(["journal"]);
   });
 });

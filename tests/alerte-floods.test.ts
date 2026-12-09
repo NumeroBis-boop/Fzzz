@@ -168,28 +168,22 @@ describe("floods sur moi d'ici le délai : sous les boutons d'envoi", () => {
   });
 });
 
-describe("essais du mainteneur (ligne « Journal » des réglages)", () => {
-  test("sans flood dans le délai : un flood fictif, signalé, sans lien vers un joueur", async () => {
+describe("joueurs de la ligne « Journal » des réglages", () => {
+  // le flood fictif des essais du mainteneur (1.146.0 à 1.173.3) est retiré
+  test("sans flood dans le délai : rien, comme pour les autres joueurs", async () => {
     lire(`ESSAI = true`);
+    const avant = lire<string>(`document.body.innerHTML`);
     await installer([flood(700, "11:30", "Autre", "Moi", 30000)]);
-    expect(alerte()).toBe(
-      "⚠️ 1 flood arrive sur toi d'ici 1 h (test : flood fictif) Exemple à 10h20 (dans 20 min) : −12 345 cm²",
-    );
-    expect(lire(`$("#o_alerteFloods a").length`)).toBe(0);
+    expect(lire<string>(`document.body.innerHTML`)).toBe(avant);
   });
 
-  test("un vrai flood dans le délai : lui seul, sans flood fictif", async () => {
+  test("un vrai flood dans le délai : son lanceur, avec le lien vers sa page", async () => {
     lire(`ESSAI = true`);
     await installer([flood(700, "10:25", "Autre", "Moi", 30000)]);
     expect(alerte()).toBe(
       "⚠️ 1 flood arrive sur toi d'ici 1 h Autre à 10h25 (dans 25 min) : −20 600 cm² (20 %)",
     );
-  });
-
-  test("un autre joueur : pas de flood fictif, la page ne change pas", async () => {
-    const avant = lire<string>(`document.body.innerHTML`);
-    await installer([]);
-    expect(lire<string>(`document.body.innerHTML`)).toBe(avant);
+    expect(lire(`$("#o_alerteFloods a[href='Membre.php?Pseudo=Autre']").length`)).toBe(1);
   });
 });
 

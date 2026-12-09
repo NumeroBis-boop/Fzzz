@@ -22,7 +22,7 @@ const LECTURES_PC: Record<string, number> = {
   "class/Requetes.js": 2, // cadence des requêtes
   "class/Utils.js": 12, // identifiant, comptes à rebours, défilement de la page
   "page/Alliance.js": 3, // âge de la carte, nom du fichier exporté
-  "page/CommerceFzzz.js": 1, // ouverture de la page (timeOrigin, convertie par Horloge.serveurA)
+  "page/CommerceFzzz.js": 1, // début du chargement de la page (converti par Horloge.serveurA)
   "page/MessagerieFzzz.js": 5, // durée estimée de lecture des rapports
   "page/PartageChasses.js": 6, // anti-cache des requêtes du forum, cache d'une minute, floods partagés
   "page/Ressource.js": 1, // délai de partage après l'envoi des chasses, relu (posé dans LanceurChasse.js)

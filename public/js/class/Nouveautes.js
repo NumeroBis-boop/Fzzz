@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.173.6",
+    notes: [
+      "Convoi avant la récolte : sur certains téléphones, depuis la 1.173.3, les ouvrières d'un convoi sur le point de rentrer n'étaient plus comptées. C'est corrigé.",
+    ],
+  },
+  {
     version: "1.173.5",
     notes: [
       "Retard des heures partagées dans le forum (Préférences → Général) : 30 min au plus au lieu de 59, réglé dans un champ au lieu d'un curseur ; 0 reste la valeur par défaut, un réglage plus haut est ramené à 30.",

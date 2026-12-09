@@ -38,6 +38,12 @@ const RECOLTE_MARGE_ENVOI = 2000;
 const SANS_AFFECTATION_RECOLTE =
   "Sans l'affectation automatique des ouvrières (Compte+ réglé sur Nourriture ou Matériaux, page Ressources), celles qui reviennent de convoi ne sont pas remises sur ton TdC d'elles-mêmes : remplissage habituel.";
 const RECOLTES_EXAMINEES_MAX = 48 * 14;
+// début du chargement de la page sur l'horloge du PC, pris au chargement du
+// script : performance.timeOrigin peut être trop tôt, de la durée cumulée des
+// veilles du téléphone probablement (KWHWWYMWN, Firefox Android, 09/12/2026 :
+// 70 min, un convoi rentrant 3 min plus tard compté comme déjà revenu), et
+// performance.now() peut ne pas compter une veille survenue après
+const DEBUT_PAGE_PC = Date.now() - performance.now();
 // pages Ressources et Armée relues au plus une fois par minute (clics successifs) ;
 // l'encart Compte+ de la page n'est cru que pendant cette minute après son ouverture
 const RECOLTE_VALIDITE_LECTURE = 60000;
@@ -1364,19 +1370,14 @@ class CommerceFzzz {
   /**
    * Heure du serveur au début du chargement de la page, un peu avant que le jeu
    * écrive ses comptes à rebours : une arrivée calculée d'après elle n'est
-   * jamais plus tard que la vraie. Prise sur l'horloge du PC (timeOrigin),
-   * ramenée à celle du jeu : performance.now() peut ne pas compter la veille
-   * du téléphone.
+   * jamais plus tard que la vraie (DEBUT_PAGE_PC ramené à l'heure du jeu).
    *
    * @static
    * @method ouverture
    * @return {Number} ms
    */
   static ouverture() {
-    let origine = performance.timeOrigin;
-    return typeof origine == "number"
-      ? Horloge.serveurA(origine).valueOf()
-      : Horloge.maintenant() - performance.now();
+    return Horloge.serveurA(DEBUT_PAGE_PC).valueOf();
   }
   /**
    * Page Ressources lue au clic : prochaine récolte (prise au plus tôt, depuis

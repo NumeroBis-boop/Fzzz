@@ -7,26 +7,27 @@ import { creerPage } from "./harnais";
 // moins une minute avant la récolte, E le TdC, F le terrain de mes chasses et de
 // mes floods arrivés avant la récolte ; ni les floods reçus ni les pontes.
 // Joueurs et montants inventés.
+const FICHIERS = [
+  "js/lib/globalize_0.1.1.js",
+  "js/lib/globalize-locale-fr.js",
+  "js/lib/moment-duration-format.js",
+  "js/lib/jquery-ui_1.12.1.js",
+  "js/class/Utils.js",
+  "js/class/Parametre.js",
+  "js/class/Joueur.js",
+  "js/class/Armee.js",
+  "js/class/Combat.js",
+  "js/class/SimulationChasse.js",
+  "js/class/TroupesDehors.js",
+  "js/class/AttaqueLancee.js",
+  "js/class/ExportRapports.js",
+  "js/page/PartageChasses.js",
+  "js/page/Ressource.js",
+  "js/page/CommerceFzzz.js",
+  "js/content.js",
+];
 const page = creerPage(
-  [
-    "js/lib/globalize_0.1.1.js",
-    "js/lib/globalize-locale-fr.js",
-    "js/lib/moment-duration-format.js",
-    "js/lib/jquery-ui_1.12.1.js",
-    "js/class/Utils.js",
-    "js/class/Parametre.js",
-    "js/class/Joueur.js",
-    "js/class/Armee.js",
-    "js/class/Combat.js",
-    "js/class/SimulationChasse.js",
-    "js/class/TroupesDehors.js",
-    "js/class/AttaqueLancee.js",
-    "js/class/ExportRapports.js",
-    "js/page/PartageChasses.js",
-    "js/page/Ressource.js",
-    "js/page/CommerceFzzz.js",
-    "js/content.js",
-  ],
+  FICHIERS,
   `var chrome = { runtime: { getManifest: () => ({ version: "0" }), getURL: (p) => p } };
    var NOW = moment("2026-11-14T14:00:00").valueOf();
    var Horloge = { serveur: () => moment(NOW), maintenant: () => NOW, serveurA: () => moment(NOW) };
@@ -275,23 +276,39 @@ describe("retour des convois lu sur la page Convois", () => {
     ).toEqual([]);
   });
 
-  test("ouverture de la page : heure du PC au chargement (timeOrigin) ramenée à celle du jeu, veille comprise", () => {
-    const ouverture = (origine: string, maintenantPage: number) =>
-      lire<number>(`(() => {
-        const s = Horloge.serveurA, n = performance.now,
-          d = Object.getOwnPropertyDescriptor(performance, "timeOrigin");
-        Horloge.serveurA = (l) => moment(l + 1000);
-        performance.now = () => ${maintenantPage};
-        Object.defineProperty(performance, "timeOrigin", { value: ${origine}, configurable: true });
-        try { return CommerceFzzz.ouverture(); } finally {
-          Horloge.serveurA = s; performance.now = n;
-          if (d) Object.defineProperty(performance, "timeOrigin", d); else delete performance.timeOrigin;
-        }
-      })()`);
-    // performance.now() resté à 2 s (téléphone en veille) : sans effet
-    expect(ouverture("5000", 2000)).toBe(6000);
-    // navigateur sans timeOrigin : l'heure du jeu moins performance.now()
-    expect(ouverture("undefined", 2000)).toBe(lire<number>(`NOW - 2000`));
+  test("ouverture de la page : prise au chargement du script, timeOrigin ignoré (KWHWWYMWN, Firefox Android, 09/12/2026)", () => {
+    // horloge du PC 1 s derrière celle du jeu ; page demandée à 13h59:50 (jeu),
+    // script chargé 3 s plus tard ; timeOrigin 4 172 s trop tôt, comme sur son
+    // téléphone ; clic à 14h00 (NOW), 10 s après l'ouverture
+    const chargee = creerPage(
+      FICHIERS,
+      `var chrome = { runtime: { getManifest: () => ({ version: "0" }), getURL: (p) => p } };
+       var NOW = moment("2026-11-14T14:00:00").valueOf();
+       var Horloge = { serveur: () => moment(NOW), maintenant: () => NOW, serveurA: (l) => moment(l + 1000) };
+       var DATE_NOW = Date.now, PERF_NOW = performance.now;
+       Date.now = () => NOW - 10000 - 1000 + 3000;
+       performance.now = () => 3000;
+       Object.defineProperty(performance, "timeOrigin", { value: NOW - 10000 - 1000 - 4172000, configurable: true });
+       document.body.innerHTML = "<div class='boite_connexion_titre'>Connexion</div>";`,
+    );
+    const lireP = <T = any>(e: string) => chargee.lire<T>(e);
+    lireP(`Date.now = DATE_NOW; performance.now = PERF_NOW;`);
+    const now = lireP<number>(`NOW`);
+    expect(lireP<number>(`CommerceFzzz.ouverture()`)).toBe(now - 10000);
+    // « dans 2m 37s » écrit à l'ouverture : rentre à 14h02:27, avant la récolte
+    // de 14h30 ; compté d'après timeOrigin, il était rentré depuis 69 min
+    lireP(`document.body.innerHTML = '<div id="menuComptePlus"><a class="boutonStatJoueur">Stat</a></div>'
+      + '<table><tr id="ligne_attaque"><td><a href="Armee.php"><strong>1</strong> attaque</a></td><td><script type="text/x-jeu">resteTemps(7200,"temps_attaque");</script></td></tr></table>'
+      + '<div id="centre"><h3>Convois en cours:</h3>'
+      + '<strong>- Vous allez livrer 0 <img alt="nourritures"/> et 300 000 <img alt="materiaux"/> à  <a href="Membre.php?Pseudo=Delta">Delta</a> dans 2m 37s  </strong> - <small><em>Retour le 14 nov. à 14h02</em></small><br /></div>';`);
+    expect(lireP(`CommerceFzzz.retoursConvois(NOW, 20)`)).toEqual([
+      { retour: now - 10000 + 157000, ouvrieres: 15000 },
+    ]);
+    // encart Compte+ cru : la page est ouverte depuis 10 s, pas 70 min
+    expect(lireP(`CommerceFzzz.encartAttaques()`)).toEqual({
+      nombre: 1,
+      premiere: now - 10000 + 7200000,
+    });
   });
 
   test("lignes en deux colonnes : toujours lues", () => {

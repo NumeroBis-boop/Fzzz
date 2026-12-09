@@ -1183,12 +1183,6 @@ form > .o_titreParam:first-child {
   flex: 1 1 120px;
   margin: 0 10px;
 }
-/* retards des heures partagées : le curseur reste à droite du champ sur un téléphone */
-#decalageChassesGroupe .o_sliderParam,
-#decalageFloodsGroupe .o_sliderParam {
-  flex-basis: 40px;
-  margin: 0 6px;
-}
 .o_grilleParam {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));

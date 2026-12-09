@@ -33,6 +33,9 @@ const CLE_PARTAGE_CHASSES_APRES = "fzzz_partageChassesApres";
 // Le délai est tiré une fois par chasse ou flood et gardé ici ; tiré à chaque
 // écriture, les versions successives de la réponse laisseraient retrouver l'heure.
 const CLE_DECALAGES = "fzzz_decalagesPartage";
+// fenêtre où une ligne d'heure réelle inconnue est reconnue : un autre appareil
+// ou une version jusqu'à la 1.173.4 a pu la retarder de 59 min ; le réglage du
+// joueur est au plus DECALAGE_REGLABLE_MAX (Utils.js)
 const DECALAGE_MAX = 59;
 const PARAMETRE_DECALAGE = { Chasses: "decalageChasses", Floods: "decalageFloods" };
 // lectures et écritures de mes partages d'une page, l'une après l'autre :
@@ -986,7 +989,7 @@ class PartageChasses {
   }
   /**
    * Retard maximal (minutes) que le joueur a choisi pour les heures publiées
-   * de ce type, de 0 à DECALAGE_MAX.
+   * de ce type, de 0 à DECALAGE_REGLABLE_MAX.
    *
    * @static
    * @method decalageMax
@@ -999,7 +1002,7 @@ class PartageChasses {
           ? monProfil.parametre[PARAMETRE_DECALAGE[type]]
           : null,
       n = parseInt(p ? p.valeur : 0);
-    return isNaN(n) ? 0 : Math.min(DECALAGE_MAX, Math.max(0, n));
+    return isNaN(n) ? 0 : Math.min(DECALAGE_REGLABLE_MAX, Math.max(0, n));
   }
   /**
    * @static

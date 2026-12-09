@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.173.5",
+    notes: [
+      "Retard des heures partagées dans le forum (Préférences → Général) : 30 min au plus au lieu de 59, réglé dans un champ au lieu d'un curseur ; 0 reste la valeur par défaut, un réglage plus haut est ramené à 30.",
+    ],
+  },
+  {
     version: "1.173.4",
     notes: [
       "Retrait des deux modes de test réservés aux joueurs de la ligne « Journal » : la ligne « (test) » du Récapitulatif des convois et le flood fictif de l'alerte des floods.",

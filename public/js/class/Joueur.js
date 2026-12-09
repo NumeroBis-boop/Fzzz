@@ -45,7 +45,7 @@ const ROLE_PASSEUR = 1;
 // retard au hasard de l'heure de mes chasses et floods partagés
 // (PartageChasses.decaler) : 0 pour tout le monde (règle du mainteneur,
 // 21/11/2026) ; les chasses y sont remises tant que le joueur n'a pas réglé
-// leur curseur, tous les réglages étant enregistrés ensemble (5 min gardé
+// leur champ, tous les réglages étant enregistrés ensemble (5 min gardé
 // depuis la 1.149.0 sans avoir été choisi)
 const DECALAGE_DEFAUT = 0;
 const CLE_DECALAGE_CHASSES_CHOISI = "fzzz_decalageChassesChoisi";
@@ -389,20 +389,21 @@ class Joueur {
       ALERTE_FLOODS_HEURES.map((h) => (h < 1 ? `${h * 60} min` : `${h} h`)),
     );
     // heures de mes chasses et floods publiées dans le forum, retardées au
-    // hasard de 0 à ce maximum (PartageChasses.decaler, DECALAGE_MAX = 59)
+    // hasard de 0 à ce maximum (PartageChasses.decaler) ; un champ sans curseur
+    // (règle du mainteneur, 09/12/2026)
     this._parametre["decalageChasses"] = new Parametre(
       "decalageChasses",
       "Retard de l'heure de mes chasses partagées, au plus",
-      "slider",
+      "number",
       DECALAGE_DEFAUT,
-      { min: 0, max: 59, step: 1, unite: " min" },
+      { max: DECALAGE_REGLABLE_MAX, unite: " min" },
     );
     this._parametre["decalageFloods"] = new Parametre(
       "decalageFloods",
       "Retard de l'heure de mes floods partagés, au plus",
-      "slider",
+      "number",
       DECALAGE_DEFAUT,
-      { min: 0, max: 59, step: 1, unite: " min" },
+      { max: DECALAGE_REGLABLE_MAX, unite: " min" },
     );
     return this;
   }
@@ -805,11 +806,17 @@ class Joueur {
     } catch (e) {
       /* stockage indisponible : rien n'est enregistré non plus */
     }
+    // un retard choisi au-delà du maximum (59 min jusqu'à la 1.173.4) y est ramené
+    for (let cle of ["decalageChasses", "decalageFloods"])
+      this._parametre[cle].valeur = Parametre.borner(
+        this._parametre[cle].valeur,
+        DECALAGE_REGLABLE_MAX,
+      );
     return this;
   }
   /**
-   * Retard des chasses réglé par le joueur dans les Préférences : il n'est
-   * plus remis à la valeur par défaut (getParametre).
+   * Retard des chasses réglé par le joueur dans son champ des Préférences : il
+   * n'est plus remis à la valeur par défaut (getParametre).
    *
    * @static
    * @method suivreChoixDecalage

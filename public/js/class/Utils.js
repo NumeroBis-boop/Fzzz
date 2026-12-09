@@ -268,6 +268,10 @@ const MARQUES_SANS_RECEPTION = [
   "convoisSansReceptionColonne",
 ];
 
+// retard au hasard des heures partagées dans le forum : réglage du joueur au
+// plus (règle du mainteneur, 09/12/2026 ; 59 min avant), lu par Joueur et
+// PartageChasses
+const DECALAGE_REGLABLE_MAX = 30;
 // Fzzz : seuils (s) du paramètre « alertePonte », dans l'ordre de ses choix
 const SEUILS_ALERTE_PONTE = [0, 900, 1800, 3600, 7200, 14400, 28800, 43200, 57600, 86400];
 // affichages réglables dans les Préférences (liste du mainteneur, 14/11/2026),

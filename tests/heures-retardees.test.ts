@@ -4,8 +4,8 @@ import { FORUM_SIMULE } from "./forum-simule";
 
 /**
  * Heures de mes chasses et floods publiées dans le forum, retardées d'un délai
- * tiré au hasard de 0 au réglage (Préférences → Général ; chasses 5 min et
- * floods 0 min par défaut, 59 au plus) : une fuite du forum ne donne pas
+ * tiré au hasard de 0 au réglage (Préférences → Général ; 0 par défaut, 30 au
+ * plus, 59 jusqu'à la 1.173.4) : une fuite du forum ne donne pas
  * l'heure exacte où l'armée est dehors (demande du mainteneur, 21/11/2026).
  * Le délai est tiré une fois par chasse (heure réelle) ou flood (numéro
  * d'attaque) et gardé : tiré à chaque écriture, les versions successives de la
@@ -113,11 +113,14 @@ describe("retard tiré une fois par chasse ou flood", () => {
     expect(decaler("Floods", [flood("2026-11-21 13:00", 12)])[0].date).toBe("2026-11-21 13:10");
   });
 
-  test("59 min au plus, 0 : heure exacte", () => {
-    preparer([], [], { chasses: 80, floods: 0 });
-    tirage(0.999);
-    expect(lire(`PartageChasses.decalageMax("Chasses")`)).toBe(59);
-    expect(decaler("Chasses", [chasse("2026-11-21 13:00")])[0].date).toBe("2026-11-21 13:59");
+  test("30 min au plus (un réglage de 59 d'avant la 1.173.5 compris), 0 : heure exacte", () => {
+    for (const reglage of [80, 59, 31]) {
+      preparer([], [], { chasses: reglage, floods: reglage });
+      tirage(0.999);
+      expect(lire(`PartageChasses.decalageMax("Chasses")`)).toBe(30);
+      expect(lire(`PartageChasses.decalageMax("Floods")`)).toBe(30);
+      expect(decaler("Chasses", [chasse("2026-11-21 13:00")])[0].date).toBe("2026-11-21 13:30");
+    }
     preparer([], [], { chasses: 0, floods: 0 });
     tirage(0.999);
     expect(decaler("Chasses", [chasse("2026-11-21 13:00")])[0].date).toBe("2026-11-21 13:00");
@@ -301,6 +304,12 @@ describe("chasse retardée sur un autre appareil au-delà de mon réglage", () =
 
   test("autre TdC chassé : une autre chasse, pas reconnue", () => {
     expect(recaler([{ date: "2026-11-21 21:55", terrain: 50000 }], [g]).lignes).toEqual([]);
+  });
+
+  test("jusqu'à 59 min après son groupe (retard d'une version jusqu'à la 1.173.4) : reconnue", () => {
+    expect(recaler([{ date: "2026-11-21 22:40", terrain: 74816 }], [g]).lignes).toEqual([
+      { date: "2026-11-21 22:40", terrain: 74816, reel: "2026-11-21 21:44" },
+    ]);
   });
 
   test("plus de 59 min après son groupe : pas reconnue", () => {

@@ -101,6 +101,19 @@ class Parametre {
     return this;
   }
   /**
+   * Nombre entier de 0 à `max` ; 0 pour une valeur illisible.
+   *
+   * @static
+   * @method borner
+   * @param {any} valeur
+   * @param {Number} max
+   * @return {Number}
+   */
+  static borner(valeur, max) {
+    let n = Math.round(Number(valeur));
+    return isNaN(n) ? 0 : Math.min(max, Math.max(0, n));
+  }
+  /**
    * Valeur d'un réglage de type « ordre » remise d'aplomb : les éléments de
    * `possibles` seulement, sans doublon, les oubliés ajoutés à la fin dans
    * l'ordre de `possibles`.
@@ -139,7 +152,8 @@ class Parametre {
         champ = `<input id="${this._id}" type="text" value="${this._valeur}" size="7"/><input id="${this._id}Picker" class="o_inputColor" type="color" value="${this._valeur}"/>`;
         break;
       case "number":
-        champ = `<input id="${this._id}" value="${this._valeur}" size="7"/>`;
+        // valeurPossible facultatif : { max, unite }, champ borné de 0 à max
+        champ = `<input id="${this._id}" value="${this._valeur}" size="7"/>${this._valeurPossible.unite || ""}`;
         break;
       case "input":
         champ = `<input id="${this._id}" type="text" value="${this._valeur}"/>`;
@@ -185,16 +199,25 @@ class Parametre {
           this.sauvegarde();
         });
         break;
-      case "number":
+      case "number": {
+        let max = this._valeurPossible.max,
+          borne = typeof max == "number";
         $("#" + this._id).spinner({
           min: 0,
+          ...(borne ? { max: max } : {}),
           classes: { "ui-spinner": "o_number ui-corner-all" },
         });
         $("#" + this._id).on("spinchange spinstop", (e) => {
-          this._valeur = $(e.currentTarget).spinner("value") ?? 0;
+          let champ = $(e.currentTarget),
+            v = champ.spinner("value") ?? 0;
+          // une saisie hors bornes est réécrite : le « change » qui suit l'enregistre
+          if (borne && v !== Parametre.borner(v, max))
+            return void champ.spinner("value", Parametre.borner(v, max));
+          this._valeur = v;
           this.sauvegarde();
         });
         break;
+      }
       case "color":
         $("#" + this._id).on("input", (e) => {
           this._valeur = e.currentTarget.value.padEnd(7, "0");

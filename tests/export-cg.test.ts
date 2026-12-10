@@ -183,14 +183,15 @@ describe("envoi au fichier « Suivi CG »", () => {
     expect(r.corps.cg.jeton).toBe(JETON);
   });
 
-  test("un export qui chevauche le précédent", async () => {
+  test("un export qui chevauche le précédent : le plus récent en haut", async () => {
     await envoyer([B, C]);
     expect(await envoyer([A, B, D])).toEqual({ ajoutees: 2, doublons: 1 });
+    // B et C de la même seconde : C, écrit après, au-dessus
     expect(fichier.onglets.CG.grille.slice(1).map((l: unknown[]) => l[1])).toEqual([
-      A.texte,
-      B.texte,
-      C.texte,
       D.texte,
+      C.texte,
+      B.texte,
+      A.texte,
     ]);
   });
 
@@ -321,7 +322,7 @@ describe("bouton « Exporter le CG »", () => {
     await lire(`ExportCG.exporter(document.getElementById("o_exportCg"))`);
     expect(lire(`REQUETES.length`)).toBe(1);
     expect(fichier.onglets.CG.grille.slice(1).map((l: unknown[]) => l[1])).toEqual(
-      ATTENDUS.map((m) => m.texte),
+      ATTENDUS.map((m) => m.texte).reverse(),
     );
     expect(lire(`TOASTS[0].text`)).toBe(
       "CG exporté : 7 message(s) ajouté(s), 0 doublon(s) ignoré(s). 1 message(s) illisible(s) non envoyé(s).",

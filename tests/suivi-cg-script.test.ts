@@ -3,9 +3,9 @@ import { classeurSimule, feuille } from "./sheet-simule";
 
 /**
  * Script du Google Sheet « Suivi CG » (google-sheet/suivi-cg.gs), sur un
- * fichier simulé : jeton, dédoublonnage (même seconde et même texte), tri,
- * onglet et titres créés au besoin, verrou, import de l'historique.
- * Messages inventés.
+ * fichier simulé : jeton, dédoublonnage (même seconde et même texte), onglet
+ * rangé du plus récent au plus ancien, onglet et titres créés au besoin,
+ * verrou, import de l'historique. Messages inventés.
  */
 const JETON = "jeton-de-test";
 const fichier = (onglets: Record<string, any> = {}, fuseau = "Europe/Paris", jeton = JETON) =>
@@ -16,6 +16,24 @@ const envoi = (messages: { date: string; texte: string }[], jeton = JETON) => ({
 // lignes de « CG », dates relues à l'heure du fichier
 const lignes = (f: ReturnType<typeof fichier>, fuseau = "Europe/Paris") =>
   f.onglets.CG.grille.slice(1).map((l: unknown[]) => [f.script.texteDate(l[0], fuseau), l[1]]);
+// heure de Paris en décembre (UTC+1), comme une case date lue par getValues
+const paris = (t: string) => {
+  const [a, m, j, h, mi, s] = t.split(/[- :]/).map(Number);
+  return new Date(Date.UTC(a!, m! - 1, j!, h! - 1, mi!, s!));
+};
+// appels de Range.sort sur l'onglet « CG »
+const compterTris = (f: ReturnType<typeof fichier>) => {
+  const cg = f.onglets.CG,
+    plage = cg.getRange,
+    tris = { n: 0 };
+  cg.getRange = (...a: number[]) => {
+    const p = plage(...a),
+      trier = p.sort;
+    p.sort = (o: unknown) => (tris.n++, trier(o));
+    return p;
+  };
+  return tris;
+};
 
 const M1 = { date: "2026-12-09 22:14:03", texte: "Alpha(ABC) : bonsoir" };
 const M2 = { date: "2026-12-09 22:15:40", texte: "Beta : salut 😀" };
@@ -66,16 +84,16 @@ describe("script du Suivi CG", () => {
     expect(f.onglets.CG).toBeUndefined();
   });
 
-  test("premier envoi : onglet et titres créés, vraies dates, tri par date croissante", () => {
+  test("premier envoi : onglet et titres créés, vraies dates, le plus récent en haut", () => {
     const f = fichier({ "Feuille 1": feuille("Feuille 1") });
     const r = f.doPost(envoi([M3, M1, M2]));
     expect(r).toMatchObject({ ok: true, ajoutees: 3, doublons: 0, total: 3 });
     expect(f.onglets.CG.grille[0]).toEqual(["Date et heure", "Texte"]);
     expect(f.onglets.CG.grille.slice(1).every((l: unknown[]) => l[0] instanceof Date)).toBe(true);
     expect(lignes(f)).toEqual([
-      [M1.date, M1.texte],
-      [M2.date, M2.texte],
       [M3.date, M3.texte],
+      [M2.date, M2.texte],
+      [M1.date, M1.texte],
     ]);
     expect(f.onglets.CG.formats["2,1"]).toBe("dd/MM/yyyy HH:mm:ss");
     expect(f.verrous).toMatchObject({ pris: 1, rendus: 1 });
@@ -100,11 +118,12 @@ describe("script du Suivi CG", () => {
     expect(lignes(f)).toHaveLength(3);
   });
 
-  test("deux messages différents à la même seconde restent distincts", () => {
+  test("deux messages différents à la même seconde restent distincts, le dernier écrit au-dessus", () => {
     const f = fichier();
+    // l'extension envoie du plus ancien au plus récent : M4 a été écrit après M3
     expect(f.doPost(envoi([M3, M4]))).toMatchObject({ ajoutees: 2, doublons: 0 });
     expect(f.doPost(envoi([M4]))).toMatchObject({ ajoutees: 0, doublons: 1 });
-    expect(lignes(f).map((l: unknown[]) => l[1])).toEqual([M3.texte, M4.texte]);
+    expect(lignes(f).map((l: unknown[]) => l[1])).toEqual([M4.texte, M3.texte]);
   });
 
   test("le même texte à deux secondes différentes fait deux messages", () => {
@@ -128,13 +147,15 @@ describe("script du Suivi CG", () => {
     f.doPost(envoi([M2, M3]));
     // page suivante du CG : plus ancienne, et une partie déjà exportée
     expect(f.doPost(envoi([M1, M2, M4, M5]))).toMatchObject({ ajoutees: 3, doublons: 1, total: 5 });
-    expect(lignes(f).map((l: unknown[]) => l[0])).toEqual([
-      M1.date,
-      M2.date,
-      M3.date,
-      M4.date,
-      M5.date,
+    // à la seconde de M3, le nouveau M4 passe au-dessus
+    expect(lignes(f)).toEqual([
+      [M5.date, M5.texte],
+      [M4.date, M4.texte],
+      [M3.date, M3.texte],
+      [M2.date, M2.texte],
+      [M1.date, M1.texte],
     ]);
+    expect(f.onglets.CG.getLastColumn()).toBe(2);
   });
 
   test("espaces de bord et espaces multiples ne font pas un nouveau message", () => {
@@ -161,8 +182,8 @@ describe("script du Suivi CG", () => {
     expect(f.doPost(envoi([M1, M2]))).toMatchObject({ ajoutees: 1, doublons: 1, total: 2 });
     expect(f.onglets.CG.grille[0]).toEqual(["Date et heure", "Texte"]);
     expect(lignes(f)).toEqual([
-      [M1.date, M1.texte],
       [M2.date, M2.texte],
+      [M1.date, M1.texte],
     ]);
   });
 
@@ -177,6 +198,94 @@ describe("script du Suivi CG", () => {
     f.doPost(envoi([M1]));
     expect(lignes(f, "America/New_York")).toEqual([[M1.date, M1.texte]]);
     expect(f.doPost(envoi([M1]))).toMatchObject({ ajoutees: 0, doublons: 1 });
+  });
+
+  test("export plus récent que la ligne 2 : lignes insérées en haut, sans tri", () => {
+    const f = fichier();
+    f.doPost(envoi([M1, M2]));
+    const cg = f.onglets.CG;
+    // une note tapée à la main en colonne C suit sa ligne
+    cg.grille[2][2] = "note sur M1";
+    const tris = compterTris(f);
+    expect(f.doPost(envoi([M2, M3, M4, M5]))).toMatchObject({ ajoutees: 3, doublons: 1, total: 5 });
+    expect(tris.n).toBe(0);
+    expect(lignes(f).map((l: unknown[]) => l[1])).toEqual([
+      M5.texte,
+      M4.texte,
+      M3.texte,
+      M2.texte,
+      M1.texte,
+    ]);
+    expect(cg.grille[5][2]).toBe("note sur M1");
+    // le format de date suit les lignes descendues et couvre les nouvelles
+    expect(cg.formats["2,1"]).toBe("dd/MM/yyyy HH:mm:ss");
+    expect(cg.formats["5,1"]).toBe("dd/MM/yyyy HH:mm:ss");
+  });
+
+  test("onglet rangé en ordre croissant (version précédente du script) : retourné, même seconde comprise", () => {
+    const f = fichier({
+      CG: feuille("CG", [
+        ["Date et heure", "Texte"],
+        [paris("2026-12-10 09:00:00"), "Alpha : premier", "note A"],
+        [paris("2026-12-10 10:00:00"), "Beta : écrit avant Gamma"],
+        [paris("2026-12-10 10:00:00"), "Gamma : écrit après Beta"],
+        [paris("2026-12-10 11:00:00"), "Delta : dernier", "note D"],
+      ]),
+    });
+    const tris = compterTris(f);
+    expect(
+      f.doPost(envoi([{ date: "2026-12-10 12:00:00", texte: "Epsilon : nouveau" }])),
+    ).toMatchObject({ ajoutees: 1, total: 5 });
+    expect(tris.n).toBe(1);
+    expect(lignes(f)).toEqual([
+      ["2026-12-10 12:00:00", "Epsilon : nouveau"],
+      ["2026-12-10 11:00:00", "Delta : dernier"],
+      ["2026-12-10 10:00:00", "Gamma : écrit après Beta"],
+      ["2026-12-10 10:00:00", "Beta : écrit avant Gamma"],
+      ["2026-12-10 09:00:00", "Alpha : premier"],
+    ]);
+    // notes suivies, colonne de rang vidée
+    expect(f.onglets.CG.grille.map((l: unknown[]) => l[2] ?? "")).toEqual([
+      "",
+      "",
+      "note D",
+      "",
+      "",
+      "note A",
+    ]);
+    expect(f.onglets.CG.getLastColumn()).toBe(3);
+    // rangé : l'export suivant passe en haut sans tri, sans doublon
+    expect(
+      f.doPost(envoi([{ date: "2026-12-10 12:00:00", texte: "Epsilon : nouveau" }])),
+    ).toMatchObject({ ajoutees: 0, doublons: 1 });
+    f.doPost(envoi([{ date: "2026-12-10 12:05:00", texte: "Zeta : encore" }]));
+    expect(tris.n).toBe(1);
+    expect(lignes(f)[0][1]).toBe("Zeta : encore");
+  });
+
+  test("onglet trié à la main dans un autre ordre : rangé, ordre de l'onglet gardé à date égale, date illisible en bas", () => {
+    const f = fichier({
+      CG: feuille("CG", [
+        ["Date et heure", "Texte"],
+        [paris("2026-12-10 10:00:00"), "Beta : un"],
+        ["pas une date", "Illisible : gardé"],
+        [paris("2026-12-10 11:00:00"), "Gamma : trois"],
+        [paris("2026-12-10 09:00:00"), "Alpha : zéro"],
+        [paris("2026-12-10 10:00:00"), "Beta : deux"],
+      ]),
+    });
+    expect(
+      f.doPost(envoi([{ date: "2026-12-10 08:00:00", texte: "Omega : plus ancien" }])),
+    ).toMatchObject({ ajoutees: 1, total: 6 });
+    expect(lignes(f).map((l: unknown[]) => l[1])).toEqual([
+      "Gamma : trois",
+      "Beta : un",
+      "Beta : deux",
+      "Alpha : zéro",
+      "Omega : plus ancien",
+      "Illisible : gardé",
+    ]);
+    expect(f.onglets.CG.grille[6][0]).toBe("pas une date");
   });
 
   test("verrou gardé par un autre export : refus, rien d'écrit", () => {
@@ -211,17 +320,53 @@ describe("importerHistorique", () => {
     const r = f.script.importerHistorique();
     expect(r).toMatchObject({ ajoutees: 3, doublons: 1, ignorees: 2, lignesIgnorees: [6, 7] });
     expect(lignes(f)).toEqual([
-      ["2026-11-19 08:03:15", "Alpha(ABC) : premier message archivé"],
-      ["2026-11-20 12:00:05", "Beta : midi"],
-      ["2026-11-21 09:30:00", "Gamma : matin"],
-      [M1.date, M1.texte],
       [M2.date, M2.texte],
+      [M1.date, M1.texte],
+      ["2026-11-21 09:30:00", "Gamma : matin"],
+      ["2026-11-20 12:00:05", "Beta : midi"],
+      ["2026-11-19 08:03:15", "Alpha(ABC) : premier message archivé"],
     ]);
     expect(f.journalScript[0]).toMatch(
       /3 ligne\(s\) ajoutée\(s\), 1 doublon\(s\), 2 ligne\(s\) ignorée\(s\)/,
     );
     // relancé : tout est déjà là
     expect(f.script.importerHistorique()).toMatchObject({ ajoutees: 0, doublons: 4 });
+  });
+
+  test("historique plus ancien que l'onglet : rangé en dessous ; à la même seconde, l'ordre de l'import", () => {
+    // un historique du plus ancien au plus récent : à la même seconde, la ligne
+    // du dessous a été écrite après ; du plus récent au plus ancien, l'inverse
+    for (const [sens, lignesImport] of [
+      [
+        "croissant",
+        [
+          ["10/12/2026 07:00:00", "Alpha : avant"],
+          ["10/12/2026 07:30:00", "Beta : écrit en premier"],
+          ["10/12/2026 07:30:00", "Gamma : écrit ensuite"],
+        ],
+      ],
+      [
+        "décroissant",
+        [
+          ["10/12/2026 07:30:00", "Gamma : écrit ensuite"],
+          ["10/12/2026 07:30:00", "Beta : écrit en premier"],
+          ["10/12/2026 07:00:00", "Alpha : avant"],
+        ],
+      ],
+    ] as const) {
+      const f = fichier({
+        Import: feuille(
+          "Import",
+          lignesImport.map((l) => [...l]),
+        ),
+      });
+      f.doPost(envoi([M5]));
+      expect(f.script.importerHistorique(), sens).toMatchObject({ ajoutees: 3 });
+      expect(
+        lignes(f).map((l: unknown[]) => l[1]),
+        sens,
+      ).toEqual([M5.texte, "Gamma : écrit ensuite", "Beta : écrit en premier", "Alpha : avant"]);
+    }
   });
 
   test("sans onglet « Import » : erreur claire", () => {

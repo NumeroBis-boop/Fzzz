@@ -22,6 +22,21 @@ type Grille = unknown[][];
 export function feuille(nom: string, grille: Grille = [], lignesMax = 1000) {
   let colonnesMax = 26,
     figees = 0;
+  // les lignes après `apres` descendent de n, valeurs et cases notées
+  const decalerLignes = (apres: number, n: number) => {
+    if (grille.length > apres)
+      grille.splice(apres, 0, ...Array.from({ length: n }, () => [] as unknown[]));
+    for (const table of [f.fonds, f.formats, f.formules] as Record<string, unknown>[]) {
+      const cles = Object.keys(table)
+        .map((k) => k.split(",").map(Number) as [number, number])
+        .filter(([r]) => r > apres)
+        .sort((a, b) => b[0] - a[0]);
+      for (const [r, col] of cles) {
+        table[`${r + n},${col}`] = table[`${r},${col}`];
+        delete table[`${r},${col}`];
+      }
+    }
+  };
   const f: any = {
     nom,
     grille,
@@ -29,6 +44,14 @@ export function feuille(nom: string, grille: Grille = [], lignesMax = 1000) {
     getMaxColumns: () => colonnesMax,
     insertRowsAfter: (r: number, n: number) => {
       lignesMax += n;
+      decalerLignes(r, n);
+    },
+    // n lignes vides insérées avant r : les lignes à partir de r descendent, avec
+    // leurs formats ; les nouvelles n'ont pas de format (lequel Sheets leur donne
+    // n'est pas simulé)
+    insertRowsBefore: (r: number, n: number) => {
+      lignesMax += n;
+      decalerLignes(r - 1, n);
     },
     insertColumnsAfter: (c: number, n: number) => {
       colonnesMax += n;
@@ -205,6 +228,8 @@ export function feuille(nom: string, grille: Grille = [], lignesMax = 1000) {
           return plage;
         },
         setValue: (x: unknown) => plage.setValues([[x]]),
+        clearContent: () =>
+          plage.setValues(Array.from({ length: nl }, () => Array.from({ length: nc }, () => ""))),
         // tri stable des lignes de la plage sur une colonne (numéro de colonne de l'onglet)
         sort: (o: { column: number; ascending?: boolean }) => {
           const j = o.column - c,

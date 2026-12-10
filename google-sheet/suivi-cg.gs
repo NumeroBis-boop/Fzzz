@@ -4,7 +4,9 @@
  * L'Extension OUAF envoie les messages affichés sur la page du CG, au clic sur
  * « Exporter le CG » : {cg: {jeton, messages: [{date: "AAAA-MM-JJ HH:MM:SS", texte}]}}.
  * Un message déjà dans l'onglet « CG » (même date à la seconde et même texte,
- * espaces multiples comptés comme un seul) n'est pas ajouté.
+ * espaces multiples comptés comme un seul) n'est pas ajouté. L'onglet est rangé
+ * du plus récent (ligne 2) au plus ancien ; trié autrement à la main, il est
+ * remis dans cet ordre au prochain export.
  *
  * Installation, par le propriétaire du fichier :
  *  1. Extensions → Apps Script ; remplacer le contenu de Code.gs par ce fichier,
@@ -40,7 +42,7 @@ var TEXTE_CG_MAX = 49000;
 var MESSAGES_CG_MAX = 5000;
 var ATTENTE_VERROU = 30000;
 // rendue par doGet : ouvrir l'adresse du script dans le navigateur montre le code déployé
-var VERSION_SCRIPT = "suivi-cg 2026-12-10.1";
+var VERSION_SCRIPT = "suivi-cg 2026-12-10.2";
 
 function doGet() {
   var classeur = SpreadsheetApp.getActiveSpreadsheet();
@@ -156,40 +158,134 @@ function refusDesMessages(messages) {
 }
 
 /**
- * Ajoute à « CG » les messages absents : clés existantes lues en une fois,
- * nouvelles lignes écrites en une fois, puis onglet trié par date croissante.
- * Appelée sous verrou.
+ * Ajoute à « CG » les messages absents, l'onglet rangé du plus récent (ligne 2)
+ * au plus ancien : clés existantes lues en une fois, nouvelles lignes écrites
+ * en une fois. Appelée sous verrou.
  */
 function ajouterMessages(classeur, messages) {
   var feuille = preparerCg(classeur),
     fuseau = classeur.getSpreadsheetTimeZone(),
     derniere = feuille.getLastRow(),
     existantes = derniere > 1 ? feuille.getRange(2, 1, derniere - 1, 2).getValues() : [],
+    dates = existantes.map(function (l) {
+      return texteDate(l[0], fuseau);
+    }),
     vues = {},
     nouvelles = [],
     doublons = 0;
-  existantes.forEach(function (l) {
-    var date = texteDate(l[0], fuseau);
-    if (date) vues[cleMessage(date, l[1])] = true;
+  existantes.forEach(function (l, i) {
+    if (dates[i]) vues[cleMessage(dates[i], l[1])] = true;
   });
   messages.forEach(function (m) {
     var cle = cleMessage(m.date, m.texte);
     if (vues[cle]) return doublons++;
     vues[cle] = true;
-    nouvelles.push([
-      Utilities.parseDate(m.date, fuseau, "yyyy-MM-dd HH:mm:ss"),
-      valeurCellule(m.texte.trim()),
-    ]);
+    nouvelles.push({
+      date: m.date,
+      rang: nouvelles.length,
+      ligne: [
+        Utilities.parseDate(m.date, fuseau, "yyyy-MM-dd HH:mm:ss"),
+        valeurCellule(m.texte.trim()),
+      ],
+    });
   });
   if (nouvelles.length) {
-    var manque = derniere + nouvelles.length - feuille.getMaxRows();
-    if (manque > 0) feuille.insertRowsAfter(feuille.getMaxRows(), manque);
-    feuille.getRange(derniere + 1, 1, nouvelles.length, 2).setValues(nouvelles);
-    var total = derniere - 1 + nouvelles.length;
-    feuille.getRange(2, 1, total, 2).sort({ column: 1, ascending: true });
-    feuille.getRange(2, 1, total, 1).setNumberFormat(FORMAT_DATE_CG);
+    ordonnerNouvelles(nouvelles);
+    var sens = sensDates(dates);
+    if (!existantes.length) ecrireLignes(feuille, 2, nouvelles);
+    else if (sens.decroissant && dates[0] && nouvelles[nouvelles.length - 1].date >= dates[0]) {
+      // cas courant d'un export : tout est plus récent que la ligne 2, rien à trier
+      feuille.insertRowsBefore(2, nouvelles.length);
+      ecrireLignes(feuille, 2, nouvelles);
+    } else reclasser(feuille, existantes, dates, sens, nouvelles);
   }
   return { ajoutees: nouvelles.length, doublons: doublons, total: feuille.getLastRow() - 1 };
+}
+
+/**
+ * Sens des dates "AAAA-MM-JJ HH:MM:SS" d'une liste, les vides sautés :
+ * {decroissant, croissant}, les deux vrais quand toutes sont égales.
+ */
+function sensDates(dates) {
+  var sens = { decroissant: true, croissant: true },
+    avant = "";
+  dates.forEach(function (d) {
+    if (!d) return;
+    if (avant && d > avant) sens.decroissant = false;
+    if (avant && d < avant) sens.croissant = false;
+    avant = d;
+  });
+  return sens;
+}
+
+/**
+ * Nouveaux messages du plus récent au plus ancien. À la même seconde, le
+ * dernier écrit au chat va au-dessus : l'extension envoie du plus ancien au
+ * plus récent, comme un historique chronologique ; une liste envoyée du plus
+ * récent au plus ancien est lue dans l'autre sens.
+ */
+function ordonnerNouvelles(nouvelles) {
+  var sens = sensDates(
+      nouvelles.map(function (n) {
+        return n.date;
+      }),
+    ),
+    signe = sens.decroissant && !sens.croissant ? 1 : -1;
+  nouvelles.sort(function (a, b) {
+    return a.date < b.date ? 1 : a.date > b.date ? -1 : signe * (a.rang - b.rang);
+  });
+}
+
+/** Écrit les lignes à partir de la ligne `debut`, la grille agrandie au besoin. */
+function ecrireLignes(feuille, debut, nouvelles) {
+  var n = nouvelles.length,
+    manque = debut + n - 1 - feuille.getMaxRows();
+  if (manque > 0) feuille.insertRowsAfter(feuille.getMaxRows(), manque);
+  feuille.getRange(debut, 1, n, 2).setValues(
+    nouvelles.map(function (x) {
+      return x.ligne;
+    }),
+  );
+  feuille.getRange(debut, 1, n, 1).setNumberFormat(FORMAT_DATE_CG);
+}
+
+/**
+ * Nouveaux messages plus anciens que la ligne 2 (historique importé), ou onglet
+ * pas rangé du plus récent au plus ancien (trié à la main, ou par la version
+ * du 10/12/2026 de ce script, en ordre croissant) : nouvelles lignes écrites en
+ * bas, puis tout l'onglet trié sur un rang calculé ici, dans une colonne
+ * temporaire à droite des colonnes remplies, vidée ensuite. Un rang par ligne
+ * ne laisse pas l'ordre de deux messages de la même seconde au tri de Sheets ;
+ * les colonnes ajoutées à droite suivent leur ligne. À date égale : les
+ * nouveaux au-dessus, puis l'ordre de l'onglet, retourné s'il était croissant.
+ * Une date illisible va en bas.
+ */
+function reclasser(feuille, existantes, dates, sens, nouvelles) {
+  var n = existantes.length,
+    total = n + nouvelles.length,
+    retourne = sens.croissant && !sens.decroissant,
+    elements = [],
+    rangs = [];
+  nouvelles.forEach(function (x, k) {
+    elements.push({ date: x.date, ordre: k, ligne: n + k });
+  });
+  dates.forEach(function (d, i) {
+    elements.push({ date: d, ordre: nouvelles.length + (retourne ? n - 1 - i : i), ligne: i });
+  });
+  elements.sort(function (a, b) {
+    return a.date < b.date ? 1 : a.date > b.date ? -1 : a.ordre - b.ordre;
+  });
+  elements.forEach(function (e, k) {
+    rangs[e.ligne] = [k + 1];
+  });
+  ecrireLignes(feuille, n + 2, nouvelles);
+  var colonne = feuille.getLastColumn() + 1;
+  if (colonne > feuille.getMaxColumns())
+    feuille.insertColumnsAfter(feuille.getMaxColumns(), colonne - feuille.getMaxColumns());
+  feuille.getRange(2, colonne, total, 1).setValues(rangs);
+  feuille.getRange(2, 1, total, colonne).sort({ column: colonne, ascending: true });
+  feuille.getRange(2, colonne, total, 1).clearContent();
+  feuille.getRange(2, 1, total, 1).setNumberFormat(FORMAT_DATE_CG);
 }
 
 /** Onglet « CG » avec ses titres et sa ligne de titres figée, créés au besoin. */

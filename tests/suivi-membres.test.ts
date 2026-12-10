@@ -20,6 +20,7 @@ const page = creerPage(
   [
     "js/class/Utils.js",
     "js/class/ExportRapports.js",
+    "js/class/ExportCG.js",
     "js/class/Armee.js",
     "js/page/PartageChasses.js",
     "js/class/SuiviMembres.js",
@@ -1196,6 +1197,7 @@ describe("Préférences → Partage de données", () => {
       "js/class/SuiviMembres.js",
       "js/class/EnvoiJournal.js",
       "js/class/ExportRapports.js",
+      "js/class/ExportCG.js",
       "js/class/ExportAuto.js",
       "js/boite/Boite.js",
       "js/class/Tutoriel.js",

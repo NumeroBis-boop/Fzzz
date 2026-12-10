@@ -1182,7 +1182,9 @@ class ExportRapports {
                     ? "vérification des RC déjà exportés"
                     : corps && corps.onglet
                       ? `envoi de ${(corps.lignes || []).length} ligne(s) à « ${corps.onglet} »`
-                      : "test du script",
+                      : corps && corps.cg
+                        ? `export de ${(corps.cg.messages || []).length} message(s) du CG`
+                        : "test du script",
       echec = (/** @type {String} */ message, /** @type {any} */ r) => {
         // statut, réponse du script, ou texte de la page d'erreur de Google
         Journal.erreur(

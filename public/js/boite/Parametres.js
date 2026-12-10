@@ -919,6 +919,79 @@ class BoiteParametre extends Boite {
     return this;
   }
   /**
+   * Adresse et jeton du Google Sheet « Suivi CG » (bouton « Exporter le CG »),
+   * pour le seul joueur à qui l'export est montré. Gardés dans le stockage de
+   * l'extension, jamais affichés : un champ vide garde la valeur enregistrée.
+   *
+   * @method reglageExportCg
+   */
+  reglageExportCg() {
+    if (!ExportCG.autorise()) return this;
+    let $zone = $("#o_exportCgReglage").addClass("o_sectionParam").html(`
+        <p class='o_titreParam'>Archive du chat général (CG)</p>
+        <p id='o_exportCgEtat' class='left small'></p>
+        <p class='left small'><em>Pour le bouton « Exporter le CG » de la page du chat général : adresse de l'application web du Google Sheet « Suivi CG » et jeton (propriété JETON_CG du script). Les deux restent dans ce navigateur ; un champ laissé vide garde la valeur enregistrée.</em></p>
+        <p class='left small o_reglage'><label for='o_exportCgAdresse'>Adresse du script :</label>
+          <input type='password' id='o_exportCgAdresse' autocomplete='new-password' spellcheck='false' placeholder='https://script.google.com/macros/s/…/exec' style='width:16em; max-width:100%'/></p>
+        <p class='left small o_reglage'><label for='o_exportCgJeton'>Jeton :</label>
+          <input type='password' id='o_exportCgJeton' autocomplete='new-password' spellcheck='false' style='width:16em; max-width:100%'/></p>
+        <p class='left small o_reglage'><button type='button' id='o_exportCgEnregistrer' class='o_button f_success'>Enregistrer</button>
+          <button type='button' id='o_exportCgTester' class='o_button'>Tester</button>
+          <button type='button' id='o_exportCgEffacer' class='o_button f_error'>Effacer</button></p>`),
+      etat = (/** @type {String} */ message = "") =>
+        ExportCG.reglage().then(({ adresse, jeton }) =>
+          $zone
+            .find("#o_exportCgEtat")
+            .html(
+              message ||
+                (adresse && jeton
+                  ? "<span class='green'>Adresse et jeton enregistrés.</span>"
+                  : "<span class='red'>Adresse ou jeton manquant : l'export du CG est impossible jusque-là.</span>"),
+            ),
+        ),
+      vider = () => $zone.find("#o_exportCgAdresse, #o_exportCgJeton").val("");
+    this.ajusterTaille();
+    etat();
+    $zone.find("#o_exportCgEnregistrer").on("click", () =>
+      ExportCG.reglage().then((garde) => {
+        let adresse = String($zone.find("#o_exportCgAdresse").val() || "").trim() || garde.adresse,
+          jeton = String($zone.find("#o_exportCgJeton").val() || "").trim() || garde.jeton;
+        if (!ExportRapports.adresseValide(adresse))
+          return etat(
+            "<span class='red'>Adresse refusée : elle commence par https://script.google.com/ et finit par /exec.</span>",
+          );
+        if (!jeton) return etat("<span class='red'>Jeton manquant.</span>");
+        return ExportCG.garder(adresse, jeton).then(() => {
+          vider();
+          return etat();
+        });
+      }),
+    );
+    $zone.find("#o_exportCgEffacer").on("click", () =>
+      ExportCG.garder("", "").then(() => {
+        vider();
+        return etat();
+      }),
+    );
+    $zone.find("#o_exportCgTester").on("click", () =>
+      ExportCG.reglage().then(({ adresse, jeton }) => {
+        if (!ExportRapports.adresseValide(adresse) || !jeton)
+          return etat("<span class='red'>Enregistre d'abord l'adresse et le jeton.</span>");
+        etat("Test en cours…");
+        // envoi sans message : le script vérifie le jeton et prépare l'onglet « CG »
+        return ExportRapports.requete(adresse, "POST", { cg: { jeton, messages: [] } }).then(
+          (/** @type {any} */ r) =>
+            etat(
+              `<span class='green'>Jeton accepté : onglet « CG » prêt (${numeral(r.total || 0).format()} message(s)).</span>`,
+            ),
+          (/** @type {any} */ e) =>
+            etat(`<span class='red'>Échec : ${Utils.echapper(e.message)}.</span>`),
+        );
+      }),
+    );
+    return this;
+  }
+  /**
    * Convois : suivi de la page Convois, convoi avant la récolte, et mot de
    * passe du site de suivi des convois de l'alliance (seul endroit où il se
    * renseigne). Il est gardé dans le stockage de l'extension, que le jeu ne
@@ -1184,13 +1257,14 @@ class BoiteParametre extends Boite {
             ),
         )}
         <div id='o_exportSheetReglage'></div>
+        <div id='o_exportCgReglage'></div>
         ${this.section("Fonctionnement sur les autres serveurs", BoiteParametre.autresServeurs())}
       </form>`),
       // seulement ce qui a empêché le relevé, ou le résultat de « Envoyer maintenant »
       etat = (message = "") =>
         $onglet.find("#o_partageEtat").text(message || SuiviMembres.probleme()),
       etatChasses = () => $onglet.find("#o_partageChassesEtat").text(ExportAuto.resume());
-    this.reglageExport().majEtiquettes();
+    this.reglageExport().reglageExportCg().majEtiquettes();
     etat();
     etatChasses();
     let etatReglages = () => {

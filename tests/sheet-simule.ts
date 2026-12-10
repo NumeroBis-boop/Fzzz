@@ -33,6 +33,11 @@ export function feuille(nom: string, grille: Grille = [], lignesMax = 1000) {
     insertColumnsAfter: (c: number, n: number) => {
       colonnesMax += n;
     },
+    // ligne insérée avant r : les lignes à partir de r descendent d'une ligne
+    insertRowBefore: (r: number) => {
+      lignesMax += 1;
+      if (grille.length >= r - 1) grille.splice(r - 1, 0, []);
+    },
     deleteColumns: (c: number, n: number) => {
       if (c < 1 || c + n - 1 > colonnesMax) throw new Error("Those columns are out of bounds.");
       for (const l of grille) l.splice(c - 1, n);
@@ -200,6 +205,19 @@ export function feuille(nom: string, grille: Grille = [], lignesMax = 1000) {
           return plage;
         },
         setValue: (x: unknown) => plage.setValues([[x]]),
+        // tri stable des lignes de la plage sur une colonne (numéro de colonne de l'onglet)
+        sort: (o: { column: number; ascending?: boolean }) => {
+          const j = o.column - c,
+            cle = (x: unknown) => (x instanceof Date ? x.getTime() : x),
+            lignes = plage.getValues().map((l: unknown[]) => [...l]);
+          lignes.sort((a: unknown[], b: unknown[]) => {
+            const x = cle(a[j]) as any,
+              y = cle(b[j]) as any,
+              ordre = x < y ? -1 : x > y ? 1 : 0;
+            return o.ascending === false ? -ordre : ordre;
+          });
+          return plage.setValues(lignes);
+        },
         // comme Apps Script : "#ffffff" pour une case sans couleur de fond
         getBackgrounds: () =>
           Array.from({ length: nl }, (_, i) =>
@@ -250,6 +268,8 @@ export function classeurSimule(
   onglets: Record<string, any> = {},
   fuseau = "Europe/Paris",
   script = "export-rapports.gs",
+  /** propriétés du script (Paramètres du projet → Propriétés du script) */
+  proprietes: Record<string, string> = {},
 ) {
   // ordre des onglets : insertSheet(nom, 0) le met en premier
   const ordre = Object.keys(onglets);
@@ -263,7 +283,8 @@ export function classeurSimule(
       return (onglets[n] = feuille(n));
     },
   };
-  const avertissements: string[] = [];
+  const avertissements: string[] = [],
+    journalScript: string[] = [];
   const regle = (): any => {
     const v: any = { regle: {} },
       b: any = {
@@ -307,6 +328,7 @@ export function classeurSimule(
         .formatToParts(d)
         .map((x) => [x.type, Number(x.value)]),
     );
+  const verrous = { pris: 0, rendus: 0, occupe: false };
   // heure de Google : celle du PC, ou l'instant qu'un test fixe avec horloge()
   let instantFixe: number | null = null;
   class DateSimulee extends Date {
@@ -316,7 +338,10 @@ export function classeurSimule(
   }
   const ctx: any = {
     Date: DateSimulee,
-    console: { warn: (m: string) => avertissements.push(m) },
+    console: {
+      warn: (m: string) => avertissements.push(m),
+      log: (m: string) => journalScript.push(m),
+    },
     SpreadsheetApp: {
       getActiveSpreadsheet: () => classeur,
       newDataValidation: regle,
@@ -324,8 +349,9 @@ export function classeurSimule(
     },
     // formats utilisés par les scripts : jour, minute ou heure d'une date dans un fuseau
     Utilities: {
+      getUuid: () => crypto.randomUUID(),
       formatDate: (d: Date, tz: string, format: string) => {
-        if (!["yyyy-MM-dd", "yyyy-MM-dd HH:mm", "HH:mm:ss"].includes(format))
+        if (!["yyyy-MM-dd", "yyyy-MM-dd HH:mm", "yyyy-MM-dd HH:mm:ss", "HH:mm:ss"].includes(format))
           throw new Error("format non simulé : " + format);
         const p = Object.fromEntries(
           new Intl.DateTimeFormat("en-CA", {
@@ -343,6 +369,7 @@ export function classeurSimule(
         );
         const jour = `${p.year}-${p.month}-${p.day}`;
         if (format == "HH:mm:ss") return `${p.hour}:${p.minute}:${p.second}`;
+        if (format == "yyyy-MM-dd HH:mm:ss") return `${jour} ${p.hour}:${p.minute}:${p.second}`;
         return format == "yyyy-MM-dd" ? jour : `${jour} ${p.hour}:${p.minute}`;
       },
       // ce jour (à minuit) ou cet instant, dans le fuseau donné
@@ -365,7 +392,26 @@ export function classeurSimule(
         SCATTER: "SCATTER",
       },
     },
-    LockService: { getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) },
+    LockService: {
+      getScriptLock: () => ({
+        waitLock: () => {
+          verrous.pris++;
+        },
+        // verrou gardé par un autre export : tryLock rend false
+        tryLock: () => (verrous.occupe ? false : (verrous.pris++, true)),
+        releaseLock: () => {
+          verrous.rendus++;
+        },
+      }),
+    },
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: (k: string) => proprietes[k] ?? null,
+        setProperty: (k: string, v: string) => {
+          proprietes[k] = v;
+        },
+      }),
+    },
     ContentService: {
       MimeType: { JSON: "json" },
       createTextOutput: (t: string) => ({ setMimeType: () => JSON.parse(t) }),
@@ -380,6 +426,10 @@ export function classeurSimule(
     script: ctx,
     /** Messages du journal d'Apps Script (console.warn). */
     avertissements,
+    /** Messages console.log du script (journal d'exécution de l'éditeur). */
+    journalScript,
+    /** Verrous pris et rendus ; `occupe` : un autre export garde le verrou. */
+    verrous,
     /** Fixe l'heure que lit le script (`new Date()`), instant ISO ; null : celle du PC. */
     horloge: (instant: string | null) => {
       instantFixe = instant == null ? null : Date.parse(instant);

@@ -25,6 +25,7 @@ const page = creerPage(
     "js/class/EnvoiJournal.js",
     "js/class/ProfilConvois.js",
     "js/class/ExportRapports.js",
+    "js/class/ExportCG.js",
     "js/class/ExportAuto.js",
     "js/boite/Boite.js",
     "js/class/Tutoriel.js",
@@ -696,5 +697,63 @@ describe("Préférences rangées par page : recherche, renvois, aides", () => {
     expect(texte).toContain(
       "Les cases d'affichage, de pages et de partage et les couleurs des messages ne changent pas.",
     );
+  });
+});
+
+describe("Partage de données : archive du chat général (demande du mainteneur, 10/12/2026)", () => {
+  // les clics enchaînent des promesses du stockage, sans minuterie : une tâche suffit
+  const apres = () => new Promise((r) => setTimeout(r, 0));
+  const URL_CG = "https://script.google.com/macros/s/AKfycbTest_cg-123/exec";
+
+  test("section montrée au seul joueur autorisé ; adresse et jeton gardés, jamais réaffichés", async () => {
+    construire();
+    expect(lire(`$("#o_exportCgReglage").children().length`)).toBe(0);
+    lire(`window.GARDE = {}; window.REQUETES = [];
+      window.chrome = {
+        storage: { local: {
+          get: (k) => Promise.resolve(k in GARDE ? { [k]: GARDE[k] } : {}),
+          set: (o) => { Object.assign(GARDE, o); return Promise.resolve(); },
+          remove: (k) => { delete GARDE[k]; return Promise.resolve(); },
+        } },
+        runtime: { sendMessage: (m) => { REQUETES.push(m);
+          return Promise.resolve({ ok: true, statut: 200, donnees: m.corps.cg.jeton == "bon"
+            ? { ok: true, ajoutees: 0, doublons: 0, total: 12, fuseau: "Europe/Paris" }
+            : { erreur: "jeton refusé" } }); } },
+      };
+      monProfil.pseudo = "DoggyBag";
+      boite.reglageExportCg();`);
+    await apres();
+    const etat = () => lire<string>(`$("#o_exportCgEtat").text()`);
+    expect(lire(`$("#o_exportCgAdresse").attr("type")`)).toBe("password");
+    expect(lire(`$("#o_exportCgJeton").attr("type")`)).toBe("password");
+    expect(etat()).toContain("Adresse ou jeton manquant");
+    // adresse qui n'est pas celle d'un script : refusée, rien de gardé
+    lire(`$("#o_exportCgAdresse").val("https://exemple.fr/exec"); $("#o_exportCgJeton").val("bon");
+      $("#o_exportCgEnregistrer").click()`);
+    await apres();
+    expect(etat()).toContain("Adresse refusée");
+    expect(lire(`Object.keys(GARDE)`)).toEqual([]);
+    lire(`$("#o_exportCgAdresse").val("${URL_CG}"); $("#o_exportCgEnregistrer").click()`);
+    await apres();
+    expect(lire(`GARDE.fzzz_exportCg`)).toEqual({ adresse: URL_CG, jeton: "bon" });
+    expect(lire(`[$("#o_exportCgAdresse").val(), $("#o_exportCgJeton").val()]`)).toEqual(["", ""]);
+    expect(etat()).toBe("Adresse et jeton enregistrés.");
+    // « Tester » : envoi sans message, jeton vérifié par le script
+    lire(`$("#o_exportCgTester").click()`);
+    await apres();
+    expect(lire(`REQUETES[0].corps`)).toEqual({ cg: { jeton: "bon", messages: [] } });
+    expect(etat()).toBe("Jeton accepté : onglet « CG » prêt (12 message(s)).");
+    // un champ vide garde la valeur enregistrée
+    lire(`$("#o_exportCgJeton").val("faux"); $("#o_exportCgEnregistrer").click()`);
+    await apres();
+    expect(lire(`GARDE.fzzz_exportCg`)).toEqual({ adresse: URL_CG, jeton: "faux" });
+    lire(`$("#o_exportCgTester").click()`);
+    await apres();
+    expect(etat()).toContain("le script refuse : jeton refusé");
+    lire(`$("#o_exportCgEffacer").click()`);
+    await apres();
+    expect(lire(`Object.keys(GARDE)`)).toEqual([]);
+    expect(etat()).toContain("Adresse ou jeton manquant");
+    lire(`delete window.chrome; monProfil.pseudo = "Moi"`);
   });
 });

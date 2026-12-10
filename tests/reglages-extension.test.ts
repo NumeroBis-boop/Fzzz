@@ -19,6 +19,7 @@ const page = creerPage(
     "js/class/Parametre.js",
     "js/class/Joueur.js",
     "js/class/ExportRapports.js",
+    "js/class/ExportCG.js",
     "js/class/SuiviMembres.js",
     "js/class/EnvoiJournal.js",
     "js/class/ExportAuto.js",

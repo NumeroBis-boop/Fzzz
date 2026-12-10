@@ -171,6 +171,7 @@ export default defineConfig({
           "js/class/ReglagesAlliance.js",
           "js/class/ExportJoueurs.js",
           "js/class/ExportRapports.js",
+          "js/class/ExportCG.js",
           "js/class/Classeur.js",
           "js/class/Alliance.js",
           "js/class/Armee.js",

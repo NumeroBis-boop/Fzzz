@@ -9,7 +9,13 @@ import { creerPage } from "./harnais";
  * message : le joueur l'envoie lui-même, le jeu affiche le GIF à tous.
  */
 const page = creerPage(
-  ["js/class/Utils.js", "js/page/PartageChasses.js", "js/page/ChatGif.js", "js/page/Chat.js"],
+  [
+    "js/class/Utils.js",
+    "js/page/PartageChasses.js",
+    "js/page/ChatGif.js",
+    "js/class/ExportCG.js",
+    "js/page/Chat.js",
+  ],
   `var heure = moment("2026-11-10 12:00", "YYYY-MM-DD HH:mm").valueOf();
    var Horloge = { maintenant: () => heure, serveur: () => moment(heure) };
    var monProfil = { pseudo: "DoggyBag", couleur1: "#fff",

@@ -30,6 +30,7 @@ class PageChat {
       smileys: Utils.affichage("chatSmileysAlliance"),
     };
     if (sections.mes || sections.alliance || sections.smileys) ChatGif.installer(sections);
+    if (location.pathname == "/chat.php") ExportCG.installer();
     if (!Utils.affichage("chatCouleur")) return this;
     // Couleur du texte, ajoutée au message à l'envoi
     this.couleur();

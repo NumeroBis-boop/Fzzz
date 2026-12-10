@@ -110,6 +110,150 @@ class ExportCG {
     return `${espaces(pseudo)}${tag ? `(${tag})` : ""} : ${corps}`;
   }
   /**
+   * Ajoute le bouton « Exporter le CG » au-dessus des messages de la page du
+   * chat général, pour le joueur autorisé seulement.
+   *
+   * @static
+   * @method installer
+   */
+  static installer() {
+    if (!ExportCG.autorise() || $("#o_exportCg").length) return;
+    let $ligne = $(
+        "<p class='o_exportCgLigne'><button type='button' id='o_exportCg' class='o_button'>Exporter le CG</button></p>",
+      ),
+      $erreur = $("#erreurChat");
+    if ($erreur.length) $erreur.after($ligne);
+    else $("#nouveauxMessages, #anciensMessages").first().before($ligne);
+    $ligne.find("#o_exportCg").on("click", (e) => ExportCG.exporter(e.currentTarget));
+  }
+  /**
+   * Clic sur « Exporter le CG » : lit les messages affichés (aucune requête au
+   * jeu) et les envoie au fichier.
+   *
+   * @static
+   * @method exporter
+   * @param {Element} bouton
+   * @return {Promise<void>}
+   */
+  static exporter(bouton) {
+    let { messages, illisibles } = ExportCG.lire(document, Horloge.serveur()),
+      nonLus = illisibles.length
+        ? ` ${numeral(illisibles.length).format()} message(s) illisible(s) non envoyé(s).`
+        : "";
+    if (illisibles.length)
+      Journal.noter("alerte", JOURNAL_CG, `${illisibles.length} message(s) illisible(s)`, {
+        messages: illisibles.slice(0, 10),
+      });
+    if (!messages.length) {
+      $.toast({ ...TOAST_ERROR, text: `Aucun message lisible sur la page.${nonLus}` });
+      return Promise.resolve();
+    }
+    $(bouton).prop("disabled", true).text("Export en cours…");
+    return ExportCG.envoyer(messages)
+      .then(
+        ({ ajoutees, doublons }) => {
+          Journal.info(
+            JOURNAL_CG,
+            `${messages.length} message(s) lu(s) : ${ajoutees} ajouté(s), ${doublons} doublon(s), ${illisibles.length} illisible(s)`,
+          );
+          $.toast({
+            ...TOAST_SUCCESS,
+            text: `CG exporté : ${numeral(ajoutees).format()} message(s) ajouté(s), ${numeral(doublons).format()} doublon(s) ignoré(s).${nonLus}`,
+          });
+        },
+        (/** @type {any} */ e) =>
+          $.toast({
+            ...TOAST_ERROR,
+            hideAfter: 10000,
+            text: `Export du CG impossible : ${e && e.message ? e.message : "erreur inconnue"}.`,
+          }),
+      )
+      .finally(() => $(bouton).prop("disabled", false).text("Exporter le CG"));
+  }
+  /**
+   * Messages affichés sur la page du CG, du plus ancien au plus récent (le
+   * jeu les écrit du plus récent au plus ancien).
+   *
+   * @static
+   * @method lire
+   * @param {Document|Element} racine
+   * @param {Number|Object} maintenant Horloge.serveur()
+   * @return {{messages: Array<MessageCG>, illisibles: Array<String>}} illisibles : leurs id
+   */
+  static lire(racine, maintenant) {
+    let messages = [],
+      illisibles = [];
+    $(racine)
+      .find("#nouveauxMessages > p, #anciensMessages > p")
+      .each((i, p) => {
+        let m = ExportCG.message(p, maintenant);
+        if (m) messages.push(m);
+        else illisibles.push(p.id || `#${i + 1}`);
+      });
+    return { messages: messages.reverse(), illisibles };
+  }
+  /**
+   * Un message du CG : « 02:54:15 <strong><a>Pseudo</a></strong>(<a>TAG</a>): message »
+   * (« (TAG) » absent sans alliance), avec ou sans le « citer » de l'extension.
+   *
+   * @static
+   * @method message
+   * @param {Element} p
+   * @param {Number|Object} maintenant
+   * @return {MessageCG|null} null si la ligne n'a pas cette forme
+   */
+  static message(p, maintenant) {
+    let clone = /** @type {Element} */ (p.cloneNode(true));
+    $(clone).find("span[id^='o_cite']").remove();
+    let noeuds = Array.from(clone.childNodes),
+      i = noeuds.findIndex((n) => n.nodeName == "STRONG");
+    if (i < 1) return null;
+    let date = ExportCG.date(
+        noeuds
+          .slice(0, i)
+          .map((n) => n.textContent)
+          .join(""),
+        maintenant,
+      ),
+      pseudo = String(noeuds[i].textContent || "").trim(),
+      reste = noeuds.slice(i + 1),
+      alliance = "";
+    if (!date || !pseudo) return null;
+    // « (TAG) » : « ( », lien vers le classement de l'alliance, texte qui commence par « ) »
+    if (
+      reste.length > 2 &&
+      reste[0].nodeType == Node.TEXT_NODE &&
+      String(reste[0].textContent).trim() == "(" &&
+      reste[1].nodeName == "A" &&
+      /classementAlliance\.php/.test(/** @type {Element} */ (reste[1]).getAttribute("href") || "")
+    ) {
+      alliance = String(reste[1].textContent || "").trim();
+      reste = reste.slice(2);
+    }
+    // séparateur : le premier « : » hors des balises ; avant lui, rien que « ) » et des espaces
+    let k = reste.findIndex(
+      (n) => n.nodeType == Node.TEXT_NODE && String(n.textContent).includes(":"),
+    );
+    if (k == -1) return null;
+    let texte = String(reste[k].textContent),
+      avant =
+        reste
+          .slice(0, k)
+          .map((n) => n.textContent)
+          .join("") + texte.slice(0, texte.indexOf(":"));
+    if (avant.replace(alliance ? /^\s*\)/ : /^/, "").trim()) return null;
+    let corps = clone.ownerDocument.createElement("div");
+    corps.append(texte.slice(texte.indexOf(":") + 1), ...reste.slice(k + 1));
+    $(corps)
+      .find("br")
+      .each((j, br) => br.replaceWith(" "));
+    let alternatifs = $(corps)
+      .find("img")
+      .map((j, img) => img.getAttribute("alt") || "")
+      .get();
+    return { date, texte: ExportCG.texte(pseudo, alliance, corps.textContent || "", alternatifs) };
+  }
+  /**
    * @static
    * @method reglage
    * @return {Promise<{adresse: String, jeton: String}>}

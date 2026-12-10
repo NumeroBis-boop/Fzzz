@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { creerPage } from "./harnais";
 import { classeurSimule } from "./sheet-simule";
 
@@ -14,8 +16,11 @@ const FICHIERS = [
   "js/class/Utils.js",
   "js/class/ExportRapports.js",
   "js/class/ExportCG.js",
+  "js/page/Chat.js",
 ];
 const AVANT = `var monProfil = { pseudo: "DoggyBag", parametre: {} };
+  window.TOASTS = [];
+  $.toast = (o) => TOASTS.push(o);
   var TOAST_INFO = {}, TOAST_ERROR = {}, TOAST_SUCCESS = {}, TOAST_WARNING = {};
   window.GARDE = {};
   window.chrome = {
@@ -203,5 +208,164 @@ describe("envoi au fichier « Suivi CG »", () => {
     await lire(`ExportCG.garder("${URL_SCRIPT}", "faux")`);
     await expect(envoyer([A])).rejects.toThrow(/le script refuse : jeton refusé/);
     expect(fichier.onglets.CG).toBeUndefined();
+  });
+});
+
+// page du CG telle que le jeu l'écrit (du plus récent au plus ancien), messages
+// et pseudos inventés ; « jt » est le jeton d'adresse du jeu
+const MEMBRE = (p: string) =>
+  `<strong><a href="https://s5.fourmizzz.fr/Membre.php?Pseudo=${p}&amp;jt=1.5">${p}</a></strong>`;
+const TAG = (t: string) =>
+  `(<a href="https://s5.fourmizzz.fr/classementAlliance.php?alliance=${t}&amp;jt=1.5">${t}</a>)`;
+const CG = `<form id="formulaireChat"><input type="text" id="message">
+  <input type="button" id="actualiser" value="Actualiser"></form>
+<div id="erreurChat" style="color:red"></div>
+<div id="chatAlliance" class="chatAlliance">
+<div id="nouveauxMessages"><p id="206">10:02:03 ${MEMBRE("Zeta")}${TAG("ZZ")}: tout nouveau</p></div>
+<div id="anciensMessages">
+<p id="205">09:15:00 ${MEMBRE("Alpha_1")}${TAG("AB-C")}: bonjour <em>à tous</em> 😀</p>
+<p id="204">09-12 23:59:59 ${MEMBRE("Beta.b")}: <img src="https://exemple.org/a.gif"></p>
+<p id="203">09-12 22:00:00 ${MEMBRE("Gamma")}${TAG("XYZ")}: voir <a href="https://exemple.org/p">ce lien</a> : <font color="red">rouge</font><br>ligne 2</p>
+<p id="202">09-12 21:00:00 ${MEMBRE("Delta")}: <img src="https://exemple.org/s.png" alt=":)"> ok</p>
+<p id="201">08-12 20:00:00 ${MEMBRE("Eps")}${TAG("EP")}: « 08-12 19:00:00 Alpha_1(AB-C): avant »</p>
+<p id="200">ligne sans pseudo</p>
+</div></div>
+<p style="margin-top:15px;"><a href="https://s5.fourmizzz.fr/chat.php?abus">Signaler un abus</a></p>`;
+const MAINTENANT = "2026-12-10 10:05:00";
+const ATTENDUS = [
+  { date: "2026-12-08 20:00:00", texte: "Eps(EP) : « 08-12 19:00:00 Alpha_1(AB-C): avant »" },
+  { date: "2026-12-09 21:00:00", texte: "Delta : ok" },
+  { date: "2026-12-09 22:00:00", texte: "Gamma(XYZ) : voir ce lien : rouge ligne 2" },
+  { date: "2026-12-09 23:59:59", texte: "Beta.b : [image]" },
+  { date: "2026-12-10 09:15:00", texte: "Alpha_1(AB-C) : bonjour à tous 😀" },
+  { date: "2026-12-10 10:02:03", texte: "Zeta(ZZ) : tout nouveau" },
+];
+
+describe("lecture de la page du CG", () => {
+  const lirePage = () => lire(`ExportCG.lire(document, ${paris(MAINTENANT)})`);
+  beforeEach(() => {
+    lire(`document.body.innerHTML = ${JSON.stringify(CG)}; TOASTS.length = 0;`);
+  });
+
+  test("messages du plus ancien au plus récent, liens réduits à leur texte", () => {
+    const r = lirePage();
+    expect(r.illisibles).toEqual(["200"]);
+    // « Delta » : l'image a un texte alternatif, mais le message a aussi du texte
+    expect(r.messages).toEqual(ATTENDUS);
+  });
+
+  test("même résultat avec les « citer » de l'extension", () => {
+    lire(`new PageChat().afficheMessage()`);
+    expect(lire(`$("#anciensMessages span[id^='o_cite']").length`)).toBe(5);
+    expect(lire(`document.getElementById("o_cite205").parentNode.textContent`)).toContain(
+      "citer :",
+    );
+    const r = lirePage();
+    expect(r.messages).toEqual(ATTENDUS);
+    // la page n'est pas modifiée par la lecture
+    expect(lire(`$("span[id^='o_cite']").length`)).toBe(6);
+  });
+
+  test("image seule avec texte alternatif : ce texte", () => {
+    lire(
+      `$("#202").html('09-12 21:00:00 ${MEMBRE("Delta").replace(/"/g, '\\"')}: <img src="s.png" alt=":)">')`,
+    );
+    expect(lirePage().messages[1]).toEqual({ date: "2026-12-09 21:00:00", texte: "Delta : :)" });
+  });
+
+  test("heure ou séparateur illisible : message non envoyé", () => {
+    lire(`$("#205").html("9h15 " + $("#205").html().replace(/^[^<]*/, ""))`);
+    lire(`$("#204").html($("#204").html().replace("</strong>:", "</strong> dit"))`);
+    // autre chose que « ) » et des espaces avant le « : »
+    lire(`$("#203").html($("#203").html().replace("</a>):", "</a>) dit :"))`);
+    expect(lirePage().illisibles).toEqual(["205", "204", "203", "200"]);
+  });
+});
+
+describe("bouton « Exporter le CG »", () => {
+  let fichier: ReturnType<typeof classeurSimule>;
+  beforeEach(async () => {
+    lire(`document.body.innerHTML = ${JSON.stringify(CG)}; TOASTS.length = 0;
+      Object.keys(GARDE).forEach((k) => delete GARDE[k]); window.REQUETES = [];
+      monProfil.pseudo = "DoggyBag";
+      window.Horloge = { serveur: () => moment(${paris(MAINTENANT)}) };`);
+    fichier = classeurSimule({}, "Europe/Paris", "suivi-cg.gs", { JETON_CG: JETON });
+    (page.window as any).SCRIPT_CG = (corps: unknown) =>
+      fichier.doPost(JSON.parse(JSON.stringify(corps)));
+    lire(`chrome.runtime = { sendMessage: (m) => {
+      REQUETES.push(m);
+      return Promise.resolve({ ok: true, statut: 200, donnees: SCRIPT_CG(m.corps) });
+    } }`);
+    await lire(`ExportCG.garder("${URL_SCRIPT}", "${JETON}")`);
+  });
+
+  test("seulement pour le joueur autorisé, une fois, sous la zone d'erreur du chat", () => {
+    lire(`monProfil.pseudo = "Alpha_1"; ExportCG.installer()`);
+    expect(lire(`$("#o_exportCg").length`)).toBe(0);
+    lire(`monProfil.pseudo = "DoggyBag"; ExportCG.installer(); ExportCG.installer()`);
+    expect(lire(`$("#o_exportCg").length`)).toBe(1);
+    expect(lire(`$("#erreurChat").next().is(".o_exportCgLigne")`)).toBe(true);
+    expect(lire(`$("#o_exportCg").attr("type")`)).toBe("button");
+  });
+
+  test("sans zone d'erreur : au-dessus des messages", () => {
+    lire(`$("#erreurChat").remove(); ExportCG.installer()`);
+    expect(lire(`$("#nouveauxMessages").prev().is(".o_exportCgLigne")`)).toBe(true);
+  });
+
+  test("un clic envoie les messages affichés ; le second n'ajoute que des doublons", async () => {
+    lire(`ExportCG.installer()`);
+    await lire(`ExportCG.exporter(document.getElementById("o_exportCg"))`);
+    expect(lire(`REQUETES.length`)).toBe(1);
+    expect(fichier.onglets.CG.grille.slice(1).map((l: unknown[]) => l[1])).toEqual(
+      ATTENDUS.map((m) => m.texte),
+    );
+    expect(lire(`TOASTS[0].text`)).toBe(
+      "CG exporté : 6 message(s) ajouté(s), 0 doublon(s) ignoré(s). 1 message(s) illisible(s) non envoyé(s).",
+    );
+    expect(lire(`$("#o_exportCg").prop("disabled")`)).toBe(false);
+    expect(lire(`$("#o_exportCg").text()`)).toBe("Exporter le CG");
+    await lire(`ExportCG.exporter(document.getElementById("o_exportCg"))`);
+    expect(lire(`TOASTS[1].text`)).toMatch(/^CG exporté : 0 message\(s\) ajouté\(s\), 6 doublon/);
+    expect(fichier.onglets.CG.grille).toHaveLength(7);
+  });
+
+  test("bouton désactivé pendant l'envoi", async () => {
+    lire(`ExportCG.installer()`);
+    const fin = lire(`ExportCG.exporter(document.getElementById("o_exportCg"))`);
+    expect(lire(`$("#o_exportCg").prop("disabled")`)).toBe(true);
+    expect(lire(`$("#o_exportCg").text()`)).toBe("Export en cours…");
+    await fin;
+    expect(lire(`$("#o_exportCg").prop("disabled")`)).toBe(false);
+  });
+
+  test("sans réglage : message d'erreur, rien d'envoyé", async () => {
+    await lire(`ExportCG.garder("", "")`);
+    lire(`ExportCG.installer()`);
+    await lire(`ExportCG.exporter(document.getElementById("o_exportCg"))`);
+    expect(lire(`REQUETES.length`)).toBe(0);
+    expect(lire(`TOASTS[0].text`)).toMatch(/^Export du CG impossible : adresse ou jeton/);
+    expect(lire(`$("#o_exportCg").prop("disabled")`)).toBe(false);
+    expect(lire(`$("#o_exportCg").text()`)).toBe("Exporter le CG");
+  });
+
+  test("aucun message lisible : rien d'envoyé", async () => {
+    lire(`$("#nouveauxMessages, #anciensMessages").empty(); ExportCG.installer()`);
+    await lire(`ExportCG.exporter(document.getElementById("o_exportCg"))`);
+    expect(lire(`REQUETES.length`)).toBe(0);
+    expect(lire(`TOASTS[0].text`)).toBe("Aucun message lisible sur la page.");
+  });
+});
+
+describe("règle du s5 : un clic, un envoi au fichier", () => {
+  test("ExportCG ne lit pas le jeu et n'a pas de minuterie", () => {
+    const code = readFileSync(join(import.meta.dir, "..", "public/js/class/ExportCG.js"), "utf8");
+    expect(code).not.toMatch(
+      /\$\.(ajax|get|post|getJSON)\b|xajax|fetch\(|XMLHttpRequest|setTimeout|setInterval|requestAnimationFrame/,
+    );
+    // l'export n'est lancé que par le clic sur son bouton
+    const appels = code.match(/ExportCG\.exporter\(/g) || [];
+    expect(appels).toHaveLength(1);
+    expect(code).toContain(`.on("click", (e) => ExportCG.exporter(e.currentTarget))`);
   });
 });

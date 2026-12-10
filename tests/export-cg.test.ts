@@ -111,10 +111,11 @@ describe("texte d'une ligne", () => {
     );
   });
 
-  test("message vide : texte alternatif de l'image, sinon « [image] »", () => {
+  test("message sans texte : texte alternatif de l'image, sinon « [image] » ; sans image : « [message vide] »", () => {
     expect(lire(`ExportCG.texte("Alpha", "ABC", "  ", ["", ":)"])`)).toBe("Alpha(ABC) : :)");
     expect(lire(`ExportCG.texte("Alpha", "ABC", "", ["", " "])`)).toBe("Alpha(ABC) : [image]");
-    expect(lire(`ExportCG.texte("Alpha", "ABC", "")`)).toBe("Alpha(ABC) : [image]");
+    // une balise de couleur vide, vue sur la page du CG du 10/12/2026
+    expect(lire(`ExportCG.texte("Alpha", "ABC", "")`)).toBe("Alpha(ABC) : [message vide]");
   });
 });
 
@@ -228,11 +229,13 @@ const CG = `<form id="formulaireChat"><input type="text" id="message">
 <p id="203">09-12 22:00:00 ${MEMBRE("Gamma")}${TAG("XYZ")}: voir <a href="https://exemple.org/p">ce lien</a> : <font color="red">rouge</font><br>ligne 2</p>
 <p id="202">09-12 21:00:00 ${MEMBRE("Delta")}: <img src="https://exemple.org/s.png" alt=":)"> ok</p>
 <p id="201">08-12 20:00:00 ${MEMBRE("Eps")}${TAG("EP")}: « 08-12 19:00:00 Alpha_1(AB-C): avant »</p>
+<p id="207">08-12 19:30:00 ${MEMBRE("Eta")}: <font color="red"> </font></p>
 <p id="200">ligne sans pseudo</p>
 </div></div>
 <p style="margin-top:15px;"><a href="https://s5.fourmizzz.fr/chat.php?abus">Signaler un abus</a></p>`;
 const MAINTENANT = "2026-12-10 10:05:00";
 const ATTENDUS = [
+  { date: "2026-12-08 19:30:00", texte: "Eta : [message vide]" },
   { date: "2026-12-08 20:00:00", texte: "Eps(EP) : « 08-12 19:00:00 Alpha_1(AB-C): avant »" },
   { date: "2026-12-09 21:00:00", texte: "Delta : ok" },
   { date: "2026-12-09 22:00:00", texte: "Gamma(XYZ) : voir ce lien : rouge ligne 2" },
@@ -256,21 +259,21 @@ describe("lecture de la page du CG", () => {
 
   test("même résultat avec les « citer » de l'extension", () => {
     lire(`new PageChat().afficheMessage()`);
-    expect(lire(`$("#anciensMessages span[id^='o_cite']").length`)).toBe(5);
+    expect(lire(`$("#anciensMessages span[id^='o_cite']").length`)).toBe(6);
     expect(lire(`document.getElementById("o_cite205").parentNode.textContent`)).toContain(
       "citer :",
     );
     const r = lirePage();
     expect(r.messages).toEqual(ATTENDUS);
     // la page n'est pas modifiée par la lecture
-    expect(lire(`$("span[id^='o_cite']").length`)).toBe(6);
+    expect(lire(`$("span[id^='o_cite']").length`)).toBe(7);
   });
 
   test("image seule avec texte alternatif : ce texte", () => {
     lire(
       `$("#202").html('09-12 21:00:00 ${MEMBRE("Delta").replace(/"/g, '\\"')}: <img src="s.png" alt=":)">')`,
     );
-    expect(lirePage().messages[1]).toEqual({ date: "2026-12-09 21:00:00", texte: "Delta : :)" });
+    expect(lirePage().messages[2]).toEqual({ date: "2026-12-09 21:00:00", texte: "Delta : :)" });
   });
 
   test("heure ou séparateur illisible : message non envoyé", () => {
@@ -321,13 +324,13 @@ describe("bouton « Exporter le CG »", () => {
       ATTENDUS.map((m) => m.texte),
     );
     expect(lire(`TOASTS[0].text`)).toBe(
-      "CG exporté : 6 message(s) ajouté(s), 0 doublon(s) ignoré(s). 1 message(s) illisible(s) non envoyé(s).",
+      "CG exporté : 7 message(s) ajouté(s), 0 doublon(s) ignoré(s). 1 message(s) illisible(s) non envoyé(s).",
     );
     expect(lire(`$("#o_exportCg").prop("disabled")`)).toBe(false);
     expect(lire(`$("#o_exportCg").text()`)).toBe("Exporter le CG");
     await lire(`ExportCG.exporter(document.getElementById("o_exportCg"))`);
-    expect(lire(`TOASTS[1].text`)).toMatch(/^CG exporté : 0 message\(s\) ajouté\(s\), 6 doublon/);
-    expect(fichier.onglets.CG.grille).toHaveLength(7);
+    expect(lire(`TOASTS[1].text`)).toMatch(/^CG exporté : 0 message\(s\) ajouté\(s\), 7 doublon/);
+    expect(fichier.onglets.CG.grille).toHaveLength(8);
   });
 
   test("bouton désactivé pendant l'envoi", async () => {

@@ -105,7 +105,10 @@ class ExportCG {
         String(t == null ? "" : t)
           .replace(/\s+/g, " ")
           .trim(),
-      corps = espaces(message) || alternatifs.map(espaces).filter(Boolean).join(" ") || "[image]",
+      corps =
+        espaces(message) ||
+        alternatifs.map(espaces).filter(Boolean).join(" ") ||
+        (alternatifs.length ? "[image]" : "[message vide]"),
       tag = espaces(alliance);
     return `${espaces(pseudo)}${tag ? `(${tag})` : ""} : ${corps}`;
   }

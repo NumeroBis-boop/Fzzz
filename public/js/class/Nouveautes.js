@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.175.0",
+    notes: [
+      "Chat général : un bouton « Exporter le CG », réservé au mainteneur, archive les messages affichés dans son Google Sheet. Rien ne change pour les autres joueurs.",
+    ],
+  },
+  {
     version: "1.174.0",
     notes: [
       "Lanceur de chasses : une colonne « JSN min » peut montrer, pour chaque chasse, les JSN à envoyer au moins (ses pertes max estimées), en rouge quand la chasse en emporte moins. À cocher dans Préférences → Ressources, masquée par défaut.",

@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.175.1",
+    notes: [
+      "Page Membres de l'alliance : l'info-bulle d'un membre s'ouvre au-dessus du pointeur dans la moitié basse de l'écran, pour ne plus cacher le bas du tableau.",
+    ],
+  },
+  {
     version: "1.175.0",
     notes: [
       "Chat général : un bouton « Exporter le CG », réservé au mainteneur, archive les messages affichés dans son Google Sheet. Rien ne change pour les autres joueurs.",

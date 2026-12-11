@@ -821,3 +821,59 @@ test("police ajustée à chaque vue choisie et sur écran étroit (tableau entie
     page.lire(`AllianceFzzz.ajusterTaille = ajusterOrigine`);
   }
 });
+
+// Info-bulle d'une ligne : sous le pointeur, elle cachait le bas du tableau
+// (mainteneur, 11/12/2026) ; elle s'ouvre du côté où l'écran a le plus de place.
+describe("info-bulle des lignes : position", () => {
+  const position = (x: number, y: number, l: number, h: number, ecran: object, eviter?: object) =>
+    page.lire<{ left: number; top: number }>(
+      `AllianceFzzz.positionInfobulle(${x}, ${y}, ${l}, ${h}, ${JSON.stringify(ecran)}, ${JSON.stringify(eviter)})`,
+    );
+  const ecran = { x: 0, y: 0, largeur: 1000, hauteur: 1000 };
+
+  test("moitié haute de l'écran : sous le pointeur, comme avant", () => {
+    expect(position(300, 200, 400, 300, ecran)).toEqual({ left: 316, top: 212 });
+    expect(position(300, 494, 400, 300, ecran).top).toBe(506); // au milieu : dessous
+  });
+
+  test("moitié basse : au-dessus du pointeur, les lignes du dessous restent visibles", () => {
+    let p = position(300, 800, 400, 300, ecran);
+    expect(p.top).toBe(488);
+    expect(p.top + 300).toBeLessThan(800);
+    // page défilée : mêmes règles dans la partie visible
+    expect(position(300, 2850, 400, 300, { ...ecran, y: 2000 }).top).toBe(2538);
+  });
+
+  test("trop haute pour un côté : dans l'écran ; plus haute que l'écran : son haut visible", () => {
+    expect(position(300, 800, 400, 900, ecran).top).toBe(8);
+    expect(position(300, 200, 400, 900, ecran).top).toBe(92);
+    expect(position(300, 200, 400, 1200, ecran).top).toBe(8);
+    expect(position(300, 2200, 400, 1200, { ...ecran, y: 2000 }).top).toBe(2008);
+  });
+
+  test("à droite du pointeur, sans sortir de l'écran (inchangé)", () => {
+    expect(position(900, 200, 400, 100, ecran).left).toBe(592);
+    expect(position(-50, 200, 400, 100, ecran).left).toBe(8);
+    expect(position(900, 200, 400, 100, { ...ecran, x: 100 }).left).toBe(692);
+  });
+
+  test("bulle du tutoriel du côté choisi : de l'autre côté, si elle n'y est pas couverte", () => {
+    // tutoriel sous la ligne (écran haut) : l'info-bulle passe au-dessus
+    expect(
+      position(300, 273, 600, 128, ecran, { left: 418, top: 296, right: 796, bottom: 481 }).top,
+    ).toBe(133);
+    // tutoriel au-dessus (écran court, ligne dans la moitié basse) : l'info-bulle reste dessous
+    let court = { ...ecran, hauteur: 420 };
+    expect(
+      position(300, 273, 600, 128, court, { left: 418, top: 65, right: 796, bottom: 248 }).top,
+    ).toBe(284);
+    // tutoriel loin du côté choisi : rien ne change
+    expect(
+      position(300, 800, 400, 300, ecran, { left: 0, top: 900, right: 1000, bottom: 990 }).top,
+    ).toBe(488);
+    // couverte des deux côtés : le côté où il y a le plus de place
+    expect(
+      position(300, 500, 400, 300, ecran, { left: 0, top: 0, right: 1000, bottom: 1000 }).top,
+    ).toBe(512);
+  });
+});

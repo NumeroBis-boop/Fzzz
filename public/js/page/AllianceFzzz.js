@@ -634,10 +634,64 @@ class AllianceFzzz {
    * @static
    */
   static _placer($info, x, y) {
-    let largeur = $info.outerWidth(),
-      gauche = window.scrollX + 8,
-      droite = window.scrollX + document.documentElement.clientWidth - largeur - 8;
-    $info.css({ left: Math.max(gauche, Math.min(x + 16, droite)), top: y + 12 });
+    let tuto = $("#o_tutoBulle:visible")[0]?.getBoundingClientRect();
+    $info.css(
+      AllianceFzzz.positionInfobulle(
+        x,
+        y,
+        $info.outerWidth(),
+        $info.outerHeight(),
+        {
+          x: window.scrollX,
+          y: window.scrollY,
+          largeur: document.documentElement.clientWidth,
+          hauteur: document.documentElement.clientHeight,
+        },
+        tuto && {
+          left: tuto.left + window.scrollX,
+          top: tuto.top + window.scrollY,
+          right: tuto.right + window.scrollX,
+          bottom: tuto.bottom + window.scrollY,
+        },
+      ),
+    );
+  }
+  /**
+   * Position de l'info-bulle : du côté du pointeur où l'écran a le plus de
+   * place (au-dessus dans la moitié basse : sous le pointeur, elle cachait le
+   * bas du tableau), dans l'écran quand elle y tient, son haut visible sinon ;
+   * de l'autre côté si la bulle du tutoriel la couvrirait et pas là.
+   *
+   * @static
+   * @method positionInfobulle
+   * @param {Number} x pointeur (page)
+   * @param {Number} y pointeur (page)
+   * @param {Number} largeur de l'info-bulle
+   * @param {Number} hauteur de l'info-bulle
+   * @param {{x: Number, y: Number, largeur: Number, hauteur: Number}} ecran partie visible de la page
+   * @param {{left: Number, top: Number, right: Number, bottom: Number}} [eviter] bulle du tutoriel (page)
+   * @return {{left: Number, top: Number}}
+   */
+  static positionInfobulle(x, y, largeur, hauteur, ecran, eviter) {
+    let marge = 8,
+      left = Math.max(ecran.x + marge, Math.min(x + 16, ecran.x + ecran.largeur - largeur - marge)),
+      position = (/** @type {Boolean} */ dessous) => ({
+        left,
+        top: Math.max(
+          ecran.y + marge,
+          Math.min(dessous ? y + 12 : y - 12 - hauteur, ecran.y + ecran.hauteur - marge - hauteur),
+        ),
+      }),
+      couverte = (/** @type {{left: Number, top: Number}} */ p) =>
+        !!eviter &&
+        p.left < eviter.right &&
+        p.left + largeur > eviter.left &&
+        p.top < eviter.bottom &&
+        p.top + hauteur > eviter.top,
+      dessous = ecran.y + ecran.hauteur - (y + 12) >= y - 12 - ecran.y,
+      p = position(dessous);
+    if (couverte(p) && !couverte(position(!dessous))) p = position(!dessous);
+    return p;
   }
   /**
    * Données inventées de joueur_fictif : son TdC (le mien arrondi), une chasse

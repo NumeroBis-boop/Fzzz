@@ -235,6 +235,7 @@ class PageAttaquer {
         $("input[id^=unite]").on("input", () => this.majStatistique());
       }
       this.ajouterBoutons();
+      this.gardeesFormulaire();
       // on recupére le profil du joueur pour les coordonnées
       this._cible.getProfil().then((data) => {
         this._cible.chargerProfil(data);
@@ -371,6 +372,54 @@ class PageAttaquer {
       $("#o_synchro, #o_synchroSonde").prop("disabled", true);
       this.lancerSynchro(this._cible.attenteSynchro(), $("#o_sonder"), "Sonder");
     });
+  }
+  /**
+   * Unités gardées sous le formulaire d'attaque du jeu (demande du mainteneur, 13/12/2026) :
+   * le champ Armée de chaque unité vaut ce qu'elle a chez moi moins les unités gardées, à
+   * l'ouverture puis à chaque changement du bloc ; c'est le joueur qui lance l'attaque.
+   *
+   * @private
+   * @method gardeesFormulaire
+   */
+  gardeesFormulaire() {
+    // armée des colonnes Terrain, Fourmilière et Loge : les champs, réécrits ici, ne la
+    // donnent plus
+    let dispo = PageAttaquer.unitesDisponibles(),
+      armee = new Armee({
+        unite: Object.fromEntries(Object.entries(dispo).map(([nom, d]) => [nom, d.nb])),
+      });
+    this._gardeesJeu = new UnitesGardees("o_jeuGardees", () => this.appliquerGardees(), {
+      resultat: false,
+      autresACocher: true,
+    });
+    this._armeeJeu = armee;
+    $("#formulaireChoixArmee fieldset:eq(1)").append(this._gardeesJeu.html());
+    this._gardeesJeu.brancher();
+    armee.gardees = this._gardeesJeu.reglage;
+    // dans le formulaire du jeu : Entrée dans un champ du bloc lancerait l'attaque
+    $("#o_jeuGardees").on("keydown", "input", (e) => {
+      if (e.key == "Enter") e.preventDefault();
+    });
+    // un rechargement ne remet pas dans les champs les valeurs écrites ici (Firefox
+    // les restaure, et l'armée du Lanceur de Flood est lue dans ces champs)
+    Object.values(dispo).forEach((d) => $("#" + d.id).attr("autocomplete", "off"));
+    this.appliquerGardees();
+  }
+  /**
+   * Champs Armée du formulaire du jeu : l'armée moins les unités gardées du bloc.
+   *
+   * @private
+   * @method appliquerGardees
+   */
+  appliquerGardees() {
+    let disponibles = this._armeeJeu.disponibleFlood();
+    Object.entries(PageAttaquer.unitesDisponibles()).forEach(([nom, d]) => {
+      let u = Utils.indexUnite(nom);
+      // même écriture que le jeu (espaces entre les milliers), qu'il relit lui-même
+      if (u > 0) $("#" + d.id).val(numeral(disponibles[u - 1] || 0).format());
+    });
+    this._gardeesJeu.afficher(this._armeeJeu);
+    if (Utils.affichage("statArmee")) this.majStatistique();
   }
   /**
    * Lieu où part la sonde : celui des préférences, sinon celui de la liste.
@@ -617,7 +666,10 @@ class PageAttaquer {
     let methode = monProfil.parametre["methodeFlood"].valeur,
       // créneaux d'attaques simultanées encore libres (VA + 1 au total)
       creneaux = Math.max(0, this._nbAttaque);
-    this._unitesGardees = new UnitesGardees("o_floodGardees", () => this.actualiserFlood());
+    this._unitesGardees = new UnitesGardees("o_floodGardees", () => this.actualiserFlood(), {
+      resultat: false,
+      autresACocher: true,
+    });
     $(".simulateur:not(.o_blocAttaques):first")
       .append(`<fieldset id='o_prepaFlood' class='centre'><legend><span class='titre'>Lanceur de Flood</span> <span class='reduce'>(${creneaux} créneau${creneaux > 1 ? "x" : ""} libre${creneaux > 1 ? "s" : ""} sur ${monProfil.niveauRecherche[6] + 1})</span></legend>
             <table id='o_simulationFlood' class='o_maxWidth' cellspacing=0>

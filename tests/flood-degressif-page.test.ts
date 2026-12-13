@@ -44,12 +44,20 @@ const attaques = () =>
   page.lire<number[]>(`[1, 2, 3].map((i) => $("#o_attaque" + i).spinner("value"))`);
 const saisir = (ligne: number, valeur: number) =>
   page.lire(`$("#o_attaque${ligne}").spinner("value", ${valeur}).trigger("input")`);
-// bloc « Unités gardées pour cette attaque » du lanceur
-const gardees = () => page.lire<string>(`$("#o_floodGardees .o_gardeesTexte").text()`);
+// unités gardées par le bloc « Unités gardées pour cette attaque » du lanceur (la page
+// d'attaque n'en affiche plus la liste, demande du 13/12/2026)
+const gardees = () => page.lire<string>(`Armee.texteGardees(p._armee.gardeesFlood())`);
+// case « Ajouter d'autres unités à garder » cochée
+const cocherAutres = () =>
+  page.lire(`(() => {
+    let $c = $("#o_floodGardees .o_gardeesAutresCoche");
+    if (!$c.prop("checked")) $c.prop("checked", true).trigger("change");
+  })()`);
 // 1re ligne d'autres unités gardées, ajoutée si besoin : n unités
 const garderEnPlus = (n: number) =>
   page.lire(`(() => {
-    let $b = $("#o_floodGardees");
+    let $b = $("#o_floodGardees"), $c = $b.find(".o_gardeesAutresCoche");
+    if (!$c.prop("checked")) $c.prop("checked", true).trigger("change");
     if (!$b.find(".o_gardeesLigne").length) $b.find(".o_gardeesAjouter").trigger("click");
     $b.find(".o_gardeesNombre:first").spinner("value", ${n});
   })()`);
@@ -174,6 +182,52 @@ describe("page d'attaque : flood dégressif réglable", () => {
     ]);
   });
 
+  test("page d'attaque : ni la liste des unités gardées ni le lien « par défaut : Préférences » (demande du 13/12/2026)", () => {
+    ouvrir({ methodeFlood: 0, reserveFloodAuto: true });
+    expect(page.lire<number>(`$("#o_floodGardees .o_gardeesResultat").length`)).toBe(0);
+    expect(page.lire<number>(`$("#o_floodGardees .o_gardeesDefaut").length`)).toBe(0);
+    expect(page.lire<string>(`$("#o_floodGardees").text()`)).not.toContain("Préférences");
+  });
+
+  test("autres unités : « + ajouter une unité » seulement avec la case « Ajouter d'autres unités à garder » cochée", () => {
+    ouvrir({ methodeFlood: 0 });
+    const coche = () =>
+      page.lire<boolean>(`$("#o_floodGardees .o_gardeesAutresCoche").prop("checked")`);
+    const visibles = () =>
+      page.lire<string>(`$("#o_floodGardees .o_gardeesAutres")[0].style.display`) != "none";
+    expect(
+      page.lire<string>(`$("#o_floodGardees .o_gardeesAutresCoche").parent().text().trim()`),
+    ).toBe("Ajouter d'autres unités à garder");
+    // préférences sans autre unité : case décochée, rien à ajouter en vue
+    expect(coche()).toBe(false);
+    expect(visibles()).toBe(false);
+    saisir(1, 700000);
+    garderEnPlus(400000);
+    expect(coche()).toBe(true);
+    expect(visibles()).toBe(true);
+    expect(gardees()).toBe(nombre(400000) + " Jeunes Soldates Naines");
+    expect(attaques()).toEqual([600000, 0, 0]);
+    // décochée : ces unités ne sont plus gardées, la ligne reste pour un retour
+    page.lire(
+      `$("#o_floodGardees .o_gardeesAutresCoche").prop("checked", false).trigger("change")`,
+    );
+    expect(visibles()).toBe(false);
+    expect(gardees()).toBe("aucune");
+    saisir(1, 700000);
+    expect(attaques()).toEqual([700000, 0, 0]);
+    cocherAutres();
+    expect(gardees()).toBe(nombre(400000) + " Jeunes Soldates Naines");
+    expect(page.lire<number>(`$("#o_floodGardees .o_gardeesLigne").length`)).toBe(1);
+  });
+
+  test("préférences gardant d'autres unités : case cochée d'office, leurs lignes visibles", () => {
+    ouvrir({ methodeFlood: 0, reserveFlood: 1000, reserveFloodType: 1 });
+    expect(page.lire<boolean>(`$("#o_floodGardees .o_gardeesAutresCoche").prop("checked")`)).toBe(
+      true,
+    );
+    expect(page.lire<string>(`$("#o_floodGardees .o_gardeesAutres")[0].style.display`)).toBe("");
+  });
+
   test("antisondes gardées ou non pour cette attaque", () => {
     ouvrir({
       methodeFlood: 0,
@@ -201,6 +255,7 @@ describe("page d'attaque : flood dégressif réglable", () => {
   test("plusieurs lignes : toutes retirées des unités comptées et envoyées", () => {
     ouvrir({ methodeFlood: 0 });
     saisir(1, 900000);
+    cocherAutres();
     page.lire(`$("#o_floodGardees .o_gardeesAjouter").trigger("click")`);
     page.lire(`$("#o_floodGardees .o_gardeesNombre:eq(0)").spinner("value", 100000)`);
     // le bouton reste sous la dernière ligne : une 2e unité
@@ -227,6 +282,9 @@ describe("page d'attaque : flood dégressif réglable", () => {
       ),
     ).toBe(true);
     expect(page.lire<boolean>(`$("#o_floodGardees .o_gardeesAntisondes").prop("disabled")`)).toBe(
+      true,
+    );
+    expect(page.lire<boolean>(`$("#o_floodGardees .o_gardeesAutresCoche").prop("disabled")`)).toBe(
       true,
     );
     expect(page.lire<string>(`$("#o_floodGardees .o_gardeesAjouter")[0].style.display`)).toBe(

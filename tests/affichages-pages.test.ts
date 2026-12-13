@@ -140,7 +140,7 @@ describe("page d'attaque : une case par bouton ou ligne", () => {
         p.extraitArmee = () => ({});
         p.majStatistique = () => (vus[0] = true);
         p.formulaireFlood = () => (vus[1] = true);
-        p.ajouterBoutons = p.activerBoutons = p.plus = () => {};
+        p.ajouterBoutons = p.activerBoutons = p.plus = p.gardeesFormulaire = () => {};
         window.Armee = function () {};
         AttaqueLancee.afficherTableaux = () => {};
         AttaqueLancee.afficherRetours = () => {};

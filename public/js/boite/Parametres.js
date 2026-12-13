@@ -759,7 +759,9 @@ class BoiteParametre extends Boite {
         ${this.section(
           "Unités gardées au flood <span class='o_aideParam'>(par défaut, modifiables à chaque attaque)</span>",
           this._gardees.html() +
-            this.aide(`Nombre d'antisondes : ${this.lienOnglet("Armee", "onglet Armée")}.`),
+            this.aide(
+              `Elles servent aussi au bouton d'attaque du jeu : sur la page d'attaque, le champ Armée de chaque unité en est diminué dès l'ouverture, et le bloc sous ce bouton les change pour cette attaque. Nombre d'antisondes : ${this.lienOnglet("Armee", "onglet Armée")}.`,
+            ),
         )}
         ${this.section(
           "Sonder",

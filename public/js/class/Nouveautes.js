@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.178.0",
+    notes: [
+      "Page d'attaque : les unités gardées se règlent aussi sous le bouton d'attaque du jeu, dont les champs Armée en sont diminués, et d'autres unités ne s'ajoutent qu'avec la case « Ajouter d'autres unités à garder ». La liste des unités gardées et le lien vers les Préférences sous le Lanceur de Flood sont retirés.",
+    ],
+  },
+  {
     version: "1.177.0",
     notes: [
       "Page Convois, Récapitulatif : le convoi à faire reste sur la première ligne d'un joueur et une avance demandée passe dessous, chaque statut sur sa ligne, en face de son libellé dans « Statut des stocks ».",

@@ -3497,6 +3497,14 @@ html:not(.o_desactivee):not(.o_originePage)
 .o_syncReserve {
   min-height: 1.3em;
 }
+/* page d'attaque : compte à rebours sous les unités gardées du formulaire, sans marge (sa
+   ligne vide reste réservée), et un espace entre le cadre « Armée » et le Lanceur de Flood */
+#o_jeuGardees + #o_syncA {
+  margin: 0;
+}
+#o_prepaFlood {
+  margin-top: 24px;
+}
 #o_decSyncA {
   font-variant-numeric: tabular-nums;
 }

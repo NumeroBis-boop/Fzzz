@@ -393,7 +393,12 @@ class PageAttaquer {
       autresACocher: true,
     });
     this._armeeJeu = armee;
-    $("#formulaireChoixArmee fieldset:eq(1)").append(this._gardeesJeu.html());
+    // juste sous la ligne de retour de l'armée, sans espace vide : la ligne réservée au compte
+    // à rebours (#o_syncA) passe sous le bloc (demande du mainteneur, 13/12/2026)
+    let $cadre = $("#formulaireChoixArmee fieldset:eq(1)"),
+      $compte = $cadre.children("#o_syncA");
+    if ($compte.length) $compte.before(this._gardeesJeu.html());
+    else $cadre.append(this._gardeesJeu.html());
     this._gardeesJeu.brancher();
     armee.gardees = this._gardeesJeu.reglage;
     // dans le formulaire du jeu : Entrée dans un champ du bloc lancerait l'attaque

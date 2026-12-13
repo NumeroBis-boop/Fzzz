@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.178.1",
+    notes: [
+      "Page Convois, Récapitulatif : la coche ✅ d'un joueur reste sur la ligne de son convoi quand il a aussi demandé une avance. Page d'attaque : plus d'espace vide au-dessus des unités gardées, et un espace sépare le cadre « Armée » du Lanceur de Flood.",
+    ],
+  },
+  {
     version: "1.178.0",
     notes: [
       "Page d'attaque : les unités gardées se règlent aussi sous le bouton d'attaque du jeu, dont les champs Armée en sont diminués, et d'autres unités ne s'ajoutent qu'avec la case « Ajouter d'autres unités à garder ». La liste des unités gardées et le lien vers les Préférences sous le Lanceur de Flood sont retirés.",

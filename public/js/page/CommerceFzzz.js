@@ -1570,10 +1570,11 @@ class CommerceFzzz {
         `<span class='o_convoisAvance' title='Avance demandée par ${Utils.echapper(p)} sur le site de suivi (page Avances) : ${numeral(a).format()}'>(+${numeral(a).format()})</span>`,
       motAvance = (a) =>
         `<span class='o_convoisAvanceStatut' title='A demandé une avance de ${numeral(a).format()} sur le site de suivi (page Avances)'>(+avance)</span>`,
+      // entre parenthèses avec un +, comme l'avance (demande du 13/12/2026)
       montantLibre = (p, l) =>
-        `<span class='o_convoisPlaceLibre' title='Place libre de ${Utils.echapper(p)} : ${numeral(l).format()}'>${numeral(l).format()}</span>`,
+        `<span class='o_convoisPlaceLibre' title='Place libre de ${Utils.echapper(p)} : ${numeral(l).format()}'>(+${numeral(l).format()})</span>`,
       motLibre = (l) =>
-        `<span class='o_convoisPlaceLibreStatut' title='Place libre : ${numeral(l).format()}'>Place libre</span>`,
+        `<span class='o_convoisPlaceLibreStatut' title='Place libre : ${numeral(l).format()}'>(Place libre)</span>`,
       // 0 sans demande (site pas encore lu : provisoire() l'emporte dans chaque cellule)
       avance = (p) => (ouaf.avances ? ouaf.avances.get(p.toLowerCase()) || 0 : 0),
       // convoi à faire (null : aucun convoi prévu vers lui)
@@ -1609,24 +1610,17 @@ class CommerceFzzz {
           .join(" ");
       },
       // lignes d'un joueur dans « Convoi à faire » et « Statut des stocks » (demande du
-      // 13/12/2026) : le convoi sur la première, puis une ligne par statut (avance…) ; sans
-      // convoi, le premier statut prend la première ligne. convoi : montant ou null ; r : voir
-      // refuse ; statuts : [{type, montant, statut}]
+      // 13/12/2026) : le convoi sur la première avec son statut (« ✅ », « — » ou « ⚠️ Plein ⚠️ »,
+      // même avec une avance), puis une ligne par statut (avance…) ; sans convoi, le premier
+      // statut prend la première ligne. convoi : montant ou null ; r : voir refuse ;
+      // statuts : [{type, montant, statut}]
       composer = (convoi, r, statuts) => {
         let plein =
           r === true
             ? `<span class='o_convoisPlein' title='${TITRE_SANS_RECEPTION}'>⚠️ Plein ⚠️</span>`
             : "";
         if (convoi != null)
-          return [
-            {
-              type: "convoi",
-              montant: convoi,
-              // avec une avance, « (+avance) » à la place de « ✅ » ou de « — » (demande du 26/11/2026)
-              statut: plein || (statuts.some((l) => l.type == "avance") ? "" : choixSite(r)),
-            },
-            ...statuts,
-          ];
+          return [{ type: "convoi", montant: convoi, statut: plein || choixSite(r) }, ...statuts];
         if (!statuts.length)
           return [
             {

@@ -213,7 +213,7 @@ describe("Récapitulatif : « (+montant) » en vert après le convoi à faire", 
     // Alpha : convoi et avance, deux lignes alignées d'une colonne à l'autre
     expect(sousLignes("Alpha", 1)).toEqual(["convoi", "avance"]);
     expect(sousLignes("Alpha", 2)).toEqual(["convoi", "avance"]);
-    expect(lignes("Alpha", 2)).toEqual(["", "(+avance)"]);
+    expect(lignes("Alpha", 2)).toEqual(["✅", "(+avance)"]);
     expect(classe("Alpha")).toBe("o_convoisPlusieurs");
     // le lien du convoi à faire sur la première ligne, l'avance sur la deuxième
     expect(
@@ -257,11 +257,11 @@ describe("Récapitulatif : « (+montant) » en vert après le convoi à faire", 
     expect(css).toMatch(/\.o_convoisMembres \.o_convoisAvance \{\s*color: var\(--fzzz-succes\);/);
   });
 
-  test("colonne « Statut des stocks » : « (+avance) » en vert et en gras, à la place de « ✅ » ou de « — »", async () => {
+  test("colonne « Statut des stocks » : « (+avance) » en vert et en gras ; « ✅ » reste sur la ligne du convoi, l'avance seule le remplace", async () => {
     await ouvrir();
-    // forme demandée par le mainteneur le 26/11/2026 : « (+avance) » ; rien sur la ligne du
-    // convoi d'Alpha, « (+avance) » sur celle de son avance
-    expect(lignes("Alpha", 2)).toEqual(["", "(+avance)"]);
+    // forme demandée par le mainteneur le 26/11/2026 : « (+avance) » ; la coche sur la ligne
+    // du convoi d'Alpha (demande du 13/12/2026), « (+avance) » sur celle de son avance
+    expect(lignes("Alpha", 2)).toEqual(["✅", "(+avance)"]);
     expect(statut("Charlie")).toBe("(+avance)");
     expect(statut("Bravo")).toBe("✅");
     const $mot = `$("#o_convoisMembres tr[data-pseudo='Alpha'] .o_convoisAvanceStatut")`;
@@ -352,14 +352,21 @@ describe("lignes fictives du Récapitulatif, pour DoggyBag seulement (demande du
       ["convoi", "libre"],
       ["avance", "libre"],
     ]);
+    // la coche sur chaque ligne de convoi ; la place libre entre parenthèses avec un +, comme
+    // l'avance (demandes du 13/12/2026)
     expect(f.map((l) => l.statuts)).toEqual([
-      ["", "(+avance)", "Place libre"],
-      ["", "(+avance)"],
-      ["✅", "Place libre"],
-      ["(+avance)", "Place libre"],
+      ["✅", "(+avance)", "(Place libre)"],
+      ["✅", "(+avance)"],
+      ["✅", "(Place libre)"],
+      ["(+avance)", "(Place libre)"],
     ]);
-    expect(f[0]!.montants).toEqual([nombre(2500000), `(+${nombre(1000000)})`, nombre(750000)]);
-    expect(f[3]!.montants).toEqual([`(+${nombre(1000000)})`, nombre(750000)]);
+    expect(f[0]!.montants).toEqual([
+      nombre(2500000),
+      `(+${nombre(1000000)})`,
+      `(+${nombre(750000)})`,
+    ]);
+    expect(f[2]!.montants).toEqual([nombre(2500000), `(+${nombre(750000)})`]);
+    expect(f[3]!.montants).toEqual([`(+${nombre(1000000)})`, `(+${nombre(750000)})`]);
     expect(f.map((l) => l.nom)).toEqual(["Fictif 1", "Fictif 2", "Fictif 3", "Fictif 4"]);
     // en tête, avant les membres suivis
     expect(

@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { creerPage } from "./harnais";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 /**
  * Page d'attaque : unités gardées proposées aussi sous le formulaire d'attaque du
@@ -30,7 +32,7 @@ const page = creerPage(
 const lire = <T = any>(e: string) => page.lire<T>(e);
 
 /** Formulaire du jeu ; `jsn` : valeur du champ Armée des JSN (le jeu y met toute l'armée). */
-function ouvrir(reglages: object = {}, jsn = "36 210") {
+function ouvrir(reglages: object = {}, jsn = "36 210", compteARebours = false) {
   lire(`(() => {
     localStorage.clear();
     // préférences déjà au format des unités gardées « en plus » (sinon remises à 0)
@@ -46,6 +48,8 @@ function ouvrir(reglages: object = {}, jsn = "36 210") {
         <tr><td>Jeune Soldate</td><td></td><td></td><td>2 517</td><td><input type="tel" id="unite4" name="unite4" value="2 517"></td></tr>
       </tbody></table><input type="hidden" name="t" id="t" value="x">
       <center><input type="submit" name="ChoixArmee" value="Attaquer X !"></center></fieldset></form>\`;
+    // ligne réservée au compte à rebours, posée par ajouterBoutons avant le bloc
+    if (${compteARebours}) $("#formulaireChoixArmee fieldset:eq(1)").append("<p id='o_syncA' class='centre o_syncReserve'>&nbsp;</p>");
     window.p = Object.create(PageAttaquer.prototype);
     window.stats = 0;
     p.majStatistique = () => stats++;
@@ -57,6 +61,21 @@ const cocher = (classe: string, coche: boolean) =>
   lire(`$("#o_jeuGardees .${classe}").prop("checked", ${coche}).trigger("change")`);
 
 describe("unités gardées sous le formulaire d'attaque du jeu", () => {
+  test("sous la ligne de retour, sans espace vide : la ligne réservée au compte à rebours passe sous le bloc ; un espace avant le Lanceur de Flood (demande du 13/12/2026)", () => {
+    ouvrir({}, "36 210", true);
+    expect(
+      lire<string[]>(
+        `$("#formulaireChoixArmee fieldset:eq(1)").children().slice(-3).map((i, e) => e.id || e.tagName).get()`,
+      ),
+    ).toEqual(["CENTER", "o_jeuGardees", "o_syncA"]);
+    const css = readFileSync(join(__dirname, "..", "public", "css", "outiiil.css"), "utf8").replace(
+      /\/\*[\s\S]*?\*\//g,
+      "",
+    );
+    expect(css).toMatch(/#o_jeuGardees \+ #o_syncA \{\s*margin: 0;\s*\}/);
+    expect(css).toMatch(/#o_prepaFlood \{\s*margin-top: 24px;\s*\}/);
+  });
+
   test("à l'ouverture : antisondes des préférences gardées, champs Armée de l'armée moins elles", () => {
     ouvrir();
     // 1 en terrain + 50 en dôme (préférences par défaut), de la première unité disponible

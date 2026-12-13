@@ -950,26 +950,41 @@ class Armee {
     return liste.length ? liste.join(", ") : "aucune";
   }
   /**
-   * Répartit les unités sur les floods prévus, en prenant les premières unités
-   * de l'armée d'abord.
+   * Ordre dans lequel les floods prennent les unités : à partir de l'unité de
+   * Préférences → Attaque (« Première unité envoyée au flood », la Jeune
+   * Soldate Naine par défaut), les suivantes de l'armée, puis celles d'avant.
+   *
+   * @static
+   * @method ordreFlood
+   * @return {Array<Number>} indices d'Armee.unite
+   */
+  static ordreFlood() {
+    let n = NOM_UNITE.length - 1,
+      depart = parseInt(monProfil?.parametre?.["uniteDepartFlood"]?.valeur) || 0;
+    if (depart < 0 || depart >= n) depart = 0;
+    return Array.from({ length: n }, (_, k) => (depart + k) % n);
+  }
+  /**
+   * Répartit les unités sur les floods prévus, dans l'ordre d'Armee.ordreFlood.
    *
    * @method repartirUniteFlood
    * @param {Array<Number>} [disponibles] unités utilisables par type, toute l'armée par défaut
    */
   repartirUniteFlood(disponibles = this._unite) {
     this._repartition = new Array();
-    let iTabAvailableUnits = disponibles.slice(),
-      floods = this._floods.slice();
-    floods.forEach((f, i, tabFloods) => {
+    let restantes = disponibles.slice(),
+      ordre = Armee.ordreFlood();
+    this._floods.forEach((flood, i) => {
+      let aPlacer = flood;
       this._repartition[i] = new Array(14).fill(0);
-      iTabAvailableUnits.forEach((unite, j, tabUnite) => {
-        if (unite) {
-          this._repartition[i][j] = tabUnite[j] >= tabFloods[i] ? tabFloods[i] : tabUnite[j];
-          tabFloods[i] -= this._repartition[i][j];
-          tabUnite[j] -= this._repartition[i][j];
-          if (!tabFloods[i]) return false;
-        }
-      });
+      for (let j of ordre) {
+        if (aPlacer <= 0) break;
+        if (!(restantes[j] > 0)) continue;
+        let n = Math.min(restantes[j], aPlacer);
+        this._repartition[i][j] = n;
+        aPlacer -= n;
+        restantes[j] -= n;
+      }
     });
   }
   /**

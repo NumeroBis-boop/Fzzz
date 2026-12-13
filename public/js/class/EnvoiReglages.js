@@ -21,6 +21,7 @@ const UNITES_PARAMETRES = {
   sondeUnite: (/** @type {Number} */ v) => (v == 0 ? "Première disponible" : NOM_UNITE[v]),
   reserveFloodType: (/** @type {Number} */ v) =>
     v == 0 ? "Dernières unités de l'armée" : NOM_UNITE[v],
+  uniteDepartFlood: (/** @type {Number} */ v) => NOM_UNITE[v + 1],
 };
 
 /**

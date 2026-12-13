@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.179.0",
+    notes: [
+      "Préférences → Attaque : choisis la première unité envoyée au flood (par exemple les Soldates Naines, puis les Naines d'Elite…), les unités d'avant partant en dernier. Par défaut rien ne change : les Jeunes Soldates Naines d'abord.",
+    ],
+  },
+  {
     version: "1.178.1",
     notes: [
       "Page Convois, Récapitulatif : la coche ✅ d'un joueur reste sur la ligne de son convoi quand il a aussi demandé une avance. Page d'attaque : plus d'espace vide au-dessus des unités gardées, et un espace sépare le cadre « Armée » du Lanceur de Flood.",

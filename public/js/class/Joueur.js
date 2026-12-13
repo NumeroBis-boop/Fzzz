@@ -233,6 +233,16 @@ class Joueur {
       "Fourmilière (dôme)",
       "Loge impériale",
     ]);
+    // unité par laquelle les floods commencent (indice d'Armee.unite : 0, la Jeune Soldate
+    // Naine, comme avant), puis les suivantes de l'armée, celles d'avant en dernier
+    // (Armee.ordreFlood) ; liste posée à l'affichage des préférences (NOM_UNITE, content.js)
+    this._parametre["uniteDepartFlood"] = new Parametre(
+      "uniteDepartFlood",
+      "Première unité envoyée au flood",
+      "select",
+      0,
+      [],
+    );
     // unités gardées au flood en plus des antisondes (case reserveFloodAuto) :
     // première ligne, son unité dans reserveFloodType, les suivantes dans
     // reserveFloodAutres (voir Armee.gardeesParDefaut)

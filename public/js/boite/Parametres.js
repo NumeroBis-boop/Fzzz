@@ -141,6 +141,7 @@ class BoiteParametre extends Boite {
       "uniteAntisondeTerrain",
       "uniteAntisondeDome",
       "sondeUnite",
+      "uniteDepartFlood",
       "sondeQuantite",
       "sondeLieu",
       "uniteAntisondeTerrainType",
@@ -730,6 +731,7 @@ class BoiteParametre extends Boite {
   ongletAttaque() {
     let p = monProfil.parametre;
     p["sondeUnite"].valeurPossible = ["Première disponible", ...NOM_UNITE.slice(1)];
+    p["uniteDepartFlood"].valeurPossible = NOM_UNITE.slice(1);
     this._gardees = new UnitesGardees(
       "o_gardeesDefaut",
       () => {
@@ -754,6 +756,10 @@ class BoiteParametre extends Boite {
             p["floodImpactAuto"].getForm(
               "TdC à l'impact dès l'ouverture",
               "<span class='o_aideParam'>sans clic, mis dans les champs ; une valeur tapée est gardée</span>",
+            ) +
+            p["uniteDepartFlood"].getForm("Première unité envoyée au flood") +
+            this.aide(
+              "Les floods prennent d'abord toutes les unités choisies, puis celles qui les suivent dans l'ordre de l'armée (Jeune Soldate Naine, Soldate Naine, Naine d'Elite, Jeune Soldate…), et en dernier celles qui les précèdent. Par défaut, la Jeune Soldate Naine : l'ordre de l'armée. Vaut pour le Lanceur de Flood, le Multi-flood opti et l'onglet Multi-flood de la boîte Combat ; les unités gardées au flood restent à la maison quel que soit cet ordre.",
             ),
         )}
         ${this.section(

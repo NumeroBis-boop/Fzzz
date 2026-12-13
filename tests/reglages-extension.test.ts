@@ -83,6 +83,7 @@ describe("ce qui est envoyé", () => {
       monProfil.parametre.uniteAntisondeDomeType.valeur = 2;
       monProfil.parametre.sondeUnite.valeur = 1; // indice de NOM_UNITE, 0 : première disponible
       monProfil.parametre.degressifBase.valeur = 17.5;
+      monProfil.parametre.uniteDepartFlood.valeur = 1; // indice d'Armee.unite
     })()`);
     const v = lire<any[]>(`EnvoiReglages.valeurs()`);
     const par = (cle: string) => v.find((x) => x.cle == cle);
@@ -120,6 +121,7 @@ describe("ce qui est envoyé", () => {
     expect(par("parametre.floodImpactAuto").valeur).toBe("oui");
     expect(par("parametre.uniteAntisondeDomeType").valeur).toBe("Soldate Naine");
     expect(par("parametre.sondeUnite").valeur).toBe("Jeune Soldate Naine");
+    expect(par("parametre.uniteDepartFlood").valeur).toBe("Soldate Naine");
     expect(par("parametre.degressifBase").valeur).toBe("17,5");
     expect(par("partage.cdf")).toMatchObject({ groupe: "Partage de données", valeur: "non" });
     expect(par("partage.champignonniere").valeur).toBe("oui");

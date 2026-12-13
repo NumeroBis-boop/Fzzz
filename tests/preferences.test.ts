@@ -365,12 +365,19 @@ describe("onglets de la liste du mainteneur", () => {
         "degressifBase",
         "degressifRegle",
         "floodImpactAuto",
+        "uniteDepartFlood",
         "o_gardeesDefaut",
         "sondeUnite",
         "sondeQuantite",
         "sondeLieu",
       ]),
     );
+    // première unité envoyée au flood : les unités de NOM_UNITE sans l'ouvrière (deux ici), la Jeune
+    // Soldate Naine par défaut, choix gardé
+    expect(lire(`$("#uniteDepartFlood option").map((i, o) => o.textContent).get()`)).toEqual(
+      lire(`NOM_UNITE.slice(1)`),
+    );
+    expect(lire(`$("#uniteDepartFlood option:selected").text()`)).toBe("Jeune Soldate Naine");
     expect(dans("Alliance")).toContain("vueMembres");
     // colonnes de la vue « Floods et chasses en cours » : dans l'ordre de la liste du mainteneur
     expect(
@@ -551,6 +558,7 @@ describe("Préférences rangées par page : recherche, renvois, aides", () => {
     // le réglage d'abord, puis la section dont l'aide a les deux mots (unités de la CdF, « ni envoyé »)
     expect(resultats("UNITÉ envoyé")).toEqual([
       "Ressources › Lanceur de chasses › Unités envoyées en priorité pour l'XP",
+      "Attaque › Lanceur de Flood › Première unité envoyée au flood",
       "Attaque › Sonder › Unité envoyée en sonde",
       "Partage de données › Statistiques des membres",
     ]);

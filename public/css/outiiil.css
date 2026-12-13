@@ -3457,15 +3457,36 @@ html:not(.o_desactivee):not(.o_originePage)
 .o_convoisMembres td.o_convoisMembreStatut {
   white-space: normal;
 }
-/* avance demandée sur le site de suivi, en vert après le convoi à faire, sur la même ligne
-   que lui et que « (+avance) » (la cellule ne se replie pas : le tableau défile au besoin) */
+/* joueur à plusieurs statuts (convoi, avance…) : une ligne par statut dans « Convoi à faire »
+   et « Statut des stocks », sur une ligne chacune pour rester alignées ; le joueur et ses temps
+   sur la première */
+.o_convoisMembres tr.o_convoisPlusieurs > td {
+  vertical-align: baseline;
+}
+.o_convoisMembres .o_convoisSousLigne {
+  white-space: nowrap;
+}
+/* avance demandée sur le site de suivi, en vert */
 .o_convoisMembres .o_convoisAvance {
   color: var(--fzzz-succes);
 }
-/* « Avance » de la colonne « Statut des stocks » ; vert aussi sur une ligne en rouge */
+/* « (+avance) » de la colonne « Statut des stocks » ; vert aussi sur une ligne en rouge */
 .o_convoisMembres .o_convoisAvanceStatut {
   color: var(--fzzz-succes);
   font-weight: bold;
+}
+/* « Place libre » : pas encore donnée par le site, seulement sur les lignes fictives */
+.o_convoisMembres .o_convoisPlaceLibre {
+  color: var(--fzzz-info);
+}
+.o_convoisMembres .o_convoisPlaceLibreStatut {
+  color: var(--fzzz-info);
+  font-weight: bold;
+}
+/* lignes fictives (aperçu), comme le membre fictif de la page Membres */
+.o_convoisMembres tr.o_convoisFictive > td {
+  font-style: italic;
+  color: var(--fzzz-secondaire);
 }
 /* champ vers lequel Fzzz renvoie (mot de passe du suivi OUAF à renseigner) */
 .o_champSignale {

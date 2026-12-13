@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.177.0",
+    notes: [
+      "Page Convois, Récapitulatif : le convoi à faire reste sur la première ligne d'un joueur et une avance demandée passe dessous, chaque statut sur sa ligne, en face de son libellé dans « Statut des stocks ».",
+    ],
+  },
+  {
     version: "1.176.1",
     notes: [
       "Page Convois, Récapitulatif : le montant d'une avance demandée reste sur la même ligne que le convoi à faire et que « (+avance) ».",

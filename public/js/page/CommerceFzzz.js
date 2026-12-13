@@ -62,6 +62,18 @@ const EVENEMENT_CONVOI_ENREGISTRE = "o_convoiEnregistre";
 // Récapitulatif : info-bulle d'un destinataire qui ne veut pas de convois
 const TITRE_SANS_RECEPTION =
   "Ne veut pas de convois : case « Je ne souhaite pas recevoir de convois » cochée sur le site de suivi";
+// Récapitulatif : lignes fictives en tête du tableau, pour ces pseudos seulement (demande du
+// mainteneur, 13/12/2026) : aperçu des joueurs à plusieurs statuts, « Place libre » comprise,
+// que le site ne donne pas encore
+const JOUEURS_LIGNES_FICTIVES = ["doggybag"];
+const LIGNES_FICTIVES_CONVOIS = [
+  { convoi: 2500000, avance: 1000000, libre: 750000 },
+  { convoi: 2500000, avance: 1000000 },
+  { convoi: 2500000, libre: 750000 },
+  { avance: 1000000, libre: 750000 },
+];
+const TITRE_LIGNE_FICTIVE =
+  "Ligne fictive, visible seulement pour toi : montants inventés, pour voir la mise en page d'un joueur à plusieurs statuts. « Place libre » n'est pas encore donnée par le site de suivi.";
 
 /**
  * Ajouts Fzzz à la page /commerce.php : lecture des convois en cours, et
@@ -1548,20 +1560,20 @@ class CommerceFzzz {
         if (ouaf.soldes && ouaf.soldes.has(cle)) return ouaf.soldes.get(cle);
         return ouaf.sansReception ? ouaf.sansReception.get(cle) : undefined;
       },
-      // a : avance demandée par p sur la page Avances du site (voir avance)
-      statut = (p, a) => {
-        if (provisoire()) return provisoire();
-        let r = refuse(p),
-          mot = a
-            ? `<span class='o_convoisAvanceStatut' title='A demandé une avance de ${numeral(a).format()} sur le site de suivi (page Avances)'>(+avance)</span>`
-            : "";
-        if (r === true)
-          return `<span class='o_convoisPlein' title='${TITRE_SANS_RECEPTION}'>⚠️ Plein ⚠️</span>${mot ? " " + mot : ""}`;
-        if (mot) return mot;
-        if (r == null)
-          return `<span class='small' title='${ouaf.soldes ? "Absent de la page Soldes du site de suivi" : "Aucun convoi prévu vers ce joueur sur le site de suivi"} : son choix n&#39;y est pas donné'>—</span>`;
-        return "<span title='Accepte les convois (site de suivi)'>✅</span>";
-      },
+      // « ✅ » ou « — » : ce que le site dit du choix de p (r : voir refuse)
+      choixSite = (r) =>
+        r == null
+          ? `<span class='small' title='${ouaf.soldes ? "Absent de la page Soldes du site de suivi" : "Aucun convoi prévu vers ce joueur sur le site de suivi"} : son choix n&#39;y est pas donné'>—</span>`
+          : "<span title='Accepte les convois (site de suivi)'>✅</span>",
+      // a : avance demandée sur la page Avances du site (voir avance)
+      montantAvance = (p, a) =>
+        `<span class='o_convoisAvance' title='Avance demandée par ${Utils.echapper(p)} sur le site de suivi (page Avances) : ${numeral(a).format()}'>(+${numeral(a).format()})</span>`,
+      motAvance = (a) =>
+        `<span class='o_convoisAvanceStatut' title='A demandé une avance de ${numeral(a).format()} sur le site de suivi (page Avances)'>(+avance)</span>`,
+      montantLibre = (p, l) =>
+        `<span class='o_convoisPlaceLibre' title='Place libre de ${Utils.echapper(p)} : ${numeral(l).format()}'>${numeral(l).format()}</span>`,
+      motLibre = (l) =>
+        `<span class='o_convoisPlaceLibreStatut' title='Place libre : ${numeral(l).format()}'>Place libre</span>`,
       // 0 sans demande (site pas encore lu : provisoire() l'emporte dans chaque cellule)
       avance = (p) => (ouaf.avances ? ouaf.avances.get(p.toLowerCase()) || 0 : 0),
       // convoi à faire (null : aucun convoi prévu vers lui)
@@ -1575,20 +1587,12 @@ class CommerceFzzz {
           e = aRecevoir(p);
         return r == null && e == null ? null : (r || 0) - (e || 0);
       },
-      reste = (p, a) => {
-        if (provisoire()) return provisoire();
+      // montant de la ligne du convoi (null : aucun convoi prévu avec p)
+      montantConvoi = (p) => {
         let r = aFaire(p),
-          e = aRecevoir(p),
-          enAvance = a
-            ? `<span class='o_convoisAvance' title='Avance demandée par ${Utils.echapper(p)} sur le site de suivi (page Avances) : ${numeral(a).format()}'>(+${numeral(a).format()})</span>`
-            : "";
-        // sans convoi prévu, l'avance demandée prend la place du « — »
-        if (r == null && e == null)
-          return (
-            enAvance ||
-            "<span class='small' title='Aucun convoi prévu avec ce joueur sur le site de suivi'>—</span>"
-          );
-        let montant = [
+          e = aRecevoir(p);
+        if (r == null && e == null) return null;
+        return [
           r == null
             ? ""
             : r > 0
@@ -1603,8 +1607,54 @@ class CommerceFzzz {
         ]
           .filter(Boolean)
           .join(" ");
-        return enAvance ? `<span class='o_convoisReste'>${montant}</span> ${enAvance}` : montant;
       },
+      // lignes d'un joueur dans « Convoi à faire » et « Statut des stocks » (demande du
+      // 13/12/2026) : le convoi sur la première, puis une ligne par statut (avance…) ; sans
+      // convoi, le premier statut prend la première ligne. convoi : montant ou null ; r : voir
+      // refuse ; statuts : [{type, montant, statut}]
+      composer = (convoi, r, statuts) => {
+        let plein =
+          r === true
+            ? `<span class='o_convoisPlein' title='${TITRE_SANS_RECEPTION}'>⚠️ Plein ⚠️</span>`
+            : "";
+        if (convoi != null)
+          return [
+            {
+              type: "convoi",
+              montant: convoi,
+              // avec une avance, « (+avance) » à la place de « ✅ » ou de « — » (demande du 26/11/2026)
+              statut: plein || (statuts.some((l) => l.type == "avance") ? "" : choixSite(r)),
+            },
+            ...statuts,
+          ];
+        if (!statuts.length)
+          return [
+            {
+              type: "convoi",
+              montant:
+                "<span class='small' title='Aucun convoi prévu avec ce joueur sur le site de suivi'>—</span>",
+              statut: plein || choixSite(r),
+            },
+          ];
+        return statuts.map((l, i) => (i || !plein ? l : { ...l, statut: `${plein} ${l.statut}` }));
+      },
+      lignesJoueur = (p, a) =>
+        composer(
+          montantConvoi(p),
+          refuse(p),
+          a ? [{ type: "avance", montant: montantAvance(p, a), statut: motAvance(a) }] : [],
+        ),
+      // une seule ligne : son contenu tel quel ; plusieurs : une par statut, alignées d'une
+      // colonne à l'autre
+      cellule = (lignes, cle) =>
+        lignes.length == 1
+          ? lignes[0][cle]
+          : lignes
+              .map(
+                (l) =>
+                  `<div class='o_convoisSousLigne' data-ligne='${l.type}'>${l[cle] || "&nbsp;"}</div>`,
+              )
+              .join(""),
       // total de « Mes convois » donné par le site, quels que soient les membres du tableau
       total = () => provisoire() || numeral(ouaf.total || 0).format(),
       erreurSite = (/** @type {any} */ e) =>
@@ -1627,18 +1677,50 @@ class CommerceFzzz {
         if (!p)
           return `<tr class='o_convoisMembreVide'><td>${choix()}</td><td>—</td>${colonneStatut ? "<td>—</td>" : ""}<td>—</td><td>—</td><td></td></tr>`;
         let t = trajet(p),
-          a = avance(p),
-          marques =
-            refuse(p) === true
-              ? [barree && "o_convoisBarree", rouge && "o_convoisRouge"].filter(Boolean)
-              : [];
-        return `<tr data-pseudo='${Utils.echapper(p)}'${marques.length ? ` class='${marques.join(" ")}' title='${TITRE_SANS_RECEPTION}'` : ""}><td>${lien(p)}</td>
-          <td>${reste(p, a)}</td>
-          ${colonneStatut ? `<td class='o_convoisMembreStatut'>${statut(p, a)}</td>` : ""}
+          lignes = provisoire() ? null : lignesJoueur(p, avance(p)),
+          refuseTout = refuse(p) === true,
+          classes = [
+            refuseTout && barree && "o_convoisBarree",
+            refuseTout && rouge && "o_convoisRouge",
+            lignes && lignes.length > 1 && "o_convoisPlusieurs",
+          ].filter(Boolean);
+        return `<tr data-pseudo='${Utils.echapper(p)}'${classes.length ? ` class='${classes.join(" ")}'` : ""}${refuseTout && (barree || rouge) ? ` title='${TITRE_SANS_RECEPTION}'` : ""}><td>${lien(p)}</td>
+          <td>${lignes ? cellule(lignes, "montant") : provisoire()}</td>
+          ${colonneStatut ? `<td class='o_convoisMembreStatut'>${lignes ? cellule(lignes, "statut") : provisoire()}</td>` : ""}
           <td>${t == null ? "<span class='small' title='Position inconnue : « Actualiser les positions » en bas de ce tableau'>?</span>" : hms(t)}</td>
           <td class='o_convoisMembreRetour'>${t == null ? "—" : Horloge.clic().add(t, "s").format("DD/MM HH:mm")}</td>
           <td><span class='o_convoisMembreRetirer' title='Ne plus suivre ce membre'>✕</span></td></tr>`;
       },
+      // en tête du tableau, ni triées ni comptées (pas de data-pseudo), sans lien ni clic
+      fictives = () =>
+        JOUEURS_LIGNES_FICTIVES.includes(
+          String(monProfil.pseudo || "")
+            .trim()
+            .toLowerCase(),
+        )
+          ? LIGNES_FICTIVES_CONVOIS.map((f, i) => {
+              let nom = `Fictif ${i + 1}`,
+                statuts = [];
+              if (f.avance)
+                statuts.push({
+                  type: "avance",
+                  montant: montantAvance(nom, f.avance),
+                  statut: motAvance(f.avance),
+                });
+              if (f.libre)
+                statuts.push({
+                  type: "libre",
+                  montant: montantLibre(nom, f.libre),
+                  statut: motLibre(f.libre),
+                });
+              let lignes = composer(
+                f.convoi == null ? null : numeral(f.convoi).format(),
+                false,
+                statuts,
+              );
+              return `<tr class='o_convoisFictive${lignes.length > 1 ? " o_convoisPlusieurs" : ""}' title='${Utils.echapper(TITRE_LIGNE_FICTIVE)}'><td>${nom}</td><td>${cellule(lignes, "montant")}</td>${colonneStatut ? `<td class='o_convoisMembreStatut'>${cellule(lignes, "statut")}</td>` : ""}<td>—</td><td class='o_convoisMembreRetour'>—</td><td></td></tr>`;
+            }).join("")
+          : "",
       // encadré à part, comme « Organiser un convoi » : bien distinct des convois en cours
       $bloc = $(`<div id='o_convoisMembres' class='boite_amelioration simulateur centre'>
           <div class='o_convoisMembresTitre'><span class='titre'>Récapitulatif</span></div>
@@ -1721,7 +1803,9 @@ class CommerceFzzz {
         let vides = $bloc.find(".o_convoisMembreVide").length || (suivis.length ? 0 : 1);
         $bloc
           .find("tbody")
-          .html(ordonnes().map(ligne).join("") + Array(vides).fill(ligne("")).join(""));
+          .html(
+            fictives() + ordonnes().map(ligne).join("") + Array(vides).fill(ligne("")).join(""),
+          );
         $bloc.find(".o_convoisTotalMontant").html(total());
         icones();
         majPositions();

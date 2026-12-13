@@ -415,8 +415,12 @@ describe("convois à recevoir : en négatif dans « Convoi à faire »", () => {
   test("reste à recevoir de chacun en négatif, 0 quand tout est reçu, « — » sans convoi prévu", async () => {
     await ouvrir({ mes: RECOIT });
     expect(cellule("Alpha")).toBe(lire(`numeral(-3800).format()`));
-    // Bravo a aussi demandé une avance : affichée comme avant
-    expect(cellule("Bravo")).toBe(`0 (+${nombre(500)})`);
+    // Bravo a aussi demandé une avance : sur une deuxième ligne, sous le 0 (demande du 13/12/2026)
+    expect(
+      lire<string[]>(
+        `$("#o_convoisMembres tr[data-pseudo='Bravo'] td:eq(1) .o_convoisSousLigne").map((i, e) => $(e).text()).get()`,
+      ),
+    ).toEqual(["0", `(+${nombre(500)})`]);
     expect(cellule("Charlie")).toBe("—");
     // pas un lien : rien à envoyer à Alpha
     expect(

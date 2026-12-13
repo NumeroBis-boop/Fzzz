@@ -651,6 +651,7 @@ class OuafSuivi {
    * Choix des destinataires de « Mes convois » : chaque ligne du site porte
    * `sans_reception`, la case « Je ne souhaite pas recevoir de convois » de
    * son destinataire. Un destinataire sans ligne n'y a pas de choix connu.
+   * Ne sert plus qu'à défaut de la page Soldes (soldesSansReception).
    *
    * @static
    * @method sansReception
@@ -665,6 +666,45 @@ class OuafSuivi {
       choix.set(cle, Boolean(choix.get(cle)) || l.sans_reception);
     });
     return choix;
+  }
+  /**
+   * Choix de chaque membre d'après la page Soldes du site (/api/balance),
+   * comme le site l'affiche (estSansReception de son app.js) : le
+   * `sans_reception` booléen d'un membre, sinon sa présence dans
+   * `refus_convois`. Lu dans les scripts de la page, enregistrés par le
+   * mainteneur le 12/12/2026 ; la réponse elle-même n'a pas été vue.
+   *
+   * @static
+   * @method soldesSansReception
+   * @param {any} soldes réponse de /api/balance
+   * @return {Map<string, boolean>} pseudo en minuscules → ne veut pas de convois
+   */
+  static soldesSansReception(soldes) {
+    let choix = new Map(),
+      refus = new Set(
+        (Array.isArray(soldes && soldes.refus_convois) ? soldes.refus_convois : []).map((p) =>
+          String(p).toLowerCase(),
+        ),
+      );
+    (Array.isArray(soldes && soldes.membres) ? soldes.membres : []).forEach((m) => {
+      if (!m || !m.pseudo) return;
+      let cle = String(m.pseudo).toLowerCase();
+      choix.set(cle, typeof m.sans_reception == "boolean" ? m.sans_reception : refus.has(cle));
+    });
+    refus.forEach((cle) => {
+      if (cle && !choix.has(cle)) choix.set(cle, true);
+    });
+    return choix;
+  }
+  /**
+   * @static
+   * @method lireSoldes
+   * @return {Promise<Map<string, boolean>>} voir soldesSansReception
+   */
+  static lireSoldes() {
+    return OuafSuivi.connecter().then(() =>
+      OuafSuivi.requete("GET", "/api/balance").then(OuafSuivi.soldesSansReception),
+    );
   }
   /**
    * Demandes d'avance publiées sur le site (page Avances, « Demandes

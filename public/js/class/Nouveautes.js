@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.176.0",
+    notes: [
+      "Page Convois : « ⚠️ Plein ⚠️ » et les autres marques d'un joueur qui ne veut pas de convois viennent maintenant de la page Soldes du site de suivi, pour tous les membres, et plus seulement pour ceux à qui tu livres.",
+    ],
+  },
+  {
     version: "1.175.1",
     notes: [
       "Page Membres de l'alliance : l'info-bulle d'un membre s'ouvre au-dessus du pointeur dans la moitié basse de l'écran, pour ne plus cacher le bas du tableau.",

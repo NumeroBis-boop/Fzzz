@@ -6,12 +6,14 @@ import { creerPage } from "./harnais";
 /**
  * Récapitulatif de la page Convois : un destinataire qui a coché « Je ne
  * souhaite pas recevoir de convois » sur le site de suivi (demande du
- * mainteneur, 19/11/2026). Le site le donne sur chaque ligne de « Mes
- * convois » (`sans_reception`, réponses relevées par le mainteneur le
- * 19/11/2026) ; le Récapitulatif le montre avec les marques cochées dans les
- * Préférences, cumulables (demande du même jour) : ligne barrée, ligne en
- * rouge, colonne « Statut des stocks », les trois cochées par défaut (demande
- * du 20/11/2026). Joueurs et montants inventés.
+ * mainteneur, 19/11/2026). Depuis 1.176.0 (demande du 13/12/2026) le choix de
+ * chaque membre vient de la page Soldes du site (/api/balance, forme lue dans
+ * ses scripts : `membres[].sans_reception`, `refus_convois`) ; à défaut, des
+ * lignes de « Mes convois » (`sans_reception`, réponses relevées par le
+ * mainteneur le 19/11/2026). Le Récapitulatif le montre avec les marques
+ * cochées dans les Préférences, cumulables (demande du 19/11/2026) : ligne
+ * barrée, ligne en rouge, colonne « Statut des stocks », les trois cochées par
+ * défaut (demande du 20/11/2026). Joueurs et montants inventés.
  */
 const page = creerPage(
   [
@@ -77,7 +79,7 @@ const CASES: [keyof Marques, string][] = [
 async function ouvrir(
   marques: Marques = {},
   code = "secret",
-  test: { journal?: boolean; simule?: string } = {},
+  test: { journal?: boolean; simule?: string; soldes?: unknown } = {},
 ) {
   const cases = CASES.filter(([m]) => marques[m] !== undefined).map(([m, cle]) => [
     "fzzz_affichage_" + cle,
@@ -93,7 +95,17 @@ async function ouvrir(
     window.monProfil = new Joueur({ pseudo: "Moi", x: 10, y: 10, niveauRecherche: [0, 0, 0, 0, 0, 0, 5, 0, 0, 0] });
     OuafSuivi.lireCode = () => Promise.resolve(${JSON.stringify(code)});
     OuafSuivi.connecter = () => Promise.resolve();
-    OuafSuivi.requete = (methode, chemin) => Promise.resolve(chemin == "/api/mes" ? ${JSON.stringify(MES)} : {});
+    window.CHEMINS = [];
+    const soldes = ${JSON.stringify(test.soldes ?? {})};
+    OuafSuivi.requete = (methode, chemin) => {
+      CHEMINS.push(chemin);
+      // après « Mes convois » : le Récapitulatif doit se redessiner à sa réponse
+      if (chemin == "/api/balance")
+        return new Promise((ok, ko) =>
+          setTimeout(() => (soldes == "erreur" ? ko(new Error("erreur 404")) : ok(soldes)), 15),
+        );
+      return Promise.resolve(chemin == "/api/mes" ? ${JSON.stringify(MES)} : {});
+    };
     document.body.innerHTML = '<div id="data"><div id="pseudo">Moi</div><div id="tag_alliance">TAG</div></div><div id="centre"><h3>Convois en cours:</h3><p>Aucun convoi</p></div>';
     CommerceFzzz.membresSuivis();
   })()`);
@@ -101,6 +113,11 @@ async function ouvrir(
   const lu = `$("#o_convoisMembres tr[data-pseudo='Alpha'] td:eq(1)").text().trim() != "…"`;
   for (let i = 0; i < 100 && !lire<boolean>(lu); i++) await new Promise((r) => setTimeout(r, 5));
   expect(lire<boolean>(lu)).toBe(true);
+}
+/** La page Soldes est lue à part : attendre ce qu'elle doit changer. */
+async function attendre(condition: () => boolean) {
+  for (let i = 0; i < 100 && !condition(); i++) await new Promise((r) => setTimeout(r, 5));
+  expect(condition()).toBe(true);
 }
 const classe = (pseudo: string) =>
   lire<string>(`$("#o_convoisMembres tr[data-pseudo='${pseudo}']").attr("class") || ""`);
@@ -129,6 +146,118 @@ describe("choix des destinataires lu dans « Mes convois »", () => {
       ["bravo", false],
     ]);
     expect(lire(`OuafSuivi.sansReception(undefined).size`)).toBe(0);
+  });
+});
+
+/** Page Soldes (/api/balance) : Charlie n'a de choix que par `refus_convois`. */
+const SOLDES = {
+  stamp: "2026-12-11_2042",
+  membres: [
+    { pseudo: "alpha", tdc_moyen: 1000, solde: 5, sans_reception: true },
+    { pseudo: "Bravo", tdc_moyen: 2000, solde: -5, sans_reception: false },
+    { pseudo: "Charlie", tdc_moyen: 3000, solde: 0 },
+  ],
+  refus_convois: ["CHARLIE"],
+};
+
+describe("choix des membres lu dans la page Soldes du site", () => {
+  test("sans_reception booléen d'un membre, sinon refus_convois ; casse ignorée ; un refus hors des membres compte", () => {
+    expect(
+      lire(`[...OuafSuivi.soldesSansReception({
+        membres: [
+          { pseudo: "Alpha", sans_reception: true },
+          { pseudo: "Bravo", sans_reception: false },
+          { pseudo: "Charlie" },
+          { pseudo: "Delta" },
+          { pseudo: "Echo", sans_reception: false },
+          {},
+        ],
+        refus_convois: ["charlie", "ECHO", "Foxtrot"],
+      })]`),
+    ).toEqual([
+      ["alpha", true],
+      ["bravo", false],
+      ["charlie", true],
+      ["delta", false],
+      // le booléen du membre l'emporte, comme sur le site
+      ["echo", false],
+      ["foxtrot", true],
+    ]);
+    expect(lire(`OuafSuivi.soldesSansReception({ vide: true }).size`)).toBe(0);
+    expect(lire(`OuafSuivi.soldesSansReception(undefined).size`)).toBe(0);
+    expect(lire(`OuafSuivi.soldesSansReception({ membres: "x", refus_convois: 3 }).size`)).toBe(0);
+  });
+});
+
+describe("Récapitulatif : choix pris dans la page Soldes", () => {
+  test("Charlie, sans convoi prévu vers lui, est marqué ; un seul GET /api/balance", async () => {
+    await ouvrir({}, "secret", { soldes: SOLDES });
+    await attendre(() => cellules("Charlie")[2] == "⚠️ Plein ⚠️");
+    expect(classe("Charlie").split(" ").sort()).toEqual(["o_convoisBarree", "o_convoisRouge"]);
+    expect(titre("Charlie")).toContain("Ne veut pas de convois");
+    expect(cellules("Alpha")[2]).toBe("⚠️ Plein ⚠️");
+    expect(cellules("Bravo")[2]).toBe("✅");
+    expect(classe("Bravo")).toBe("");
+    expect(lire<string[]>(`CHEMINS.filter((c) => c == "/api/balance")`)).toEqual(["/api/balance"]);
+  });
+
+  test("la page Soldes l'emporte sur « Mes convois »", async () => {
+    await ouvrir({}, "secret", {
+      soldes: { membres: [{ pseudo: "Alpha", sans_reception: false }], refus_convois: [] },
+    });
+    await attendre(() => cellules("Alpha")[2] == "✅");
+    expect(classe("Alpha")).toBe("");
+  });
+
+  test("membre absent de la page Soldes et sans ligne : « — », dit dans l'info-bulle", async () => {
+    await ouvrir({ colonne: true }, "secret", {
+      soldes: { membres: [{ pseudo: "Bravo", sans_reception: false }] },
+    });
+    const info = () =>
+      lire<string>(`$("#o_convoisMembres tr[data-pseudo='Charlie'] td:eq(2) span").attr("title")`);
+    await attendre(() => /Soldes/.test(info() || ""));
+    expect(cellules("Charlie")[2]).toBe("—");
+    expect(info()).toContain("Absent de la page Soldes");
+    // Alpha n'y est pas non plus : sa ligne de « Mes convois » sert
+    expect(cellules("Alpha")[2]).toBe("⚠️ Plein ⚠️");
+  });
+
+  test("page Soldes illisible : choix de « Mes convois », noté au journal", async () => {
+    lire(`Journal.installer(); Journal.vider();`);
+    await ouvrir({}, "secret", { soldes: "erreur" });
+    const note = () =>
+      lire<boolean>(`Journal.entrees().some((e) => /page Soldes du site non lue/.test(e.m))`);
+    await attendre(note);
+    expect(cellules("Alpha")[2]).toBe("⚠️ Plein ⚠️");
+    expect(cellules("Charlie")[2]).toBe("—");
+    expect(
+      lire(`$("#o_convoisMembres tr[data-pseudo='Charlie'] td:eq(2) span").attr("title")`),
+    ).toContain("Aucun convoi prévu");
+  });
+
+  test("soldes pas encore calculés sur le site : « Mes convois » seul", async () => {
+    await ouvrir({}, "secret", { soldes: { vide: true } });
+    await attendre(() => lire<string[]>(`CHEMINS`).includes("/api/balance"));
+    expect(cellules("Charlie")[2]).toBe("—");
+    expect(
+      lire(`$("#o_convoisMembres tr[data-pseudo='Charlie'] td:eq(2) span").attr("title")`),
+    ).toContain("Aucun convoi prévu");
+  });
+
+  test("aucune marque cochée : la page Soldes n'est pas lue", async () => {
+    await ouvrir({ barree: false, rouge: false, colonne: false }, "secret", { soldes: SOLDES });
+    expect(lire<string[]>(`CHEMINS`)).not.toContain("/api/balance");
+    expect(classe("Charlie")).toBe("");
+  });
+
+  test("pas relue après un convoi enregistré", async () => {
+    await ouvrir({}, "secret", { soldes: SOLDES });
+    await attendre(() => cellules("Charlie")[2] == "⚠️ Plein ⚠️");
+    lire(`$(document).trigger(EVENEMENT_CONVOI_ENREGISTRE)`);
+    // les Récapitulatifs des tests précédents écoutent aussi l'évènement : au moins une relecture
+    await attendre(() => lire<string[]>(`CHEMINS`).filter((c) => c == "/api/mes").length >= 2);
+    expect(lire<string[]>(`CHEMINS`).filter((c) => c == "/api/balance").length).toBe(1);
+    expect(cellules("Charlie")[2]).toBe("⚠️ Plein ⚠️");
   });
 });
 

@@ -142,9 +142,11 @@ describe("demandes d'avance lues dans /api/avances", () => {
 describe("Récapitulatif : « (+montant) » en vert après le convoi à faire", () => {
   test("convoi à faire puis l'avance demandée ; sans demande, rien ; sans convoi prévu, l'avance à la place du « — »", async () => {
     await ouvrir();
-    // la case « Je ne souhaite pas recevoir de convois » : mon profil, lu une fois
+    // la case « Je ne souhaite pas recevoir de convois » : mon profil, lu une fois ;
+    // le choix des autres membres : la page Soldes, lue une fois (1.176.0)
     expect(lire(`lectures.slice().sort()`)).toEqual([
       "GET /api/avances",
+      "GET /api/balance",
       "GET /api/mes",
       "GET /api/profil",
     ]);

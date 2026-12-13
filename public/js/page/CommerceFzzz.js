@@ -1517,6 +1517,8 @@ class CommerceFzzz {
         etat: "attente",
         membres: [],
         sansReception: null,
+        // choix de chaque membre d'après la page Soldes du site (null : pas lue)
+        soldes: null,
         avances: null,
       },
       barree = Utils.affichage("convoisSansReceptionBarree"),
@@ -1539,8 +1541,13 @@ class CommerceFzzz {
             : ouaf.etat == "erreur"
               ? `<span class='small' title='${Utils.echapper(ouaf.erreur || "")}'>?</span>`
               : null,
-      // vrai : ne veut pas de convois ; indéfini : le site ne le dit pas (aucune ligne vers lui)
-      refuse = (p) => (ouaf.sansReception ? ouaf.sansReception.get(p.toLowerCase()) : undefined),
+      // vrai : ne veut pas de convois ; indéfini : le site ne le dit pas. La page
+      // Soldes donne tous les membres ; « Mes convois », à défaut, ceux à qui je livre
+      refuse = (p) => {
+        let cle = p.toLowerCase();
+        if (ouaf.soldes && ouaf.soldes.has(cle)) return ouaf.soldes.get(cle);
+        return ouaf.sansReception ? ouaf.sansReception.get(cle) : undefined;
+      },
       // a : avance demandée par p sur la page Avances du site (voir avance)
       statut = (p, a) => {
         if (provisoire()) return provisoire();
@@ -1552,7 +1559,7 @@ class CommerceFzzz {
           return `<span class='o_convoisPlein' title='${TITRE_SANS_RECEPTION}'>⚠️ Plein ⚠️</span>${mot ? " " + mot : ""}`;
         if (mot) return mot;
         if (r == null)
-          return "<span class='small' title='Aucun convoi prévu vers ce joueur sur le site de suivi : son choix n&#39;y est pas donné'>—</span>";
+          return `<span class='small' title='${ouaf.soldes ? "Absent de la page Soldes du site de suivi" : "Aucun convoi prévu vers ce joueur sur le site de suivi"} : son choix n&#39;y est pas donné'>—</span>`;
         return "<span title='Accepte les convois (site de suivi)'>✅</span>";
       },
       // 0 sans demande (site pas encore lu : provisoire() l'emporte dans chaque cellule)
@@ -2023,6 +2030,21 @@ class CommerceFzzz {
               },
               (e) => etatMoi("?", "", erreurSite(e)),
             );
+            // un choix ne change pas avec un convoi : lu une fois, seulement pour une marque cochée
+            if (barree || rouge || colonneStatut)
+              OuafSuivi.lireSoldes().then(
+                (s) => {
+                  // soldes pas encore calculés sur le site : « Mes convois » seul
+                  ouaf.soldes = s.size ? s : null;
+                  afficher();
+                },
+                (e) =>
+                  Journal.info(
+                    "Convois",
+                    "page Soldes du site non lue : choix « ne veut pas de convois » d'après « Mes convois »",
+                    e && e.message,
+                  ),
+              );
           }
           OuafSuivi.lireAvances().then(
             (r) => {

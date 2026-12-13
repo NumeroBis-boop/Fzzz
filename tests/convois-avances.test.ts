@@ -68,12 +68,21 @@ const AVANCES = {
 async function ouvrir(
   avances: object | "erreur" = AVANCES,
   mesEnAttente = false,
-  { mes = MES as object, colonne = true, balance = {} as object, pseudo = "Moi" } = {},
+  {
+    mes = MES as object,
+    colonne = true,
+    marques = true,
+    balance = {} as object,
+    pseudo = "Moi",
+  } = {},
 ) {
   lire(`(() => {
     localStorage.clear();
     localStorage.setItem("fzzz_convoisMembres", JSON.stringify(["Alpha", "Bravo", "Charlie"]));
     if (!${colonne}) localStorage.setItem("fzzz_affichage_convoisSansReceptionColonne", "0");
+    // ligne barrée et ligne en rouge décochées
+    if (!${marques})
+      ["Barree", "Rouge"].forEach((m) => localStorage.setItem("fzzz_affichage_convoisSansReception" + m, "0"));
     localStorage.setItem("fzzz_reglagesAlliance", JSON.stringify({ lu: 0, section: true, sujet: true, reglages: { siteConvois: "http://convois.invalid" } }));
     $.toast = () => {};
     // une page par test : pas les écouteurs des pages d'avant
@@ -128,6 +137,41 @@ const lignes = (pseudo: string, col: number) =>
     })()`,
   );
 const nombre = (n: number) => lire<string>(`numeral(${n}).format()`).replace(/\s+/g, " ");
+/** Feuille de l'extension dans la page : styles calculés (trait, couleurs) des cellules. */
+function feuille() {
+  const doc = page.window.document;
+  if (doc.getElementById("o_feuilleTest")) return;
+  const style = doc.createElement("style");
+  style.id = "o_feuilleTest";
+  style.textContent = readFileSync(join(__dirname, "..", "public", "css", "outiiil.css"), "utf8");
+  doc.head.appendChild(style);
+}
+/**
+ * Morceaux de la ligne d'un joueur (chaque sous-ligne, sinon la cellule) répartis selon qu'ils
+ * sont barrés ou non : le trait d'un élément passe sur tout son contenu, celui d'une cellule
+ * sur toutes ses sous-lignes.
+ */
+const traits = (pseudo: string) =>
+  lire<{ barres: string[]; nets: string[] }>(`(() => {
+    let $tr = $("#o_convoisMembres tr[data-pseudo='${pseudo}']"),
+      barre = (e) => {
+        for (; e && e != $tr[0].parentNode; e = e.parentNode)
+          if (/line-through/.test(getComputedStyle(e).getPropertyValue("text-decoration"))) return true;
+        return false;
+      },
+      res = { barres: [], nets: [] };
+    $tr.children("td").each((i, td) => {
+      let $l = $(td).children(".o_convoisSousLigne");
+      ($l.length ? $l.toArray() : [td]).forEach((e) =>
+        res[barre(e) ? "barres" : "nets"].push($(e).text().replace(/\\s+/g, " ").trim()),
+      );
+    });
+    return res;
+  })()`);
+const couleur = (selecteur: string) =>
+  lire<string>(`getComputedStyle($("#o_convoisMembres ${selecteur}")[0]).color`);
+const ROUGE = "#b00020";
+const VERT = "#287a36";
 
 describe("demandes d'avance lues dans /api/avances", () => {
   test("montant par joueur, casse du pseudo ignorée ; montant nul, négatif ou absent ignoré", () => {
@@ -276,7 +320,7 @@ describe("Récapitulatif : « (+montant) » en vert après le convoi à faire", 
     );
   });
 
-  test("ne veut pas de convois et a demandé une avance : « ⚠️ Plein ⚠️ » sur la ligne du convoi, « (+avance) » sur la sienne ; sans convoi, les deux sur la seule ligne", async () => {
+  test("ne veut pas de convois et a demandé une avance : « ⚠️ Plein ⚠️ » sur la ligne du convoi, « (+avance) » sur la sienne ; sans convoi prévu, une ligne « — » pour lui au-dessus de l'avance", async () => {
     const mes = {
       ...MES,
       lignes: MES.lignes.map((l) => (l.vers == "Alpha" ? { ...l, sans_reception: true } : l)),
@@ -290,8 +334,82 @@ describe("Récapitulatif : « (+montant) » en vert après le convoi à faire", 
         `$("#o_convoisMembres tr[data-pseudo='Alpha'] .o_convoisSousLigne[data-ligne='convoi'] .o_convoisPlein").length`,
       ),
     ).toBe(1);
+    // demande du 13/12/2026 : « ⚠️ Plein ⚠️ » vise les convois classiques, l'avance garde sa ligne
+    expect(lignes("Charlie", 1)).toEqual(["—", `(+${nombre(1500)})`]);
+    expect(lignes("Charlie", 2)).toEqual(["⚠️ Plein ⚠️", "(+avance)"]);
+    expect(
+      lire<string[]>(
+        `$("#o_convoisMembres tr[data-pseudo='Charlie'] td:eq(1) .o_convoisSousLigne").map((i, e) => e.dataset.ligne).get()`,
+      ),
+    ).toEqual(["convoi", "avance"]);
+    expect(
+      lire<string>(`$("#o_convoisMembres tr[data-pseudo='Charlie']").attr("class")`)
+        .split(" ")
+        .sort(),
+    ).toEqual(["o_convoisBarree", "o_convoisPlusieurs", "o_convoisRouge"]);
+  });
+
+  test("ne veut pas de convois : seule la ligne du convoi classique est barrée et rouge, l'avance reste en vert et non barrée (demande du 13/12/2026)", async () => {
+    const mes = {
+      ...MES,
+      lignes: MES.lignes.map((l) =>
+        l.vers == "Alpha" || l.vers == "Bravo" ? { ...l, sans_reception: true } : l,
+      ),
+    };
+    const balance = { membres: [{ pseudo: "Charlie", sans_reception: true }] };
+    await ouvrir(AVANCES, false, { mes, balance });
+    feuille();
+    // joueur, temps de trajet et horaire de retour sont sur la première ligne, celle du convoi ;
+    // « ⚠️ Plein ⚠️ » et la croix ne sont jamais barrés
+    expect(traits("Alpha")).toEqual({
+      barres: ["Alpha", nombre(6452503), "?", "—"],
+      nets: [`(+${nombre(31000000)})`, "⚠️ Plein ⚠️", "(+avance)", "✕"],
+    });
+    expect(traits("Charlie")).toEqual({
+      barres: ["Charlie", "—", "?", "—"],
+      nets: [`(+${nombre(1500)})`, "⚠️ Plein ⚠️", "(+avance)", "✕"],
+    });
+    // sans avance : une seule ligne, barrée sauf « ⚠️ Plein ⚠️ » et la croix, comme avant
+    expect(traits("Bravo")).toEqual({
+      barres: ["Bravo", nombre(1231594), "?", "—"],
+      nets: ["⚠️ Plein ⚠️", "✕"],
+    });
+    expect(couleur("tr[data-pseudo='Alpha'] .o_convoisMembreMontant")).toBe(ROUGE);
+    expect(couleur("tr[data-pseudo='Alpha'] td:eq(0) a")).toBe(ROUGE);
+    expect(couleur("tr[data-pseudo='Alpha'] .o_convoisAvance")).toBe(VERT);
+    expect(couleur("tr[data-pseudo='Alpha'] .o_convoisAvanceStatut")).toBe(VERT);
+    expect(couleur("tr[data-pseudo='Charlie'] .o_convoisSousLigne[data-ligne='convoi']")).toBe(
+      ROUGE,
+    );
+    expect(couleur("tr[data-pseudo='Charlie'] .o_convoisAvance")).toBe(VERT);
+  });
+
+  test("aucune marque cochée : rien de signalé, une avance sans convoi seule sur sa ligne comme avant", async () => {
+    const mes = {
+      ...MES,
+      lignes: MES.lignes.map((l) => (l.vers == "Alpha" ? { ...l, sans_reception: true } : l)),
+    };
+    const balance = { membres: [{ pseudo: "Charlie", sans_reception: true }] };
+    await ouvrir(AVANCES, false, { mes, balance, colonne: false, marques: false });
+    expect(lire(`lectures`)).not.toContain("GET /api/balance");
     expect(lignes("Charlie", 1)).toEqual([`(+${nombre(1500)})`]);
-    expect(lignes("Charlie", 2)).toEqual(["⚠️ Plein ⚠️ (+avance)"]);
+    const classe = (p: string) =>
+      lire<string>(`$("#o_convoisMembres tr[data-pseudo='${p}']").attr("class") || ""`);
+    expect(classe("Charlie")).toBe("");
+    expect(lignes("Alpha", 1)).toEqual([nombre(6452503), `(+${nombre(31000000)})`]);
+    expect(classe("Alpha")).toBe("o_convoisPlusieurs");
+  });
+
+  test("colonne « Statut des stocks » seule : la ligne « — » et « ⚠️ Plein ⚠️ » au-dessus de l'avance, rien de barré ni de rouge", async () => {
+    const balance = { membres: [{ pseudo: "Charlie", sans_reception: true }] };
+    await ouvrir(AVANCES, false, { balance, marques: false });
+    expect(lignes("Charlie", 1)).toEqual(["—", `(+${nombre(1500)})`]);
+    expect(lignes("Charlie", 2)).toEqual(["⚠️ Plein ⚠️", "(+avance)"]);
+    expect(lire<string>(`$("#o_convoisMembres tr[data-pseudo='Charlie']").attr("class")`)).toBe(
+      "o_convoisPlusieurs",
+    );
+    feuille();
+    expect(traits("Charlie").barres).toEqual([]);
   });
 
   test("colonne décochée dans les Préférences : pas de colonne, le « (+montant) » reste", async () => {
@@ -312,8 +430,10 @@ describe("Récapitulatif : « (+montant) » en vert après le convoi à faire", 
     await ouvrir(AVANCES, true);
     expect(cellule("Alpha")).toBe("…");
     expect(
-      lire<string>(`$("#o_convoisMembres tr[data-pseudo='Alpha'] td:eq(1)").attr("class") || ""`),
-    ).toBe("");
+      lire<number>(
+        `$("#o_convoisMembres tr[data-pseudo='Alpha'] td:eq(1)").find(".o_convoisSousLigne, .o_convoisAvance").length`,
+      ),
+    ).toBe(0);
   });
 
   test("site sans champ « demandes » : rien d'ajouté", async () => {

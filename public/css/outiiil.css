@@ -3445,8 +3445,16 @@ html:not(.o_desactivee):not(.o_originePage)
   font-weight: bold;
 }
 /* destinataire qui ne veut pas de convois (case du site de suivi), marques cumulables des
-   Préférences ; « ⚠️ Plein ⚠️ » reste lisible sur une ligne barrée */
-.o_convoisMembres tr.o_convoisBarree td:not(:last-child):not(.o_convoisMembreStatut) {
+   Préférences ; « ⚠️ Plein ⚠️ » reste lisible sur une ligne barrée. Seule la ligne du convoi
+   classique est barrée : un trait sur la cellule passerait aussi sur l'avance dessous */
+.o_convoisMembres
+  tr.o_convoisBarree
+  > td:not(:last-child):not(.o_convoisMembreStatut):not(.o_convoisAFaire),
+.o_convoisMembres tr.o_convoisBarree:not(.o_convoisPlusieurs) > td.o_convoisAFaire,
+.o_convoisMembres
+  tr.o_convoisBarree
+  > td.o_convoisAFaire
+  > .o_convoisSousLigne[data-ligne="convoi"] {
   text-decoration: line-through;
 }
 .o_convoisMembres tr.o_convoisRouge td,

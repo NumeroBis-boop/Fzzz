@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.179.2",
+    notes: [
+      "Page Convois, Récapitulatif : pour un joueur qui ne veut pas de convois, seule la ligne des convois classiques est barrée et en rouge, son avance demandée restant lisible dessous, en vert. Sans convoi prévu vers lui, « ⚠️ Plein ⚠️ » a sa propre ligne au-dessus de l'avance.",
+    ],
+  },
+  {
     version: "1.179.1",
     notes: ["Page Convois, Récapitulatif : retrait des lignes d'aperçu « Fictif »."],
   },

@@ -1524,6 +1524,7 @@ class CommerceFzzz {
       barree = Utils.affichage("convoisSansReceptionBarree"),
       rouge = Utils.affichage("convoisSansReceptionRouge"),
       colonneStatut = Utils.affichage("convoisSansReceptionColonne"),
+      refusSignale = barree || rouge || colonneStatut,
       deux = (n) => String(n).padStart(2, "0"),
       hms = (s) =>
         `${deux(Math.floor(s / 3600))}:${deux(Math.floor((s % 3600) / 60))}:${deux(s % 60)}`,
@@ -1595,25 +1596,21 @@ class CommerceFzzz {
       // lignes d'un joueur dans « Convoi à faire » et « Statut des stocks » (demande du
       // 13/12/2026) : le convoi sur la première avec son statut (« ✅ », « — » ou « ⚠️ Plein ⚠️ »,
       // même avec une avance), puis une ligne par statut (avance…) ; sans convoi, le premier
-      // statut prend la première ligne. convoi : montant ou null ; r : voir refuse ;
+      // statut prend la première ligne. « ⚠️ Plein ⚠️ » ne vise que les convois classiques : il
+      // garde sa ligne de convoi, « — » sans convoi prévu, seule barrée et rouge, au-dessus
+      // d'une avance (demande du 13/12/2026). convoi : montant ou null ; r : voir refuse ;
       // statuts : [{type, montant, statut}]
       composer = (convoi, r, statuts) => {
         let plein =
           r === true
             ? `<span class='o_convoisPlein' title='${TITRE_SANS_RECEPTION}'>⚠️ Plein ⚠️</span>`
             : "";
-        if (convoi != null)
-          return [{ type: "convoi", montant: convoi, statut: plein || choixSite(r) }, ...statuts];
-        if (!statuts.length)
-          return [
-            {
-              type: "convoi",
-              montant:
-                "<span class='small' title='Aucun convoi prévu avec ce joueur sur le site de suivi'>—</span>",
-              statut: plein || choixSite(r),
-            },
-          ];
-        return statuts.map((l, i) => (i || !plein ? l : { ...l, statut: `${plein} ${l.statut}` }));
+        if (convoi == null && (!statuts.length || (plein && refusSignale)))
+          convoi =
+            "<span class='small' title='Aucun convoi prévu avec ce joueur sur le site de suivi'>—</span>";
+        return convoi == null
+          ? statuts
+          : [{ type: "convoi", montant: convoi, statut: plein || choixSite(r) }, ...statuts];
       },
       lignesJoueur = (p, a) =>
         composer(
@@ -1662,7 +1659,7 @@ class CommerceFzzz {
             lignes && lignes.length > 1 && "o_convoisPlusieurs",
           ].filter(Boolean);
         return `<tr data-pseudo='${Utils.echapper(p)}'${classes.length ? ` class='${classes.join(" ")}'` : ""}${refuseTout && (barree || rouge) ? ` title='${TITRE_SANS_RECEPTION}'` : ""}><td>${lien(p)}</td>
-          <td>${lignes ? cellule(lignes, "montant") : provisoire()}</td>
+          <td class='o_convoisAFaire'>${lignes ? cellule(lignes, "montant") : provisoire()}</td>
           ${colonneStatut ? `<td class='o_convoisMembreStatut'>${lignes ? cellule(lignes, "statut") : provisoire()}</td>` : ""}
           <td>${t == null ? "<span class='small' title='Position inconnue : « Actualiser les positions » en bas de ce tableau'>?</span>" : hms(t)}</td>
           <td class='o_convoisMembreRetour'>${t == null ? "—" : Horloge.clic().add(t, "s").format("DD/MM HH:mm")}</td>
@@ -2058,7 +2055,7 @@ class CommerceFzzz {
               (e) => etatMoi("?", "", erreurSite(e)),
             );
             // un choix ne change pas avec un convoi : lu une fois, seulement pour une marque cochée
-            if (barree || rouge || colonneStatut)
+            if (refusSignale)
               OuafSuivi.lireSoldes().then(
                 (s) => {
                   // soldes pas encore calculés sur le site : « Mes convois » seul

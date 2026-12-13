@@ -331,11 +331,31 @@ describe("Récapitulatif : marques d'un joueur qui ne veut pas de convois, cumul
     expect(classe("Alpha")).toBe("");
   });
 
-  test("styles : la croix « ne plus suivre » et « ⚠️ Plein ⚠️ » jamais barrées ; le rouge aussi sur les liens (pseudo, montant)", () => {
+  test("styles : la ligne barrée sauf la croix « ne plus suivre » et « ⚠️ Plein ⚠️ » ; le rouge aussi sur les liens (pseudo, montant)", async () => {
     const css = readFileSync(join(import.meta.dir, "..", "public", "css", "outiiil.css"), "utf8");
-    expect(css).toContain(
-      ".o_convoisMembres tr.o_convoisBarree td:not(:last-child):not(.o_convoisMembreStatut) {\n  text-decoration: line-through;",
-    );
+    await ouvrir();
+    lire(`(() => {
+      let style = document.createElement("style");
+      style.textContent = ${JSON.stringify(css)};
+      document.head.appendChild(style);
+    })()`);
+    // styles calculés de chaque cellule de la ligne d'Alpha (une seule ligne : pas d'avance)
+    expect(
+      lire<[string, boolean, string][]>(
+        `$("#o_convoisMembres tr[data-pseudo='Alpha'] > td").map((i, td) => [[
+          $(td).text().replace(/\\s+/g, " ").trim(),
+          /line-through/.test(getComputedStyle(td).getPropertyValue("text-decoration")),
+          getComputedStyle($(td).find("a")[0] || td).color,
+        ]]).get()`,
+      ),
+    ).toEqual([
+      ["Alpha", true, "#b00020"],
+      ["6 452 503", true, "#b00020"],
+      ["⚠️ Plein ⚠️", false, "#b00020"],
+      ["?", true, "#b00020"],
+      ["—", true, "#b00020"],
+      ["✕", false, "#b00020"],
+    ]);
     expect(css).toContain(".o_convoisMembres tr.o_convoisRouge a {\n  color: var(--fzzz-erreur);");
     // la colonne se replie sur téléphone (« ⚠️ Plein ⚠️ » sur deux lignes)
     expect(css).toContain(".o_convoisMembres td.o_convoisMembreStatut {\n  white-space: normal;");

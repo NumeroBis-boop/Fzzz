@@ -364,3 +364,52 @@ describe("aucune information de l'alliance dans le code publié", () => {
     expect(trouves).toEqual([]);
   });
 });
+
+describe("aucune adresse Google réelle dans le dépôt (public), tests et documentation compris", () => {
+  // l'adresse d'un script Google permet d'écrire dans le fichier : elle vient des
+  // réglages de l'alliance ou du navigateur du joueur. Les adresses inventées des
+  // tests sont bien plus courtes que les vraies (id de déploiement d'environ 72
+  // caractères, id de fichier de 44)
+  const ADRESSES_GOOGLE = [
+    /AKfy[\w-]{30,}/, // application Web Apps Script (…/macros/s/<id>/exec)
+    /google\.com\/(?:[\w.-]+\/)*d\/(?:e\/)?[\w-]{25,}/, // fichier Docs, Sheets ou Drive, projet Apps Script
+    /user_content_key=[\w-]{40,}/, // page de réponse d'un script
+    /["'`]1[\w-]{43}["'`]/, // identifiant nu d'un fichier
+  ];
+  const trouvees = (texte: string): string[] =>
+    ADRESSES_GOOGLE.filter((motif) => motif.test(texte)).map(String);
+
+  test("les motifs attrapent les vraies formes, pas les adresses inventées des tests", () => {
+    const id = (n: number) => "Ab1-_".repeat(Math.ceil(n / 5)).slice(0, n);
+    for (const vraie of [
+      `https://script.google.com/macros/s/AKfycb${id(66)}/exec`,
+      `https://script.google.com/a/macros/exemple.org/s/AKfycb${id(66)}/exec`,
+      `https://docs.google.com/spreadsheets/d/1${id(43)}/edit#gid=0`,
+      `https://docs.google.com/spreadsheets/d/e/2PACX-${id(80)}/pubhtml`,
+      `https://drive.google.com/file/d/1${id(32)}/view`,
+      `https://script.google.com/d/1${id(56)}/edit`,
+      `https://script.googleusercontent.com/macros/echo?user_content_key=${id(120)}&lib=M${id(30)}`,
+      `SpreadsheetApp.openById("1${id(43)}")`,
+    ])
+      expect(trouvees(vraie).length).toBeGreaterThan(0);
+    for (const inventee of [
+      "https://script.google.com/macros/s/AKfyInventeePourLesTests/exec",
+      "https://docs.google.com/spreadsheets/d/fichierInvente/edit",
+      "https://script.googleusercontent.com/macros/echo?user_content_key=abc",
+    ])
+      expect(trouvees(inventee)).toEqual([]);
+  });
+
+  test("dans aucun fichier suivi par git", () => {
+    const git = Bun.spawnSync({ cmd: ["git", "ls-files", "-z"], cwd: RACINE });
+    expect(git.exitCode).toBe(0);
+    const suivis = git.stdout.toString().split("\0").filter(Boolean);
+    expect(suivis.length).toBeGreaterThan(100);
+    const trouves = suivis.flatMap((f) => {
+      const contenu = readFileSync(join(RACINE, f));
+      if (contenu.includes(0)) return []; // image
+      return trouvees(contenu.toString("utf8")).map((motif) => `${f} : ${motif}`);
+    });
+    expect(trouves).toEqual([]);
+  });
+});

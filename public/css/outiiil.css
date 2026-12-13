@@ -3475,19 +3475,6 @@ html:not(.o_desactivee):not(.o_originePage)
   color: var(--fzzz-succes);
   font-weight: bold;
 }
-/* « Place libre » : pas encore donnée par le site, seulement sur les lignes fictives */
-.o_convoisMembres .o_convoisPlaceLibre {
-  color: var(--fzzz-info);
-}
-.o_convoisMembres .o_convoisPlaceLibreStatut {
-  color: var(--fzzz-info);
-  font-weight: bold;
-}
-/* lignes fictives (aperçu), comme le membre fictif de la page Membres */
-.o_convoisMembres tr.o_convoisFictive > td {
-  font-style: italic;
-  color: var(--fzzz-secondaire);
-}
 /* champ vers lequel Fzzz renvoie (mot de passe du suivi OUAF à renseigner) */
 .o_champSignale {
   outline: 2px solid #c27c0e;

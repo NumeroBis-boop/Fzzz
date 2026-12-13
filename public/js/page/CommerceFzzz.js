@@ -62,18 +62,6 @@ const EVENEMENT_CONVOI_ENREGISTRE = "o_convoiEnregistre";
 // Récapitulatif : info-bulle d'un destinataire qui ne veut pas de convois
 const TITRE_SANS_RECEPTION =
   "Ne veut pas de convois : case « Je ne souhaite pas recevoir de convois » cochée sur le site de suivi";
-// Récapitulatif : lignes fictives en tête du tableau, pour ces pseudos seulement (demande du
-// mainteneur, 13/12/2026) : aperçu des joueurs à plusieurs statuts, « Place libre » comprise,
-// que le site ne donne pas encore
-const JOUEURS_LIGNES_FICTIVES = ["doggybag"];
-const LIGNES_FICTIVES_CONVOIS = [
-  { convoi: 2500000, avance: 1000000, libre: 750000 },
-  { convoi: 2500000, avance: 1000000 },
-  { convoi: 2500000, libre: 750000 },
-  { avance: 1000000, libre: 750000 },
-];
-const TITRE_LIGNE_FICTIVE =
-  "Ligne fictive, visible seulement pour toi : montants inventés, pour voir la mise en page d'un joueur à plusieurs statuts. « Place libre » n'est pas encore donnée par le site de suivi.";
 
 /**
  * Ajouts Fzzz à la page /commerce.php : lecture des convois en cours, et
@@ -1570,11 +1558,6 @@ class CommerceFzzz {
         `<span class='o_convoisAvance' title='Avance demandée par ${Utils.echapper(p)} sur le site de suivi (page Avances) : ${numeral(a).format()}'>(+${numeral(a).format()})</span>`,
       motAvance = (a) =>
         `<span class='o_convoisAvanceStatut' title='A demandé une avance de ${numeral(a).format()} sur le site de suivi (page Avances)'>(+avance)</span>`,
-      // entre parenthèses avec un +, comme l'avance (demande du 13/12/2026)
-      montantLibre = (p, l) =>
-        `<span class='o_convoisPlaceLibre' title='Place libre de ${Utils.echapper(p)} : ${numeral(l).format()}'>(+${numeral(l).format()})</span>`,
-      motLibre = (l) =>
-        `<span class='o_convoisPlaceLibreStatut' title='Place libre : ${numeral(l).format()}'>(Place libre)</span>`,
       // 0 sans demande (site pas encore lu : provisoire() l'emporte dans chaque cellule)
       avance = (p) => (ouaf.avances ? ouaf.avances.get(p.toLowerCase()) || 0 : 0),
       // convoi à faire (null : aucun convoi prévu vers lui)
@@ -1685,36 +1668,6 @@ class CommerceFzzz {
           <td class='o_convoisMembreRetour'>${t == null ? "—" : Horloge.clic().add(t, "s").format("DD/MM HH:mm")}</td>
           <td><span class='o_convoisMembreRetirer' title='Ne plus suivre ce membre'>✕</span></td></tr>`;
       },
-      // en tête du tableau, ni triées ni comptées (pas de data-pseudo), sans lien ni clic
-      fictives = () =>
-        JOUEURS_LIGNES_FICTIVES.includes(
-          String(monProfil.pseudo || "")
-            .trim()
-            .toLowerCase(),
-        )
-          ? LIGNES_FICTIVES_CONVOIS.map((f, i) => {
-              let nom = `Fictif ${i + 1}`,
-                statuts = [];
-              if (f.avance)
-                statuts.push({
-                  type: "avance",
-                  montant: montantAvance(nom, f.avance),
-                  statut: motAvance(f.avance),
-                });
-              if (f.libre)
-                statuts.push({
-                  type: "libre",
-                  montant: montantLibre(nom, f.libre),
-                  statut: motLibre(f.libre),
-                });
-              let lignes = composer(
-                f.convoi == null ? null : numeral(f.convoi).format(),
-                false,
-                statuts,
-              );
-              return `<tr class='o_convoisFictive${lignes.length > 1 ? " o_convoisPlusieurs" : ""}' title='${Utils.echapper(TITRE_LIGNE_FICTIVE)}'><td>${nom}</td><td>${cellule(lignes, "montant")}</td>${colonneStatut ? `<td class='o_convoisMembreStatut'>${cellule(lignes, "statut")}</td>` : ""}<td>—</td><td class='o_convoisMembreRetour'>—</td><td></td></tr>`;
-            }).join("")
-          : "",
       // encadré à part, comme « Organiser un convoi » : bien distinct des convois en cours
       $bloc = $(`<div id='o_convoisMembres' class='boite_amelioration simulateur centre'>
           <div class='o_convoisMembresTitre'><span class='titre'>Récapitulatif</span></div>
@@ -1797,9 +1750,7 @@ class CommerceFzzz {
         let vides = $bloc.find(".o_convoisMembreVide").length || (suivis.length ? 0 : 1);
         $bloc
           .find("tbody")
-          .html(
-            fictives() + ordonnes().map(ligne).join("") + Array(vides).fill(ligne("")).join(""),
-          );
+          .html(ordonnes().map(ligne).join("") + Array(vides).fill(ligne("")).join(""));
         $bloc.find(".o_convoisTotalMontant").html(total());
         icones();
         majPositions();

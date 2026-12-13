@@ -10,8 +10,7 @@ import { creerPage } from "./harnais";
  * stocks » (demandes du mainteneur, 26/11/2026). Le site les donne dans le champ
  * `demandes` de /api/avances (réponse relevée par le mainteneur le
  * 26/11/2026). Un joueur à plusieurs statuts a une ligne par statut, le convoi
- * sur la première (demande du 13/12/2026), et des lignes fictives en montrent
- * les cas au seul DoggyBag. Joueurs et montants inventés.
+ * sur la première (demande du 13/12/2026). Joueurs et montants inventés.
  */
 const page = creerPage(
   [
@@ -331,79 +330,19 @@ describe("Récapitulatif : « (+montant) » en vert après le convoi à faire", 
   });
 });
 
-describe("lignes fictives du Récapitulatif, pour DoggyBag seulement (demande du 13/12/2026)", () => {
-  const fictives = () =>
-    lire<
-      { nom: string; montants: string[]; statuts: string[]; types: string[]; cellules: number }[]
-    >(`$("#o_convoisMembres tbody tr.o_convoisFictive").map((i, tr) => ({
-      nom: $(tr).find("td:eq(0)").text(),
-      montants: $(tr).find("td:eq(1) .o_convoisSousLigne").map((j, e) => $(e).text().replace(/\\s+/g, " ").trim()).get(),
-      statuts: $(tr).find("td.o_convoisMembreStatut .o_convoisSousLigne").map((j, e) => $(e).text().replace(/\\s+/g, " ").trim()).get(),
-      types: $(tr).find("td:eq(1) .o_convoisSousLigne").map((j, e) => e.dataset.ligne).get(),
-      cellules: $(tr).children("td").length,
-    })).get()`);
-
-  test("les quatre cas en tête du tableau : convoi, avance et place libre ; convoi et avance ; convoi et place libre ; place libre et avance", async () => {
+describe("lignes fictives du Récapitulatif, retirées (demande du mainteneur, 13/12/2026)", () => {
+  test("DoggyBag ne les voit plus : le tableau commence par les membres suivis", async () => {
     await ouvrir(AVANCES, false, { pseudo: "DoggyBag" });
-    const f = fictives();
-    expect(f.map((l) => l.types)).toEqual([
-      ["convoi", "avance", "libre"],
-      ["convoi", "avance"],
-      ["convoi", "libre"],
-      ["avance", "libre"],
-    ]);
-    // la coche sur chaque ligne de convoi ; la place libre entre parenthèses avec un +, comme
-    // l'avance (demandes du 13/12/2026)
-    expect(f.map((l) => l.statuts)).toEqual([
-      ["✅", "(+avance)", "(Place libre)"],
-      ["✅", "(+avance)"],
-      ["✅", "(Place libre)"],
-      ["(+avance)", "(Place libre)"],
-    ]);
-    expect(f[0]!.montants).toEqual([
-      nombre(2500000),
-      `(+${nombre(1000000)})`,
-      `(+${nombre(750000)})`,
-    ]);
-    expect(f[2]!.montants).toEqual([nombre(2500000), `(+${nombre(750000)})`]);
-    expect(f[3]!.montants).toEqual([`(+${nombre(1000000)})`, `(+${nombre(750000)})`]);
-    expect(f.map((l) => l.nom)).toEqual(["Fictif 1", "Fictif 2", "Fictif 3", "Fictif 4"]);
-    // en tête, avant les membres suivis
-    expect(
-      lire<boolean[]>(
-        `$("#o_convoisMembres tbody tr").slice(0, 5).map((i, tr) => $(tr).hasClass("o_convoisFictive")).get()`,
-      ),
-    ).toEqual([true, true, true, true, false]);
-    // ni pseudo (tutoriel, Total, tri), ni lien qui remplit un convoi, ni ✕
-    const $f = `$("#o_convoisMembres tbody tr.o_convoisFictive")`;
-    expect(lire<number>(`${$f}.filter("[data-pseudo]").length`)).toBe(0);
-    expect(lire<number>(`${$f}.find("a").length`)).toBe(0);
-    expect(lire<number>(`${$f}.find(".o_convoisMembreRetirer").length`)).toBe(0);
+    const lignes = lire<{ pseudo: string | null; texte: string }[]>(
+      `$("#o_convoisMembres tbody tr").map((i, tr) => ({ pseudo: tr.getAttribute("data-pseudo"), texte: $(tr).find("td:eq(0)").text() })).get()`,
+    );
+    expect(lignes.some((l) => /Fictif/.test(l.texte))).toBe(false);
+    expect(lignes.slice(0, 3).every((l) => l.pseudo != null)).toBe(true);
     expect(lire<number>(`$("#o_convoisMembres tbody tr[data-pseudo]").length`)).toBe(3);
-    expect(lire<string>(`${$f}.first().attr("title")`)).toContain("Ligne fictive");
-    // un tri les laisse en tête
-    lire(`$("#o_convoisMembres th[data-tri='reste'] .o_triIcone").click()`);
     expect(
-      lire<boolean[]>(
-        `$("#o_convoisMembres tbody tr").slice(0, 5).map((i, tr) => $(tr).hasClass("o_convoisFictive")).get()`,
+      lire<number>(
+        `$("#o_convoisMembres .o_convoisPlaceLibre, #o_convoisMembres .o_convoisPlaceLibreStatut").length`,
       ),
-    ).toEqual([true, true, true, true, false]);
-    lire(`localStorage.removeItem("fzzz_triConvoisMembres")`);
-  });
-
-  test("casse du pseudo ignorée ; aucun autre joueur ne les voit ; le Total ne les compte pas", async () => {
-    await ouvrir(AVANCES, false, { pseudo: "doggybag" });
-    expect(fictives()).toHaveLength(4);
-    const total = lire<string>(`$("#o_convoisMembres .o_convoisTotalMontant").text()`);
-    await ouvrir(AVANCES, false, { pseudo: "Moi" });
-    expect(fictives()).toHaveLength(0);
-    expect(lire<string>(`$("#o_convoisMembres .o_convoisTotalMontant").text()`)).toBe(total);
-  });
-
-  test("colonne « Statut des stocks » décochée : pas de cellule de statut, les lignes du convoi à faire restent", async () => {
-    await ouvrir(AVANCES, false, { pseudo: "DoggyBag", colonne: false });
-    const f = fictives();
-    expect(f.map((l) => l.cellules)).toEqual([5, 5, 5, 5]);
-    expect(f.map((l) => l.types)[0]).toEqual(["convoi", "avance", "libre"]);
+    ).toBe(0);
   });
 });

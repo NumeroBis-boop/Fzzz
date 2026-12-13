@@ -1628,14 +1628,12 @@ class CommerceFzzz {
           return `<tr class='o_convoisMembreVide'><td>${choix()}</td><td>—</td>${colonneStatut ? "<td>—</td>" : ""}<td>—</td><td>—</td><td></td></tr>`;
         let t = trajet(p),
           a = avance(p),
-          // convoi à faire et avance : la cellule peut passer à la ligne entre les deux
-          deuxMontants = a > 0 && (aFaire(p) != null || aRecevoir(p) != null),
           marques =
             refuse(p) === true
               ? [barree && "o_convoisBarree", rouge && "o_convoisRouge"].filter(Boolean)
               : [];
         return `<tr data-pseudo='${Utils.echapper(p)}'${marques.length ? ` class='${marques.join(" ")}' title='${TITRE_SANS_RECEPTION}'` : ""}><td>${lien(p)}</td>
-          <td${deuxMontants ? " class='o_convoisAvecAvance'" : ""}>${reste(p, a)}</td>
+          <td>${reste(p, a)}</td>
           ${colonneStatut ? `<td class='o_convoisMembreStatut'>${statut(p, a)}</td>` : ""}
           <td>${t == null ? "<span class='small' title='Position inconnue : « Actualiser les positions » en bas de ce tableau'>?</span>" : hms(t)}</td>
           <td class='o_convoisMembreRetour'>${t == null ? "—" : Horloge.clic().add(t, "s").format("DD/MM HH:mm")}</td>

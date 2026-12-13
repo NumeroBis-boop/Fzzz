@@ -3457,15 +3457,8 @@ html:not(.o_desactivee):not(.o_originePage)
 .o_convoisMembres td.o_convoisMembreStatut {
   white-space: normal;
 }
-/* avance demandée sur le site de suivi, en vert après le convoi à faire ; à la ligne
-   quand la place manque (téléphone), sans couper un montant */
-.o_convoisMembres td.o_convoisAvecAvance {
-  white-space: normal;
-}
-.o_convoisMembres .o_convoisReste,
-.o_convoisMembres .o_convoisAvance {
-  white-space: nowrap;
-}
+/* avance demandée sur le site de suivi, en vert après le convoi à faire, sur la même ligne
+   que lui et que « (+avance) » (la cellule ne se replie pas : le tableau défile au besoin) */
 .o_convoisMembres .o_convoisAvance {
   color: var(--fzzz-succes);
 }

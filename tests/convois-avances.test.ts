@@ -189,23 +189,27 @@ describe("Récapitulatif : « (+montant) » en vert après le convoi à faire", 
     expect(lire<number>(`${$a}.closest("a").length`)).toBe(0);
   });
 
-  test("cellule qui peut passer à la ligne entre le montant et l'avance, sans couper un montant", async () => {
+  test("montant et avance sur une seule ligne, celle de « (+avance) » (demande du 13/12/2026)", async () => {
     await ouvrir();
-    expect(
-      lire<string>(`$("#o_convoisMembres tr[data-pseudo='Alpha'] td:eq(1)").attr("class")`),
-    ).toBe("o_convoisAvecAvance");
-    expect(
-      lire<string>(`$("#o_convoisMembres tr[data-pseudo='Bravo'] td:eq(1)").attr("class") || ""`),
-    ).toBe("");
-    // l'avance seule ne passe pas à la ligne
-    expect(
-      lire<string>(`$("#o_convoisMembres tr[data-pseudo='Charlie'] td:eq(1)").attr("class") || ""`),
-    ).toBe("");
-    const css = readFileSync(join(__dirname, "..", "public", "css", "outiiil.css"), "utf8");
-    expect(css).toMatch(/\.o_convoisMembres td\.o_convoisAvecAvance \{\s*white-space: normal;/);
-    expect(css).toMatch(
-      /\.o_convoisMembres \.o_convoisReste,\s*\.o_convoisMembres \.o_convoisAvance \{\s*white-space: nowrap;/,
+    for (const p of ["Alpha", "Bravo", "Charlie"])
+      expect(
+        lire<string>(`$("#o_convoisMembres tr[data-pseudo='${p}'] td:eq(1)").attr("class") || ""`),
+      ).toBe("");
+    const css = readFileSync(join(__dirname, "..", "public", "css", "outiiil.css"), "utf8").replace(
+      /\/\*[\s\S]*?\*\//g,
+      "",
     );
+    // cellules des membres sur une ligne, sauf « Statut des stocks » (« ⚠️ Plein ⚠️ ») ; liens du pied
+    expect(css).toMatch(
+      /\.o_convoisMembres td,\s*\.o_convoisMembres th \{[^}]*white-space: nowrap;/,
+    );
+    const replis = [...css.matchAll(/([^{}]*)\{[^}]*white-space: normal;[^}]*\}/g)]
+      .map((m) => (m[1] ?? "").trim())
+      .filter((sel) => /\.o_convoisMembres\b[^,]*\btd\b/.test(sel));
+    expect(replis).toEqual([
+      ".o_convoisMembres tfoot td[colspan]",
+      ".o_convoisMembres td.o_convoisMembreStatut",
+    ]);
     expect(css).toMatch(/\.o_convoisMembres \.o_convoisAvance \{\s*color: var\(--fzzz-succes\);/);
   });
 

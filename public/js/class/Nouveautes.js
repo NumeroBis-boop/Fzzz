@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.176.1",
+    notes: [
+      "Page Convois, Récapitulatif : le montant d'une avance demandée reste sur la même ligne que le convoi à faire et que « (+avance) ».",
+    ],
+  },
+  {
     version: "1.176.0",
     notes: [
       "Page Convois : « ⚠️ Plein ⚠️ » et les autres marques d'un joueur qui ne veut pas de convois viennent maintenant de la page Soldes du site de suivi, pour tous les membres, et plus seulement pour ceux à qui tu livres.",

@@ -406,7 +406,6 @@ class Armee {
   /**
    * calcul le nombre de point de vie total de l'armée.
    *
-   * @private
    * @method getTotalVie
    * @param {Integer} bonus
    * @param {Integer} lieu

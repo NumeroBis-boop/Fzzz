@@ -3,6 +3,9 @@
  * Hraesvelg
  **********************************************************************/
 
+// unité de l'équivalent des paliers de FdF de la réplique : le Tank (le mainteneur, 14/12/2026)
+const RANG_UNITE_PALIERS = 11;
+
 /**
  * Classe de fonction pour l'analyse d'un rapport de combat, herite des fonctions de la classe Rapport.
  *
@@ -78,6 +81,10 @@ class Combat {
      *
      */
     this._tour = new Array();
+    /**
+     * premier tour de la simulation : dégâts de l'attaque, vie de la défense avec bonus, réplique
+     */
+    this._premierTour = null;
   }
   /**
    *
@@ -689,6 +696,12 @@ class Combat {
             this._armeeEnnemieAv.getBaseVie(),
           )
         : 1;
+      if (premierTour)
+        this._premierTour = {
+          attaque: baseDegatAtt + bonusDegatAtt,
+          vie: vieDefenseur.reduce((acc, val) => acc + val, 0),
+          replique,
+        };
       premierTour = false;
       baseDegatDef = this._defenseur.niveauRecherche[2]
         ? this._armeeEnnemieAp.getBaseDef() * replique
@@ -741,6 +754,148 @@ class Combat {
     if (!(degats >= vieTotale)) return 1;
     let palier = PALIERS_REPLIQUE.find(([multiple]) => degats > multiple * vieHorsBonus);
     return palier ? palier[1] : 1;
+  }
+  /**
+   * Réplique du défenseur de la simulation, sous la forme de celle du
+   * simulateur du jeu (Combat.libelleReplique) : ses dégâts sont ceux de la règle.
+   *
+   * @return {RepliqueSimulee|null} null avant simuler()
+   */
+  repliqueSimulee() {
+    let p = this._premierTour;
+    if (!p || !this._tour.length) return null;
+    let vieHB = this._armeeEnnemieAv.getBaseVie(),
+      defense = this._armeeEnnemieAv.getBaseDef(),
+      tuee = p.attaque >= p.vie,
+      palier = tuee ? PALIERS_REPLIQUE.find(([m]) => p.attaque > m * vieHB) : undefined;
+    return {
+      taux: p.replique,
+      lu: p.replique,
+      mesure: p.replique,
+      degats: defense * p.replique,
+      defense,
+      attaque: p.attaque,
+      vie: vieHB,
+      vieBonus: p.vie,
+      armes: Math.max(0, this._attaquant.niveauRecherche[2] || 0),
+      tuee,
+      tues: Math.round(this._tour[0][2]),
+      nombre: this._armeeEnnemieAv.getSommeUnite(),
+      seuil: palier ? palier[0] : PALIERS_REPLIQUE[PALIERS_REPLIQUE.length - 1][0],
+      tours: this._tour.length,
+    };
+  }
+  /**
+   * Paliers de FdF de la réplique (PALIERS_REPLIQUE, 10 % puis 30 % puis 50 %) :
+   * la FdF qui donne chacun (tuer toute la défense, vie avec bonus, et dépasser
+   * strictement le multiple de sa vie hors bonus, sans atteindre le suivant),
+   * ce qu'il manque à l'attaque et le nombre de Tanks qui l'apportent avec les
+   * Armes de l'attaquant.
+   *
+   * @param {Number} attaque FdF de l'attaque au premier tour, bonus d'armes compris
+   * @param {Number} vieHorsBonus vie de la défense sans bouclier, dôme ni loge
+   * @param {Number|null} vie vie de la défense avec bouclier et lieu, null si inconnue
+   * @param {Number} armes niveau d'Armes de l'attaquant
+   * @return {Array<{taux: Number, min: Number, max: Number, etat: String, manque: Number, tanks: Number}>}
+   *   etat : « impossible », « atteint », « depasse » ou « manque »
+   */
+  static paliersReplique(attaque, vieHorsBonus, vie, armes) {
+    let parTank = ATT_UNITE[RANG_UNITE_PALIERS] * (1 + Math.max(0, armes || 0) / 10),
+      tueTout = vie == null || attaque >= vie;
+    return PALIERS_REPLIQUE.map(([multiple, taux], i) => {
+      let min = Math.max(Math.floor(multiple * vieHorsBonus) + 1, vie == null ? 0 : Math.ceil(vie)),
+        max = i ? PALIERS_REPLIQUE[i - 1][0] * vieHorsBonus : Infinity,
+        manque = Math.max(1, Math.ceil(min - attaque)),
+        etat =
+          min > max
+            ? "impossible"
+            : attaque > max
+              ? "depasse"
+              : tueTout && attaque > multiple * vieHorsBonus
+                ? "atteint"
+                : "manque";
+      return { taux, min, max, etat, manque, tanks: Math.ceil(manque / parTank - 1e-9) };
+    });
+  }
+  /**
+   * Nombre à la française, sans retour à la ligne entre ses chiffres (téléphone).
+   *
+   * @param {Number} n
+   * @return {String}
+   */
+  static nombreInsecable(n) {
+    return Utils.decimal(n, 1, true).replace(/ /g, "\u00a0");
+  }
+  /**
+   * Lignes des paliers de FdF de la réplique, posées avant « Réplique du défenseur ».
+   *
+   * @param {RepliqueSimulee} r
+   * @return {String} HTML
+   */
+  static lignesPaliers(r) {
+    let nb = Combat.nombreInsecable,
+      armes = Math.max(0, r.armes || 0),
+      lignes = Combat.paliersReplique(r.attaque, r.vie, r.vieBonus, armes).map((p) => {
+        let plage =
+            p.max == Infinity ? `à partir de ${nb(p.min)}` : `de ${nb(p.min)} à ${nb(p.max)}`,
+          tanks = `${nb(p.tanks)} ${p.tanks > 1 ? NOM_UNITES[RANG_UNITE_PALIERS] : NOM_UNITE[RANG_UNITE_PALIERS]}`,
+          texte =
+            p.etat == "impossible"
+              ? `impossible (tuer toute la défense demande ${nb(p.min)} de FdF, plus que ${nb(p.max)})`
+              : `FdF ${plage} (${
+                  p.etat == "atteint"
+                    ? "atteint"
+                    : p.etat == "depasse"
+                      ? "dépassé"
+                      : `il manque ${nb(p.manque)} de FdF, soit ${tanks} avec Armes ${armes}`
+                })`;
+        let pourcent = Math.round(100 * p.taux);
+        return `<div data-palier='${pourcent}'>Réplique à ${pourcent} % : ${texte}</div>`;
+      });
+    if (r.vieBonus == null)
+      lignes.push(
+        `<div data-palier='note'>Bouclier et lieu de la défense non lus : paliers comptés sans eux, l'attaque doit aussi tuer toute la défense au 1er tour.</div>`,
+      );
+    return lignes.join("");
+  }
+  /**
+   * Paliers de FdF, réplique du défenseur et sa raison ; quand les dégâts rendus
+   * par le jeu contredisent la règle, ce sont eux qui sont affichés (le jeu a
+   * calculé le combat).
+   *
+   * @param {RepliqueSimulee} r
+   * @return {String} HTML
+   */
+  static libelleReplique(r) {
+    let nb = Combat.nombreInsecable,
+      pourcent = (/** @type {Number} */ f) => nb(100 * f) + " %",
+      accord = r.lu === r.taux,
+      valeur = accord
+        ? pourcent(r.taux)
+        : r.lu != null
+          ? pourcent(r.lu)
+          : "≈ " + pourcent(r.mesure),
+      vie = `${nb(r.seuil)} fois la vie de la défense hors bonus (sans bouclier, dôme ni loge)`,
+      raison;
+    if (!accord)
+      raison =
+        `Lue dans les dégâts rendus au 1er tour (${nb(r.degats)} pour ${nb(r.defense)} points de défense). ` +
+        `La règle donnait ${pourcent(r.taux)} : écart noté dans le journal de débug.`;
+    else if (!r.tuee)
+      raison = `L'attaque ne tue pas toute la défense au 1er tour (${nb(r.tues)} sur ${nb(r.nombre)}) : pas de réduction.`;
+    else if (r.taux == 1)
+      raison =
+        `L'attaque tue toute la défense au 1er tour, mais ses dégâts (bonus d'armes compris) ne dépassent pas ` +
+        `${vie} : ${nb(r.attaque)} ≤ ${nb(r.seuil * r.vie)}.`;
+    else
+      raison =
+        `L'attaque tue toute la défense au 1er tour et ses dégâts (bonus d'armes compris) dépassent ` +
+        `${vie} : ${nb(r.attaque)} > ${nb(r.seuil * r.vie)}.`;
+    let chaqueTour = accord && !r.tuee && r.tours > 1 ? ", à chaque tour" : "";
+    return (
+      Combat.lignesPaliers(r) +
+      `<div>Réplique du défenseur${chaqueTour} : <strong>${valeur}</strong></div><div>${raison}</div>`
+    );
   }
   /**
    *
@@ -818,10 +973,12 @@ class Combat {
    *
    */
   genererRC() {
-    let boiteRC = new BoiteRapport(
-      this._id,
-      this._pointDeVue == 0 ? this.genererRCAttaquant() : this.genererRCDefenseur(),
-    );
+    let r = this.repliqueSimulee(),
+      boiteRC = new BoiteRapport(
+        this._id,
+        (this._pointDeVue == 0 ? this.genererRCAttaquant() : this.genererRCDefenseur()) +
+          (r ? `<div class='o_simuReplique'>${Combat.libelleReplique(r)}</div>` : ""),
+      );
     boiteRC.afficher();
     return this;
   }

@@ -4454,3 +4454,7 @@ html:not(.o_desactivee):not(.o_originePage)
   padding-top: 0.5em;
   border-top: 1px solid var(--fzzz-secondaire);
 }
+/* ses paliers de FdF, puis la réplique un peu plus bas */
+.o_simuReplique > [data-palier] + div:not([data-palier]) {
+  margin-top: 0.4em;
+}

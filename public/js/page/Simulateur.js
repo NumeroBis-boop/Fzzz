@@ -6,7 +6,7 @@
  **********************************************************************/
 
 // La règle est PALIERS_REPLIQUE (content.js) ; les dégâts rendus au premier tour
-// la contrôlent, un écart est affiché et noté (libelle).
+// la contrôlent, un écart est affiché (Combat.libelleReplique) et noté.
 // écart toléré entre les dégâts rendus et défense × réplique (arrondis du jeu)
 const ECART_REPLIQUE = 0.02;
 
@@ -19,6 +19,8 @@ const ECART_REPLIQUE = 0.02;
  * @property {Number} defense défense de base des troupes en défense
  * @property {Number} attaque dégâts de l'attaque au premier tour, bonus compris
  * @property {Number} vie vie hors bonus des troupes en défense
+ * @property {Number|null} vieBonus vie avec bouclier et lieu, null si inconnue
+ * @property {Number} armes niveau d'Armes de l'attaquant
  * @property {Boolean} tuee toute la défense tuée au premier tour
  * @property {Number} tues unités en défense tuées au premier tour
  * @property {Number} nombre unités en défense
@@ -45,10 +47,11 @@ class PageSimulateur {
     let noeuds = PageSimulateur.resultat(titre),
       r = PageSimulateur.replique(
         noeuds.map((n) => (n.nodeName == "BR" ? "\n" : n.textContent || "")).join(""),
+        PageSimulateur.formulaire(),
       );
     if (!r) return false;
     $(noeuds[noeuds.length - 1]).after(
-      `<div class='o_simuReplique'>${PageSimulateur.libelle(r)}</div>`,
+      `<div class='o_simuReplique'>${Combat.libelleReplique(r)}</div>`,
     );
     if (r.lu !== r.taux)
       Journal.erreur(
@@ -77,6 +80,26 @@ class PageSimulateur {
     return noeuds;
   }
   /**
+   * Niveaux du formulaire du simulateur, que le jeu remplit avec ceux du combat
+   * simulé (ses armées y sont celles d'après le combat) ; null sans formulaire.
+   *
+   * @static
+   * @method formulaire
+   * @return {{bouclier: Number, lieu: Number, niveauLieu: Number}|null}
+   */
+  static formulaire() {
+    let destination = $("input[name='Destination']:checked").val();
+    if (!$("#DEFtechBouclier").length || destination == null) return null;
+    let lieu = destination == "Dome" ? LIEU.DOME : destination == "Loge" ? LIEU.LOGE : LIEU.TERRAIN;
+    return {
+      bouclier: ExportRapports.nombre(String($("#DEFtechBouclier").val())),
+      lieu,
+      niveauLieu: ExportRapports.nombre(
+        String($(lieu == LIEU.DOME ? "#dome" : "#loge").val() || ""),
+      ),
+    };
+  }
+  /**
    * Réplique du défenseur d'après le résultat : la règle (PALIERS_REPLIQUE),
    * et celle que donnent ses dégâts de base au premier tour sur la défense de
    * base de ses troupes : il réplique avec toutes les troupes du début du
@@ -86,9 +109,11 @@ class PageSimulateur {
    * @static
    * @method replique
    * @param {String} texte texte du résultat, sauts de ligne compris
+   * @param {{bouclier: Number, lieu: Number, niveauLieu: Number}|null} [niveaux]
+   *   niveaux du formulaire (vie avec bonus des paliers de FdF)
    * @return {RepliqueSimulee|null}
    */
-  static replique(texte) {
+  static replique(texte, niveaux = null) {
     let t = ExportRapports.espaces(texte),
       troupes = ExportRapports.troupes(t, "défense");
     if (!troupes) return null;
@@ -111,13 +136,19 @@ class PageSimulateur {
     let premier = coups[0],
       riposte = coups.find((c) => c[1] != premier[1]);
     if (!riposte) return null;
-    let attaque = ExportRapports.nombre(premier[2]) + ExportRapports.nombre(premier[3]),
+    let base = ExportRapports.nombre(premier[2]),
+      attaque = base + ExportRapports.nombre(premier[3]),
       tues = ExportRapports.nombre(premier[4]),
       tuee = tues >= nombre,
+      // vie avec bonus du formulaire, écartée si elle contredit le combat
+      vieBonus = niveaux
+        ? armee.getTotalVie(niveaux.bouclier, niveaux.lieu, niveaux.niveauLieu)
+        : null,
       palier = tuee ? PALIERS_REPLIQUE.find(([seuil]) => attaque > seuil * vie) : undefined,
       degats = ExportRapports.nombre(riposte[2]),
       ecart = (/** @type {Number} */ f) => Math.abs(degats - defense * f),
       proche = [1, ...PALIERS_REPLIQUE.map((p) => p[1])].sort((a, b) => ecart(a) - ecart(b))[0];
+    if (vieBonus != null && (tuee ? attaque < vieBonus : attaque >= vieBonus)) vieBonus = null;
     return {
       taux: palier ? palier[1] : 1,
       lu: ecart(proche) <= Math.max(1, ECART_REPLIQUE * defense * proche) ? proche : null,
@@ -126,48 +157,14 @@ class PageSimulateur {
       defense,
       attaque,
       vie,
+      vieBonus,
+      // niveau d'Armes de l'attaquant : son bonus de dégâts dans le rapport
+      armes: base > 0 ? Math.round((10 * (attaque - base)) / base) : 0,
       tuee,
       tues,
       nombre,
       seuil: palier ? palier[0] : PALIERS_REPLIQUE[PALIERS_REPLIQUE.length - 1][0],
       tours: coups.filter((c) => c[1] == premier[1]).length,
     };
-  }
-  /**
-   * La réplique et sa raison ; quand les dégâts rendus contredisent la règle,
-   * ce sont eux qui sont affichés (le jeu a calculé le combat).
-   *
-   * @static
-   * @method libelle
-   * @param {RepliqueSimulee} r
-   * @return {String} HTML
-   */
-  static libelle(r) {
-    let nb = (/** @type {Number} */ n) => Utils.decimal(n, 1, true),
-      pourcent = (/** @type {Number} */ f) => nb(100 * f) + " %",
-      accord = r.lu === r.taux,
-      valeur = accord
-        ? pourcent(r.taux)
-        : r.lu != null
-          ? pourcent(r.lu)
-          : "≈ " + pourcent(r.mesure),
-      vie = `${nb(r.seuil)} fois la vie de la défense hors bonus (sans bouclier, dôme ni loge)`,
-      raison;
-    if (!accord)
-      raison =
-        `Lue dans les dégâts rendus au 1er tour (${nb(r.degats)} pour ${nb(r.defense)} points de défense). ` +
-        `La règle donnait ${pourcent(r.taux)} : écart noté dans le journal de débug.`;
-    else if (!r.tuee)
-      raison = `L'attaque ne tue pas toute la défense au 1er tour (${nb(r.tues)} sur ${nb(r.nombre)}) : pas de réduction.`;
-    else if (r.taux == 1)
-      raison =
-        `L'attaque tue toute la défense au 1er tour, mais ses dégâts (bonus d'armes compris) ne dépassent pas ` +
-        `${vie} : ${nb(r.attaque)} ≤ ${nb(r.seuil * r.vie)}.`;
-    else
-      raison =
-        `L'attaque tue toute la défense au 1er tour et ses dégâts (bonus d'armes compris) dépassent ` +
-        `${vie} : ${nb(r.attaque)} > ${nb(r.seuil * r.vie)}.`;
-    let chaqueTour = accord && !r.tuee && r.tours > 1 ? ", à chaque tour" : "";
-    return `<div>Réplique du défenseur${chaqueTour} : <strong>${valeur}</strong></div><div>${raison}</div>`;
   }
 }

@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.182.0",
+    notes: [
+      "Simulateurs de combat (page du jeu et boîte Combat) : avant la réplique du défenseur, la FdF qui donne une réplique de 10, 30 et 50 %, avec la FdF qui manque et son équivalent en Tanks selon le niveau d'Armes de l'attaquant.",
+    ],
+  },
+  {
     version: "1.181.2",
     notes: [
       "Boîte Combat : le simulateur applique la réplique exacte du jeu (100, 50, 30 ou 10 % selon la vie hors bonus, seulement quand toute la défense meurt au 1er tour) au lieu de 10 % dès que l'attaque dépassait la vie. L'analyse de sonde demande une FdF strictement au-dessus de 3 fois la vie hors bonus pour la réplique à 10 %.",

@@ -20,7 +20,9 @@ const page = creerPage(
     "js/content.js",
   ],
   `var chrome = { runtime: { getManifest: () => ({ version: "0" }), getURL: (p) => p } };
-   document.body.innerHTML = "<div class='boite_connexion_titre'>Connexion</div>";`,
+   document.body.innerHTML = "<div class='boite_connexion_titre'>Connexion</div>";
+   // la boîte du rapport simulé : son contenu est gardé pour les tests
+   var BoiteRapport = class { constructor(id, contenu) { window.contenuRapport = contenu; } afficher() {} };`,
 );
 const lire = <T = any>(e: string) => page.lire<T>(e);
 
@@ -119,6 +121,124 @@ describe("Combat.simuler : réplique au premier tour", () => {
     expect(tours[0]?.[3]).toBe(400000);
     // 1 000 Soldates Naines restantes, 74 fois leur vie : toujours 100 %
     expect(tours[1]?.[3]).toBe(4000);
+  });
+});
+
+describe("boîte Combat : paliers de FdF et réplique sous le rapport simulé", () => {
+  /** Lignes du bloc ajouté sous le rapport, et le rapport lui-même. */
+  const rapport = (
+    js: number,
+    sn: number,
+    o: { armes?: number; bouclier?: number; lieu?: number; niveauLieu?: number; vue?: number } = {},
+  ) =>
+    lire<{ lignes: string[]; rc: string; contenu: string }>(`(() => {
+      let c = new Combat({ lieu: ${o.lieu || 0}, pointDeVue: ${o.vue || 0} });
+      c.armee1.unite[${JS}] = ${js};
+      c.armee2.unite[${SN}] = ${sn};
+      c.attaquant.niveauRecherche[1] = 0; c.attaquant.niveauRecherche[2] = ${o.armes || 0};
+      c.defenseur.niveauRecherche[1] = ${o.bouclier || 0}; c.defenseur.niveauRecherche[2] = 0;
+      c.defenseur.niveauConstruction[9] = ${o.niveauLieu || 0};
+      c.defenseur.niveauConstruction[10] = ${o.niveauLieu || 0};
+      c.simuler().genererRC();
+      let d = $("<div>").html(window.contenuRapport);
+      return {
+        lignes: d.find(".o_simuReplique > div").get().map((e) => e.textContent.replace(/\u00a0/g, " ")),
+        rc: c._rc,
+        contenu: window.contenuRapport,
+      };
+    })()`);
+
+  test("essai du mainteneur à 1,5 fois tout juste : 100 %, et 1 Tank pour 50 %", () => {
+    const r = rapport(150000, 100000);
+    expect(r.lignes).toEqual([
+      "Réplique à 10 % : FdF à partir de 3 000 001 (il manque 1 500 001 de FdF, soit 27 273 Tanks avec Armes 0)",
+      "Réplique à 30 % : FdF de 2 000 001 à 3 000 000 (il manque 500 001 de FdF, soit 9 091 Tanks avec Armes 0)",
+      "Réplique à 50 % : FdF de 1 500 001 à 2 000 000 (il manque 1 de FdF, soit 1 Tank avec Armes 0)",
+      "Réplique du défenseur : 100 %",
+      "L'attaque tue toute la défense au 1er tour, mais ses dégâts (bonus d'armes compris) ne dépassent pas " +
+        "1,5 fois la vie de la défense hors bonus (sans bouclier, dôme ni loge) : 1 500 000 ≤ 1 500 000.",
+    ]);
+    // le bloc suit le rapport sans en faire partie (copie du rapport inchangée)
+    expect(r.contenu.startsWith(r.rc)).toBe(true);
+    expect(r.rc).not.toContain("o_simuReplique");
+  });
+
+  test("Armes 1 : 50 % atteint, un Tank apporte 60,5 de FdF", () => {
+    expect(rapport(150000, 100000, { armes: 1 }).lignes.slice(0, 4)).toEqual([
+      "Réplique à 10 % : FdF à partir de 3 000 001 (il manque 1 350 001 de FdF, soit 22 315 Tanks avec Armes 1)",
+      "Réplique à 30 % : FdF de 2 000 001 à 3 000 000 (il manque 350 001 de FdF, soit 5 786 Tanks avec Armes 1)",
+      "Réplique à 50 % : FdF de 1 500 001 à 2 000 000 (atteint)",
+      "Réplique du défenseur : 50 %",
+    ]);
+  });
+
+  test("10 % : les deux autres paliers dépassés ; message du défenseur, même bloc", () => {
+    const lignes = [
+      "Réplique à 10 % : FdF à partir de 3 000 001 (atteint)",
+      "Réplique à 30 % : FdF de 2 000 001 à 3 000 000 (dépassé)",
+      "Réplique à 50 % : FdF de 1 500 001 à 2 000 000 (dépassé)",
+      "Réplique du défenseur : 10 %",
+    ];
+    expect(rapport(300001, 100000).lignes.slice(0, 4)).toEqual(lignes);
+    expect(rapport(300001, 100000, { vue: 1 }).lignes.slice(0, 4)).toEqual(lignes);
+  });
+
+  test("loge 22 (+360 %) : pas de one-shot à 3 000 010, seule la réplique à 10 % est possible", () => {
+    expect(rapport(300001, 100000, { lieu: 2, niveauLieu: 22 }).lignes).toEqual([
+      "Réplique à 10 % : FdF à partir de 4 600 000 (il manque 1 599 990 de FdF, soit 29 091 Tanks avec Armes 0)",
+      "Réplique à 30 % : impossible (tuer toute la défense demande 4 600 000 de FdF, plus que 3 000 000)",
+      "Réplique à 50 % : impossible (tuer toute la défense demande 4 600 000 de FdF, plus que 2 000 000)",
+      "Réplique du défenseur, à chaque tour : 100 %",
+      "L'attaque ne tue pas toute la défense au 1er tour (65 217 sur 100 000) : pas de réduction.",
+    ]);
+  });
+});
+
+describe("Combat.paliersReplique", () => {
+  const paliers = (attaque: number, vieHB: number, vie: number | null, armes: number) =>
+    lire<
+      Array<{ taux: number; min: number; max: number; etat: string; manque: number; tanks: number }>
+    >(`Combat.paliersReplique(${attaque}, ${vieHB}, ${vie}, ${armes})`).map((p) => [
+      p.taux,
+      p.etat,
+      p.min,
+      p.max,
+      p.etat == "manque" ? p.tanks : null,
+    ]);
+
+  test("seuils stricts sur la vie hors bonus, et vie avec bonus pour tuer toute la défense", () => {
+    expect(paliers(1000000, 1000000, 1000000, 10)).toEqual([
+      // 110 de FdF par Tank avec Armes 10
+      [0.1, "manque", 3000001, Infinity, 18182],
+      [0.3, "manque", 2000001, 3000000, 9091],
+      [0.5, "manque", 1500001, 2000000, 4546],
+    ]);
+    // vie hors bonus impaire : 1,5 fois = 1 500 001,5
+    expect(paliers(1500002, 1000001, 1000001, 0)[2]).toEqual([
+      0.5,
+      "atteint",
+      1500002,
+      2000002,
+      null,
+    ]);
+    expect(paliers(1500001, 1000001, 1000001, 0)[2]).toEqual([0.5, "manque", 1500002, 2000002, 1]);
+  });
+
+  test("dégâts avec décimales (bonus d'armes de la boîte) : la règle décide du palier atteint", () => {
+    expect(paliers(1500000.5, 1000000, 1000000, 1)[2]?.[1]).toBe("atteint");
+    expect(paliers(2000000.5, 1000000, 1000000, 1).map((p) => p[1])).toEqual([
+      "manque",
+      "atteint",
+      "depasse",
+    ]);
+  });
+
+  test("vie avec bonus au-dessus de 2 et 3 fois la vie hors bonus : paliers impossibles", () => {
+    expect(paliers(0, 1000000, 3000001, 0)).toEqual([
+      [0.1, "manque", 3000001, Infinity, 54546],
+      [0.3, "impossible", 3000001, 3000000, null],
+      [0.5, "impossible", 3000001, 2000000, null],
+    ]);
   });
 });
 

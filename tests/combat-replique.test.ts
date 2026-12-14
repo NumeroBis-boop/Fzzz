@@ -253,6 +253,19 @@ describe("boîte Combat : paliers de FdF et réplique sous le rapport simulé", 
     ]);
     expect(r.complets[0]).toBe("Réplique à 10 % : manque 1,59 M FdF (29 091 Tk)");
   });
+
+  test("bloc de la réplique aligné à gauche sous le rapport centré de la boîte", async () => {
+    await rapport(150000, 100000);
+    lire(`(() => { let s = document.createElement("style");
+      s.textContent = ${JSON.stringify(readFileSync(join(import.meta.dir, "..", "public", "css", "outiiil.css"), "utf8"))};
+      document.head.appendChild(s); $(".o_contentRapport").css("text-align", "center"); })()`);
+    expect(lire<string>(`getComputedStyle($(".o_contentRapport")[0]).textAlign`)).toBe("center");
+    expect(
+      lire<string[]>(
+        `$(".o_simuReplique").find("div").addBack().get().map((e) => getComputedStyle(e).textAlign)`,
+      ).every((a) => a == "left"),
+    ).toBe(true);
+  });
 });
 
 describe("Combat.paliersReplique et l'équivalent en unités", () => {

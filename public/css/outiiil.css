@@ -4448,8 +4448,10 @@ html:not(.o_desactivee):not(.o_originePage)
   gap: 6px;
 }
 
-/* Simulateur de combat : réplique du défenseur, sous le résultat du jeu et séparée de lui */
+/* Simulateur de combat : réplique du défenseur, sous le résultat du jeu et séparée de lui,
+ * à gauche même sous le rapport centré de la boîte Combat (le mainteneur, 14/12/2026) */
 .o_simuReplique {
+  text-align: left;
   margin: 0.8em 0 0.4em;
   padding-top: 0.5em;
   border-top: 1px solid var(--fzzz-secondaire);

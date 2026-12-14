@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.184.1",
+    notes: [
+      "Simulateurs de combat : les paliers et la réplique du défenseur sont alignés à gauche, y compris sous le rapport centré de la boîte Combat.",
+    ],
+  },
+  {
     version: "1.184.0",
     notes: [
       "Simulateurs de combat : l'explication de la réplique du défenseur tient en une courte ligne (one-shot, FdF et vie HB), le détail des termes dans son info-bulle.",

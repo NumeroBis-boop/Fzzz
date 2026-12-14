@@ -1,16 +1,13 @@
 // @ts-check
 /*
  * ExportAuto.js
- * Partage de données : export automatique des rapports de chasse du rôle
- * Chasseur vers le Google Sheet, après un clic sur « Envoyer » ou « Envoyer +
- * partager » du lanceur de chasses, deux fois par semaine au plus.
+ * Partage de données : export automatique des rapports de chasse des joueurs
+ * de la ligne « Chasseurs » des réglages de l'alliance vers le Google Sheet, à
+ * la première page ouverte après le rendez-vous, deux fois par semaine au plus.
  **********************************************************************/
 
-// case décochée : "0" ; cochée par défaut
-const CLE_PARTAGE_EXPORT_CHASSES = "fzzz_partage_exportChasses";
-// par pseudo : chasse lancée qui attend son export, rendez-vous traité, essais
-// du jour, raison du dernier échec, annonce déjà montrée, conversations à
-// remettre « non lues », dernier export
+// par pseudo : rendez-vous traité, essais du jour, raison du dernier échec,
+// conversations à remettre « non lues », dernier export
 const CLE_EXPORT_AUTO = "fzzz_exportAuto";
 // export qui échoue (jeu, forum ou fichier sans réponse) ou page quittée en
 // route : nouvel essai à une page ouverte plus tard, jamais à chaque page
@@ -24,60 +21,34 @@ const EXPORT_AUTO_LOT = 10;
 const REQUETE_DE_FOND = Object.freeze({ fond: true });
 
 /**
- * Quand le joueur clique sur « Envoyer » ou « Envoyer + partager » du lanceur
- * de chasses alors qu'un export est dû (RappelExport : après le mercredi et le
- * dimanche 22h, un export des 24 h d'avant compte), les rapports de chasse de
- * sa messagerie pas encore dans le fichier sont lus et envoyés après l'envoi
- * des chasses, comme le fait le bouton « Exporter mes chasses », qui reste
- * pour un export immédiat. Règles du mainteneur : détection à ce clic, pas à
- * la première page ouverte après le rendez-vous, et la priorité la plus faible
- * de toutes. Rôle Chasseur seulement, case de Préférences → Partage de données
- * cochée ; le joueur est prévenu avant le premier export.
+ * Quand un export est dû (RappelExport : après le mercredi et le dimanche 22h,
+ * un export des 24 h d'avant compte), les rapports de chasse de la messagerie
+ * pas encore dans le fichier sont lus et envoyés à la première page ouverte,
+ * comme le fait le bouton « Exporter mes chasses », qui reste pour un export
+ * immédiat. Règles du mainteneur (14/12/2026) : pour les joueurs de la ligne
+ * « Chasseurs » des réglages de l'alliance, quel que soit leur rôle dans les
+ * Préférences, sans action ni validation du joueur (ni clic, ni case, ni
+ * annonce) ; requêtes de la priorité la plus faible de toutes.
  *
  * Le jeu marque « lue » une conversation qu'on lui demande : celles qui ne
  * l'étaient pas sont remises « non lues » (requête du bouton « Marquer comme
  * non lu » de la messagerie), le joueur retrouve sa messagerie comme il l'a
  * laissée.
  *
- * Règles s5 : tout part d'un clic du joueur, deux fois par semaine au plus ;
- * aucune minuterie, aucune requête répétée.
+ * Règles s5 : lecture à une page que le joueur ouvre, deux fois par semaine
+ * au plus (décision du mainteneur, docs/conformite.md) ; aucune minuterie,
+ * aucune requête répétée.
  *
  * @class ExportAuto
  */
 class ExportAuto {
   /**
    * @static
-   * @method coche
-   * @return {Boolean} export automatique coché dans les Préférences
-   */
-  static coche() {
-    try {
-      return localStorage.getItem(CLE_PARTAGE_EXPORT_CHASSES) != "0";
-    } catch (e) {
-      return true;
-    }
-  }
-  /**
-   * Case cochée ou décochée par le joueur ; recochée, l'export dû se fait à la
-   * prochaine page.
-   *
-   * @static
-   * @method choisir
-   * @param {Boolean} coche
-   */
-  static choisir(coche) {
-    try {
-      localStorage.setItem(CLE_PARTAGE_EXPORT_CHASSES, coche ? "1" : "0");
-    } catch (e) {}
-    ExportAuto._garder({ ...ExportAuto.etat(), essais: 0, essai: 0, raison: "" });
-  }
-  /**
-   * @static
    * @method actif
-   * @return {Boolean} rôle Chasseur et case cochée
+   * @return {Boolean} joueur de la ligne « Chasseurs » de la dernière lecture des réglages de l'alliance
    */
   static actif() {
-    return RappelExport.chasseur() && ExportAuto.coche();
+    return ReglagesAlliance.contient("chasseurs", monProfil.pseudo);
   }
   /**
    * @private
@@ -91,7 +62,7 @@ class ExportAuto {
    * @static
    * @method etat
    * @return {any} export automatique du joueur dans ce navigateur :
-   *   {chasse, rdv, jour, essais, essai, raison, annonce, aRemettre, dernier}
+   *   {rdv, jour, essais, essai, raison, aRemettre, dernier}
    */
   static etat() {
     let e = Utils.lireStockage(CLE_EXPORT_AUTO)[ExportAuto._pseudo()];
@@ -110,25 +81,10 @@ class ExportAuto {
     } catch (e) {}
   }
   /**
-   * Clic sur « Envoyer » ou « Envoyer + partager » du lanceur de chasses : si
-   * un export est dû, il se fera après l'envoi (lancer). Un clic quand rien
-   * n'est dû ne compte pas : le rendez-vous suivant attendra un nouveau clic.
-   *
-   * @static
-   * @method noterChasse
-   */
-  static noterChasse() {
-    if (!ExportAuto._pseudo() || !ExportAuto.actif() || !RappelExport.rendezVousDu()) return;
-    let etat = ExportAuto.etat();
-    if (!etat.chasse) ExportAuto._garder({ ...etat, chasse: Horloge.maintenant() });
-  }
-  /**
-   * L'export automatique s'occupe-t-il de ce rendez-vous ? Oui tant que la
-   * case est cochée et que son dernier essai pour ce rendez-vous n'a pas
-   * échoué, avant comme après le clic sur « Envoyer » qui le déclenche : pas de
-   * rappel « Export des chasses à faire » pendant ce temps (règle du
-   * mainteneur ; un chasseur qui ne lance qu'avec le formulaire du jeu n'a
-   * donc ni export ni rappel).
+   * L'export automatique s'occupe-t-il de ce rendez-vous ? Oui pour un joueur
+   * de la ligne « Chasseurs » tant que son dernier essai pour ce rendez-vous
+   * n'a pas échoué : pas de rappel « Export des chasses à faire » pendant ce
+   * temps.
    *
    * @static
    * @method enCharge
@@ -239,10 +195,9 @@ class ExportAuto {
       .then(() => total);
   }
   /**
-   * Export des chasses dû et chasse lancée depuis : fait à cette page, sauf
-   * essai trop récent ou page où l'armée se lance ou se replace (une lecture en
-   * cours retarderait un envoi à la seconde près). Appelé à l'ouverture de
-   * chaque page et à la fin d'un lancement fait depuis la boîte d'outils.
+   * Export des chasses dû : fait à cette page, sauf essai trop récent ou page
+   * où l'armée se lance ou se replace (une lecture en cours retarderait un
+   * envoi à la seconde près). Appelé à l'ouverture de chaque page.
    *
    * @static
    * @method lancer
@@ -258,24 +213,10 @@ class ExportAuto {
     if (!ExportAuto.actif()) return remise.then(() => "inactif");
     let rdv = RappelExport.rendezVousDu(),
       etat = ExportAuto.etat();
-    if (!rdv) {
-      // exporté entre-temps au bouton : le rendez-vous suivant attendra un nouveau lancement
-      if (etat.chasse) ExportAuto._garder({ ...etat, chasse: 0 });
-      return remise.then(() => "à jour");
-    }
-    if (!etat.chasse) return remise.then(() => "sans chasse");
+    if (!rdv) return remise.then(() => "à jour");
     let instant = Horloge.maintenant(),
       jour = Horloge.serveur().format("YYYY-MM-DD");
-    if (etat.rdv != rdv)
-      etat = {
-        annonce: etat.annonce,
-        dernier: etat.dernier,
-        chasse: etat.chasse,
-        rdv,
-        jour,
-        essais: 0,
-        essai: 0,
-      };
+    if (etat.rdv != rdv) etat = { dernier: etat.dernier, rdv, jour, essais: 0, essai: 0 };
     else if (etat.jour != jour) etat = { ...etat, jour, essais: 0 };
     if (
       ExportRapports.enCours ||
@@ -306,10 +247,6 @@ class ExportAuto {
           Journal.info(JOURNAL_EXPORT, `export automatique des chasses impossible : ${raison}`);
           return fin("sans fichier", { raison, essais: EXPORT_AUTO_ESSAIS_PAR_JOUR });
         }
-        if (!etat.annonce) {
-          ExportAuto.annoncer(alliance);
-          return fin("annonce", { annonce: true, essais: 0, essai: 0 });
-        }
         return ExportAuto.liste()
           .then((listees) =>
             ExportRapports.aLire("chasse", listees, url).then(({ aLire, connues, absentes }) => {
@@ -337,9 +274,7 @@ class ExportAuto {
               JOURNAL_EXPORT,
               `export automatique des chasses mené au bout : ${b.lues} conversation(s) lue(s), ${b.ajoutees} ligne(s) ajoutée(s), ${b.deja} déjà présente(s)`,
             );
-            // le rendez-vous suivant attendra un nouveau lancement de chasse
             return fin("exporté", {
-              chasse: 0,
               dernier: { instant: Horloge.maintenant(), ajoutees: b.ajoutees },
             });
           });
@@ -352,53 +287,5 @@ class ExportAuto {
       .finally(() => {
         ExportRapports.enCours = false;
       });
-  }
-  /**
-   * Prévient le joueur, avant le premier export automatique.
-   *
-   * @static
-   * @method annoncer
-   * @param {Boolean} alliance fichier de l'alliance (sinon celui du joueur)
-   */
-  static annoncer(alliance) {
-    $.toast({
-      ...TOAST_INFO,
-      heading: "Partage de données",
-      text: `Tes rapports de chasse sont maintenant exportés automatiquement vers ${alliance ? "le Google Sheet de ton alliance" : "ton Google Sheet"} : deux fois par semaine au plus, à ton premier clic sur « Envoyer » ou « Envoyer + partager » du lanceur de chasses après le mercredi ou le dimanche 22h, une fois les chasses envoyées et après toutes les autres demandes de l'extension au jeu. Le premier export se fera à ta prochaine page. Le bouton « Exporter mes chasses » de la messagerie reste, pour un export immédiat. Tu peux désactiver l'export automatique dans <a href='#' class='o_ouvrirPartage'>Préférences → Partage de données</a>.`,
-      hideAfter: false,
-      allowToastClose: true,
-    });
-    SuiviMembres.lierPreferences();
-  }
-  /**
-   * Où en est l'export des chasses dans ce navigateur, pour l'onglet des Préférences.
-   *
-   * @static
-   * @method resume
-   * @return {String} texte
-   */
-  static resume() {
-    if (!RappelExport.chasseur())
-      return "Ton rôle n'est pas « Chasseur » (Préférences → Général) : tes chasses ne sont pas exportées automatiquement.";
-    let e = ExportAuto.etat(),
-      fait = RappelExport.exportFait(),
-      rdv = RappelExport.rendezVousDu(),
-      phrases = [
-        fait
-          ? `Dernier export des chasses mené au bout depuis ce navigateur : le ${moment(fait).format("DD/MM/YYYY [à] HH[h]mm")}.`
-          : "Aucun export des chasses mené au bout depuis ce navigateur pour l'instant.",
-      ];
-    // case décochée : choisir() a effacé la raison du dernier essai
-    if (rdv && e.rdv == rdv && e.raison)
-      phrases.push(
-        `Le dernier essai automatique n'a pas abouti : ${e.raison}. Nouvel essai à une page ouverte plus tard (${numeral(EXPORT_AUTO_ESSAIS_PAR_JOUR).format()} essais par jour au plus) ; le bouton « Exporter mes chasses » de la messagerie marche aussi.`,
-      );
-    else if (ExportAuto.coche() && rdv)
-      phrases.push(
-        e.chasse
-          ? "Le prochain export se fera à ta prochaine page."
-          : "Le prochain export se fera après ton prochain clic sur « Envoyer » du lanceur de chasses.",
-      );
-    return phrases.join(" ");
   }
 }

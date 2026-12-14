@@ -216,12 +216,6 @@ class EnvoiReglages {
       "Envoyer mon journal de débug",
       oui(EnvoiJournal.coche()),
     );
-    ajouter(
-      "Partage de données",
-      "partage.exportChasses",
-      "Exporter mes chasses automatiquement",
-      oui(ExportAuto.coche()),
-    );
     return liste;
   }
   /**

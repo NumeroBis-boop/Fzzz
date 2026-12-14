@@ -393,8 +393,10 @@ describe("onglets de la liste du mainteneur", () => {
     );
     expect(lire(`$("#convoisAvantRecolte").prop("checked")`)).toBe(true);
     expect(dans("Partage")).toEqual(
-      expect.arrayContaining(["o_partageEnvoyer", "o_partageChasses", "o_exportSheetReglage"]),
+      expect.arrayContaining(["o_partageEnvoyer", "o_exportSheetReglage"]),
     );
+    // export automatique des chasses : plus de case (règle du mainteneur, 14/12/2026)
+    expect(dans("Partage")).not.toContain("o_partageChasses");
     expect(lire(`$("#o_tabsParametrePartage .o_exporterRapports").length`)).toBe(2);
     // une case changée est gardée : « 1 » cochée, « 0 » décochée
     lire(`$("input[data-affichage='messagerieCopie']").prop("checked", true).trigger("change")`);
@@ -630,9 +632,10 @@ describe("Préférences rangées par page : recherche, renvois, aides", () => {
       lire<string[]>(
         `$("#o_tabsParametre .o_etiquetteRole.o_etiquetteMienne").map((i, e) => e.dataset.role).get()`,
       );
+    // lanceur de chasses (la case de l'export automatique, seconde étiquette, n'existe plus)
     expect(
       lire<number>(`$("#o_tabsParametre .o_etiquetteRole[data-role='Chasseur']").length`),
-    ).toBe(2);
+    ).toBe(1);
     // convois : suivi, Récapitulatif (joueur qui ne veut pas de convois), convoi avant la récolte
     expect(lire<number>(`$("#o_tabsParametre .o_etiquetteRole[data-role='Grenier']").length`)).toBe(
       3,

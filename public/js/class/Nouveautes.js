@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.180.0",
+    notes: [
+      "L'export des rapports de chasse se fait tout seul pour les joueurs de la liste « Chasseurs » de l'alliance : à la première page ouverte après le mercredi ou le dimanche 22h, sans clic ni réglage. La case qui le gérait disparaît des Préférences.",
+    ],
+  },
+  {
     version: "1.179.2",
     notes: [
       "Page Convois, Récapitulatif : pour un joueur qui ne veut pas de convois, seule la ligne des convois classiques est barrée et en rouge, son avance demandée restant lisible dessous, en vert. Sans convoi prévu vers lui, « ⚠️ Plein ⚠️ » a sa propre ligne au-dessus de l'avance.",

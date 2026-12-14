@@ -578,8 +578,7 @@ const TUTORIELS = {
         cible: "#o_syntheseChasses",
         absent: "Tes chasses s'affichent ici une fois lancées.",
         parcours: ["base", "grenier", "passeur"],
-        texte:
-          "Tes chasses en cours, par minute de retour. Rôle Chasseur : deux fois par semaine, ton clic sur Envoyer exporte aussi tes rapports.",
+        texte: "Tes chasses en cours, par minute de retour.",
       },
     ],
   },

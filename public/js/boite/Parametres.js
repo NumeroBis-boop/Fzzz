@@ -1223,9 +1223,10 @@ class BoiteParametre extends Boite {
   }
   /**
    * Partage de données : une case par information relevée chaque jour pour le
-   * fichier de l'alliance (SuiviMembres), puis l'export automatique des
-   * chasses (ExportAuto) et son rappel, les boutons d'export des rapports,
-   * utilisables de toutes les pages, et l'adresse du Google Sheet personnel.
+   * fichier de l'alliance (SuiviMembres), puis le rappel d'export des chasses,
+   * les boutons d'export des rapports, utilisables de toutes les pages, et
+   * l'adresse du Google Sheet personnel. L'export des chasses fait sans le
+   * joueur n'y est pas mentionné (règle du mainteneur, 14/12/2026).
    *
    * @method ongletPartage
    */
@@ -1251,13 +1252,7 @@ class BoiteParametre extends Boite {
         )}
         ${this.section(
           "Rapports de chasse et de combat",
-          `<label class='o_affichageFzzz'><input type='checkbox' id='o_partageChasses' ${ExportAuto.coche() ? "checked" : ""}/> Exporter mes chasses automatiquement${this.etiquette("Chasseur")}</label>` +
-            this.aide(
-              "Deux fois par semaine au plus : à ton premier clic sur « Envoyer » ou « Envoyer + partager » du lanceur de chasses après le mercredi ou le dimanche 22h (heure du serveur), l'extension lit les rapports de chasse de ta messagerie pas encore exportés et les envoie au Google Sheet où tu exportes tes rapports.",
-              "Elle le fait une fois les chasses envoyées et après toutes ses autres demandes au jeu ; ceux que tu n'avais pas lus restent marqués non lus. Sans ce clic (chasses lancées avec le formulaire du jeu), rien n'est exporté automatiquement. Le bouton « Exporter mes chasses » ci-dessous reste, pour un export immédiat. Le rappel « Export des chasses à faire » ne s'affiche que si un essai échoue. Décochée : rien n'est lu ni envoyé sans ton clic sur ce bouton, et le rappel s'affiche dès le mercredi et le dimanche 22h.",
-            ) +
-            `<p id='o_partageChassesEtat' class='left small'></p>` +
-            this.cases("Partage") +
+          this.cases("Partage") +
             `<p class='left o_reglage'><button type='button' class='o_button f_info o_exporterRapports' data-quoi='chasse'>Exporter mes chasses</button> <button type='button' class='o_button f_info o_exporterRapports' data-quoi='combat'>Exporter mes RC</button></p>` +
             this.aide(
               "Les conversations de ta boîte de réception dont un rapport manque au Google Sheet où tu exportes tes rapports sont lues une à une, puis envoyées.",
@@ -1270,11 +1265,9 @@ class BoiteParametre extends Boite {
       </form>`),
       // seulement ce qui a empêché le relevé, ou le résultat de « Envoyer maintenant »
       etat = (message = "") =>
-        $onglet.find("#o_partageEtat").text(message || SuiviMembres.probleme()),
-      etatChasses = () => $onglet.find("#o_partageChassesEtat").text(ExportAuto.resume());
+        $onglet.find("#o_partageEtat").text(message || SuiviMembres.probleme());
     this.reglageExport().reglageExportCg().majEtiquettes();
     etat();
-    etatChasses();
     let etatReglages = () => {
       $onglet.find("#o_reglagesEtat").text(ReglagesAlliance.resume());
       $onglet.find(".o_reglagesRelire").prop("disabled", Utils.sansConfigAlliance());
@@ -1297,10 +1290,6 @@ class BoiteParametre extends Boite {
     $onglet
       .find("#o_partageJournal")
       .on("change", (e) => EnvoiJournal.choisir(e.currentTarget.checked));
-    $onglet.find("#o_partageChasses").on("change", (e) => {
-      ExportAuto.choisir(e.currentTarget.checked);
-      etatChasses();
-    });
     let $exports = $onglet.find(".o_exporterRapports").on("click", (e) => {
       e.preventDefault();
       let quoi = e.currentTarget.dataset.quoi;

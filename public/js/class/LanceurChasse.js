@@ -501,9 +501,6 @@ class LanceurChasse {
               String(Date.now() + nbChasse * intervalle + 5 * 60000),
             );
           } catch (err) {}
-        // export des chasses dû : détecté à ce clic (règle du mainteneur), il part
-        // après l'envoi, en requêtes de la priorité la plus faible (ExportAuto)
-        ExportAuto.noterChasse();
         // chaque chasse part avec le jeton de la réponse précédente (Armee.envoyerChasse) ; sur la page
         // Ressources, rechargement à la fin ; dans la boîte, un bilan
         this._armee.envoyerChasse(
@@ -552,8 +549,6 @@ class LanceurChasse {
             text: "Chasses lancées, mais la page Ressources n'a pas pu être lue : rien partagé.",
           }),
       );
-    // sur la page Ressources, la page rechargée s'en charge ; ici, pas de rechargement
-    ExportAuto.lancer();
   }
   /**
    * Mémorise les pertes acceptées, la marge de JSN et le rééquilibrage.

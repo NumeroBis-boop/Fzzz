@@ -1336,59 +1336,26 @@ describe("Préférences → Partage de données", () => {
     expect(cases().find(([c]) => c == "champignonniere")?.[1]).toBe(true);
   });
 
-  test("export automatique des chasses : une case cochée par défaut, gardée dans ce navigateur, et où en est l'export", () => {
+  test("export automatique des chasses : ni case ni texte dans l'onglet, quel que soit le rôle (règle du mainteneur, 14/12/2026) ; le rappel et les boutons restent", () => {
     preferences.lire(`localStorage.clear()`);
     ouvrir();
-    const chasses = () =>
-      preferences.lire<[boolean, string]>(
-        `[$("#o_partageChasses").prop("checked"), $("#o_partageChassesEtat").text()]`,
-      );
-    const role = (r: string) =>
+    for (const r of ["0", "ROLE_CHASSEUR"]) {
       preferences.lire(`(() => {
         monProfil.parametre.role.valeur = ${r};
         $("#o_tabsParametrePartage").empty();
         boite.ongletPartage();
       })()`);
-    // un autre rôle que Chasseur : rien n'est exporté automatiquement, l'onglet le dit
-    role("0");
-    expect(chasses()).toEqual([
-      true,
-      "Ton rôle n'est pas « Chasseur » (Préférences → Général) : tes chasses ne sont pas exportées automatiquement.",
-    ]);
-    const texte = preferences.lire<string>(`$("#o_tabsParametrePartage").text()`);
-    for (const dit of [
-      "Rapports de chasse et de combat",
-      "Exporter mes chasses automatiquement",
-      "Deux fois par semaine au plus : à ton premier clic sur « Envoyer » ou « Envoyer + partager » du lanceur de chasses après le mercredi ou le dimanche 22h (heure du serveur)",
-      "une fois les chasses envoyées et après toutes ses autres demandes au jeu",
-      "Sans ce clic (chasses lancées avec le formulaire du jeu), rien n'est exporté automatiquement.",
-      "Le rappel « Export des chasses à faire » ne s'affiche que si un essai échoue.",
-      "Décochée : rien n'est lu ni envoyé sans ton clic sur ce bouton, et le rappel s'affiche dès le mercredi et le dimanche 22h.",
-      "ceux que tu n'avais pas lus restent marqués non lus",
-      "Le bouton « Exporter mes chasses » ci-dessous reste, pour un export immédiat.",
-      "Décochée : rien n'est lu ni envoyé sans ton clic",
-    ])
-      expect(texte).toContain(dit);
-    const chasseur = () => role("ROLE_CHASSEUR");
-    chasseur();
-    expect(chasses()).toEqual([
-      true,
-      "Aucun export des chasses mené au bout depuis ce navigateur pour l'instant. Le prochain export se fera après ton prochain clic sur « Envoyer » du lanceur de chasses.",
-    ]);
-    preferences.lire(`$("#o_partageChasses").prop("checked", false).trigger("change")`);
-    expect(preferences.lire(`localStorage.getItem("fzzz_partage_exportChasses")`)).toBe("0");
-    expect(preferences.lire(`ExportAuto.actif()`)).toBe(false);
-    expect(chasses()).toEqual([
-      false,
-      "Aucun export des chasses mené au bout depuis ce navigateur pour l'instant.",
-    ]);
-    // rouverte : la case reste décochée ; recochée : l'export automatique reprend
-    ouvrir();
-    chasseur();
-    expect(chasses()[0]).toBe(false);
-    preferences.lire(`$("#o_partageChasses").prop("checked", true).trigger("change")`);
-    expect(preferences.lire(`ExportAuto.actif()`)).toBe(true);
-    // les cases des statistiques ne sont pas touchées par celle des chasses
+      expect(preferences.lire(`$("#o_partageChasses, #o_partageChassesEtat").length`)).toBe(0);
+      const texte = preferences.lire<string>(`$("#o_tabsParametrePartage").text()`);
+      expect(texte).toContain("Rapports de chasse et de combat");
+      expect(texte).not.toMatch(/automatiquement|export automatique/i);
+      expect(
+        preferences.lire(
+          `[$("#o_tabsParametrePartage input[data-affichage='rappelExport']").length, $("#o_tabsParametrePartage .o_exporterRapports").length]`,
+        ),
+      ).toEqual([1, 2]);
+    }
+    // les cases des statistiques ne sont pas touchées
     expect(cases()).toEqual(ORDRE.map((c) => [c, true, c == "champignonniere" || c == "puceron"]));
   });
 

@@ -19,12 +19,13 @@ const MINUTES_MASQUAGE_RAPPEL = 60;
 /**
  * Rendez-vous d'export des chasses du rôle Chasseur, le mercredi et le
  * dimanche à 22h, sauf export dans les 24 h d'avant. L'export automatique
- * (ExportAuto) s'en charge après le clic suivant sur « Envoyer » du lanceur de
- * chasses ; le rappel « Export des chasses à faire », un bandeau sous le menu
- * sans aucune requête au jeu, ne s'affiche que s'il ne peut pas le faire :
- * case décochée, ou essai en échec. Le joueur clique alors sur « Exporter mes
- * chasses », dans la messagerie si ce bouton y est affiché, sinon dans les
- * Préférences (onglet « Partage de données »).
+ * (ExportAuto) s'en charge à la première page ouverte après le rendez-vous
+ * pour les joueurs de la ligne « Chasseurs » des réglages de l'alliance ; le
+ * rappel « Export des chasses à faire », un bandeau sous le menu sans aucune
+ * requête au jeu, ne s'affiche qu'au rôle Chasseur quand il ne peut pas le
+ * faire : joueur hors de cette ligne, ou essai en échec. Le joueur clique
+ * alors sur « Exporter mes chasses », dans la messagerie si ce bouton y est
+ * affiché, sinon dans les Préférences (onglet « Partage de données »).
  *
  * @class RappelExport
  */

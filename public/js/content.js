@@ -864,10 +864,10 @@ const DATEPICKER_OPTION = {
           console.error("Fzzz : reprise des partages", e);
         }
         // relevé du jour pour le fichier de l'alliance, après les lectures de la
-        // page ; puis l'export des chasses dû, si le joueur vient de lancer une
-        // chasse (rôle Chasseur), puis les réglages de l'alliance (au plus une
-        // fois par heure), l'un après l'autre : la liste des sujets du forum
-        // n'est lue qu'une fois pour tous
+        // page ; puis l'export des chasses dû (joueurs de la ligne « Chasseurs »
+        // des réglages de l'alliance, sans clic), puis les réglages de l'alliance
+        // (au plus une fois par heure), l'un après l'autre : la liste des sujets
+        // du forum n'est lue qu'une fois pour tous
         let releve = Promise.resolve("");
         try {
           releve = SuiviMembres.lancer();

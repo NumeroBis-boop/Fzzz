@@ -1216,7 +1216,7 @@ class PageAlliance {
    * @method _tempsEntre
    */
   _tempsEntre(a, b) {
-    return Math.round(637200 * (1 - Math.exp(-Math.hypot(a.x - b.x, a.y - b.y) / 350)));
+    return Joueur.tempsTrajet(a, b, 0);
   }
   /**
    * Temps de trajet de base entre chaque paire de membres, calculés une fois

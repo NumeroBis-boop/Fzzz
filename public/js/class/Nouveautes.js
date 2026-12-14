@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.184.2",
+    notes: [
+      "Page Ennemis : la colonne « Temps » est calculée sur les coordonnées des joueurs, et non plus sur la distance arrondie au-dessus par le jeu, qui l'allongeait de quelques minutes.",
+    ],
+  },
+  {
     version: "1.184.1",
     notes: [
       "Simulateurs de combat : les paliers et la réplique du défenseur sont alignés à gauche, y compris sous le rapport centré de la boîte Combat.",

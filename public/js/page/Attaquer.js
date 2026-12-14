@@ -93,21 +93,90 @@ class PageAttaquer {
       });
   }
   /**
-   * Colonne « Temps » (trajet jusqu'à la fourmilière) après la distance.
+   * Colonne « Temps » (trajet jusqu'à la fourmilière) après la distance, sur
+   * les coordonnées de l'export des joueurs gardé dans le navigateur. Quand un
+   * joueur y manque, l'export est relu une fois pour la page s'il a plus d'une
+   * heure (ExportJoueurs.base), puis les cellules refaites.
    *
    * @static
    * @method tempsEnnemis
    * @param {jQuery} $lignes lignes du tableau #tabEnnemie
+   * @return {Promise<void>}
    */
   static tempsEnnemis($lignes) {
     $lignes.each((i, elt) => {
-      let distance = parseInt($(elt).find("td:eq(5)").text());
-      $(elt)
-        .find("td:eq(5)")
-        .after(
-          `<td class='centre'>${Utils.intToTime(Math.round(Math.pow(0.9, monProfil.niveauRecherche[6]) * 637200 * (1 - Math.exp(-(distance / 350)))))}</td>`,
+      $(elt).children("td").eq(5).after("<td class='centre o_ennemiTemps'></td>");
+    });
+    let manquants = PageAttaquer.remplirTempsEnnemis(
+      $lignes,
+      Utils.lireStockage(ExportJoueurs.cle).joueurs || {},
+    );
+    if (!manquants) return Promise.resolve();
+    if (!PageAttaquer._exportEnnemis)
+      PageAttaquer._exportEnnemis = ExportJoueurs.base().catch((e) => {
+        Journal.info("Ennemies", "temps de trajet : export des joueurs illisible", e);
+        return null;
+      });
+    return PageAttaquer._exportEnnemis.then((base) => {
+      if (base) PageAttaquer.remplirTempsEnnemis($lignes, base);
+    });
+  }
+  /**
+   * Écrit le temps de chaque ligne. Le jeu affiche la distance arrondie au
+   * dessus (10,3 → 11) : sans coordonnées, le temps calculé sur elle est un
+   * maximum, écrit « ≤ … ».
+   *
+   * @static
+   * @method remplirTempsEnnemis
+   * @param {jQuery} $lignes lignes du tableau #tabEnnemie, avec leur cellule « Temps »
+   * @param {Object<string, Array<any>>} base {pseudo: [x, y, …]} (ExportJoueurs)
+   * @return {Number} lignes sans coordonnées connues
+   */
+  static remplirTempsEnnemis($lignes, base) {
+    let va = (monProfil.niveauRecherche || [])[6],
+      pseudos = new Map(Object.keys(base).map((p) => [p.toLowerCase(), p])),
+      position = (pseudo) => {
+        let c = base[pseudos.get(String(pseudo).toLowerCase())];
+        return c ? { x: c[0], y: c[1] } : null;
+      },
+      // 0 / 0 et -1 / -1 : coordonnées jamais lues (Joueur.getProfilCourant)
+      moi =
+        monProfil.x > 0 || monProfil.y > 0
+          ? { x: monProfil.x, y: monProfil.y }
+          : position(monProfil.pseudo),
+      manquants = 0;
+    $lignes.each((i, tr) => {
+      let $cellules = $(tr).children("td"),
+        $temps = $cellules.filter(".o_ennemiTemps"),
+        cible = moi ? position($cellules.eq(1).text().trim()) : null,
+        distance = parseInt($cellules.eq(5).text());
+      if (!$temps.length) return;
+      if (!(va >= 0)) {
+        $temps.text("?").attr("title", "Vitesse d'attaque inconnue : ouvre la page Laboratoire.");
+        return;
+      }
+      if (cible) {
+        $temps.text(Utils.intToTime(Joueur.tempsTrajet(moi, cible, va))).removeAttr("title");
+        return;
+      }
+      manquants++;
+      $temps
+        .text(
+          isNaN(distance)
+            ? ""
+            : "≤ " +
+                Utils.intToTime(
+                  Math.round(
+                    Math.pow(0.9, va) * TRAJET_MAX * (1 - Math.exp(-distance / TRAJET_DISTANCE)),
+                  ),
+                ),
+        )
+        .attr(
+          "title",
+          "Coordonnées inconnues : temps sur la distance du jeu, arrondie au-dessus, donc au plus.",
         );
     });
+    return manquants;
   }
   /**
    * Lignes de joueurs d'une page de résultats (sans l'en-tête).

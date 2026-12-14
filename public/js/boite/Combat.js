@@ -1677,7 +1677,7 @@ class BoiteCombat extends Boite {
    *
    */
   calculerLimiteTemps(va) {
-    return Utils.intToTime(Math.pow(0.9, va) * 637200);
+    return Utils.intToTime(Math.round(Math.pow(0.9, va) * TRAJET_MAX));
   }
   /**
    * Estime la vitesse d'attaque d'un joueur via 2 attaques successives.
@@ -1700,8 +1700,8 @@ class BoiteCombat extends Boite {
       }
       let d1 = Math.sqrt(Math.pow(ennemi.x - c1.x, 2) + Math.pow(ennemi.y - c1.y, 2));
       let d2 = Math.sqrt(Math.pow(ennemi.x - c2.x, 2) + Math.pow(ennemi.y - c2.y, 2));
-      let facteur = 1 - Math.exp(-d1 / 350) + (1 - Math.exp(-d2 / 350));
-      let k = dt / (637200 * facteur);
+      let facteur = 1 - Math.exp(-d1 / TRAJET_DISTANCE) + (1 - Math.exp(-d2 / TRAJET_DISTANCE));
+      let k = dt / (TRAJET_MAX * facteur);
       if (k <= 0 || k > 1) {
         this._afficherResultatVa(
           null,

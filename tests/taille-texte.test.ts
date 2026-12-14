@@ -62,6 +62,8 @@ describe("taille du texte de l'extension sur téléphone", () => {
       `<span id="o_msgUp" class="option_gestion">aA</span>`,
       `<span id="o_msgB" class="option_gestion gras">B</span>`,
       `<span id="o_msgAlly" class="option_gestion"></span>`,
+      // réplique du défenseur, dans le texte du résultat du simulateur de combat
+      `<div class="o_simuReplique">Réplique du défenseur : <strong>100 %</strong></div>`,
     ])
       expect([html, touche(html)]).toEqual([html, false]);
     // <html> porte des classes o_ (o_chrome, o_originePage, o_sans_…) : la page du jeu entière

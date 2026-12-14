@@ -33,10 +33,13 @@
  * Un champ ou un bouton suit son parent : posé parmi ceux du jeu, il en garde
  * la taille (« GIF » du chat plus grand qu'« Envoyer », téléphone, 06/12/2026).
  * Les messages du chat (et leur « citer ») et ses boutons de mise en forme sans
- * Compte+ sont parmi ceux du jeu : grossis comme lui. */
+ * Compte+ sont parmi ceux du jeu : grossis comme lui, comme la réplique du
+ * défenseur posée dans le résultat du simulateur de combat. */
 :is([class^="o_"], [class*=" o_"], [id^="o_"]):not(html):not(input):not(button):not(select):not(
     textarea
-  ):not(.o_parsed):not([id^="o_cite"]):not(.o_group_bouton_chat):not([id^="o_msg"]) {
+  ):not(.o_parsed):not([id^="o_cite"]):not(.o_group_bouton_chat):not([id^="o_msg"]):not(
+    .o_simuReplique
+  ) {
   -moz-text-size-adjust: none;
   -webkit-text-size-adjust: none;
   text-size-adjust: none;
@@ -4443,4 +4446,9 @@ html:not(.o_desactivee):not(.o_originePage)
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+/* Simulateur de combat : réplique du défenseur, dans le texte du résultat du jeu */
+.o_simuReplique {
+  margin: 0.3em 0;
 }

@@ -831,6 +831,9 @@ const DATEPICKER_OPTION = {
               page = new PageAttaquer(boiteComptePlus);
               page.executer();
               break;
+            case uri == "/simulateur.php":
+              PageSimulateur.executer();
+              break;
             case uri == "/ennemie.php" && requete == "":
               MultiFlood.installer();
               PageAttaquer.ajouterFiltreEnnemis();

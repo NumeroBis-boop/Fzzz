@@ -9,6 +9,13 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.181.0",
+    notes: [
+      "Simulateur de combat : sous le résultat, la réplique du défenseur (100 %, 30 % ou 10 %), lue dans les dégâts qu'il rend au premier tour.",
+      "Une case « Simulateur de combat » s'ajoute dans Préférences → Pages pour la retirer.",
+    ],
+  },
+  {
     version: "1.180.0",
     notes: [
       "L'export des rapports de chasse se fait tout seul pour les joueurs de la liste « Chasseurs » de l'alliance : à la première page ouverte après le mercredi ou le dimanche 22h, sans clic ni réglage. La case qui le gérait disparaît des Préférences.",

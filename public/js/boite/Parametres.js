@@ -103,6 +103,7 @@ const PAGES_EXTENSION = [
   { id: "Ressources", libelle: "Ressources" },
   { id: "Armee", libelle: "Armée" },
   { id: "Attaque", libelle: "Pages d'attaque et liste des ennemis" },
+  { id: "Simulateur", libelle: "Simulateur de combat" },
   { id: "Laboratoire", libelle: "Laboratoire et Construction" },
   { id: "Messagerie", libelle: "Messagerie" },
   { id: "Convois", libelle: "Convois" },

@@ -21,6 +21,8 @@ describe("pages des nouveaux onglets", () => {
     expect(originePage("/classementAlliance.php?alliance=OUAF", "Classement")).toBe(true);
     expect(originePage("/compte.php", "Compte")).toBe(true);
     expect(originePage("/chat.php", "Chat")).toBe(true);
+    expect(originePage("/simulateur.php", "Simulateur")).toBe(true);
+    expect(originePage("/simulateur.php", "Attaque")).toBe(false);
   });
 
   test("alliance.php : chat sans paramètre, forum avec forum_menu, Membres avec « Page membre »", () => {

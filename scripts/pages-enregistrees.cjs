@@ -81,6 +81,7 @@ const PAGES_JEU = [
   "Reine.php",
   "ennemie.php",
   "ennemie.php?Attaquer=1",
+  "simulateur.php",
   "Membre.php?Pseudo=X",
   "alliance.php",
   "alliance.php?Membres",

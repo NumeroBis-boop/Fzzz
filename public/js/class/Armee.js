@@ -493,7 +493,6 @@ class Armee {
   /**
    * calcul le nombre de point en défense de base.
    *
-   * @private
    * @method getBaseDef
    * @return {Integer} Points de défense hors bonus.
    */

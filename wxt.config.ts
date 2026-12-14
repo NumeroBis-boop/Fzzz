@@ -233,6 +233,7 @@ export default defineConfig({
           "js/page/Ressource.js",
           "js/page/StatsMembres.js",
           "js/page/MultiFlood.js",
+          "js/page/Simulateur.js",
           "js/content.js",
         ],
       },

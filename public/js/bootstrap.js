@@ -51,6 +51,7 @@
     [/^\/ressources\.php$/i, "Ressources"],
     [/^\/armee\.php$/i, "Armee"],
     [/^\/ennemie\.php$/i, "Attaque"],
+    [/^\/simulateur\.php$/i, "Simulateur"],
     [/^\/messagerie\.php$/i, "Messagerie"],
     [/^\/commerce\.php$/i, "Convois"],
     [/^\/membre\.php$/i, "Membre"],

@@ -82,6 +82,8 @@ const GRENIER_PARAMETRES_COCHES = ["floodImpactAuto", "replacerArmeeAuto", "conv
 const TRAJET_MAX = 637200;
 /** Distance où un trajet atteint 1 − 1/e (63 %) de TRAJET_MAX. */
 const TRAJET_DISTANCE = 350;
+/** Info-bulle d'un temps de trajet « ? » faute de Vitesse d'attaque. */
+const TEXTE_VA_INCONNUE = "Vitesse d'attaque inconnue : ouvre la page Laboratoire.";
 
 /**
  * Classe pour creer et gérer un joueur
@@ -644,9 +646,11 @@ class Joueur {
    * @param {{x: number, y: number}} depart
    * @param {{x: number, y: number}} arrivee
    * @param {number} va niveau de Vitesse d'attaque de celui qui envoie
-   * @return {number}
+   * @return {?number} null quand la VA est inconnue
    */
   static tempsTrajet(depart, arrivee, va) {
+    // VA -1 tant que le Laboratoire n'a jamais été lu : 0,9^−1 donnerait 11 % de trop
+    if (!Joueur.vaConnue(va)) return null;
     // arrondi au plus proche, comme le jeu (vérifié sur des trajets réels du s5)
     return Math.round(
       Math.pow(0.9, va) *
@@ -661,16 +665,56 @@ class Joueur {
     );
   }
   /**
+   * Niveau de Vitesse d'attaque connu (0 ou plus) ?
    *
+   * @static
+   * @method vaConnue
+   * @param {*} va
+   * @return {Boolean}
    */
-  getTempsParcours(x = monProfil.x, y = monProfil.y) {
-    return Joueur.tempsTrajet(this, { x, y }, this._niveauRecherche[6]);
+  static vaConnue(va) {
+    return va !== null && va !== "" && Number(va) >= 0;
   }
   /**
+   * Position de fourmilière connue ? -1 / -1 tant que rien n'est lu, 0 / 0 quand
+   * la page du membre n'en donne pas.
    *
+   * @static
+   * @method positionConnue
+   * @param {?{x: *, y: *}} p
+   * @return {Boolean}
+   */
+  static positionConnue(p) {
+    if (!p) return false;
+    let x = Number(p.x),
+      y = Number(p.y);
+    return Number.isFinite(x) && Number.isFinite(y) && x != -1 && y != -1 && (x != 0 || y != 0);
+  }
+  /**
+   * Temps de trajet (s) de ma fourmilière vers une position, à ma VA.
+   *
+   * @return {?number} null quand la VA ou une des deux positions est inconnue
+   */
+  getTempsParcours(x = monProfil.x, y = monProfil.y) {
+    return this.getTempsParcours2({ x, y });
+  }
+  /**
+   * Temps de trajet (s) de ce joueur vers un autre, à la VA de ce joueur.
+   *
+   * @param {{x: *, y: *}} joueur
+   * @return {?number} null quand la VA ou une des deux positions est inconnue
    */
   getTempsParcours2(joueur) {
+    if (!Joueur.positionConnue(this) || !Joueur.positionConnue(joueur)) return null;
     return Joueur.tempsTrajet(this, joueur, this._niveauRecherche[6]);
+  }
+  /**
+   * Info-bulle d'un temps de trajet inconnu (getTempsParcours2 null).
+   *
+   * @return {String}
+   */
+  raisonSansTemps() {
+    return Joueur.vaConnue(this._niveauRecherche[6]) ? "Coordonnées inconnues." : TEXTE_VA_INCONNUE;
   }
   /**
    *
@@ -687,9 +731,12 @@ class Joueur {
     // Attente (s, au dixième) avant de cliquer pour que l'attaque arrive sur
     // une minute pleine (seconde :00), en heure serveur + latence. Le clic vise
     // le milieu de la seconde de lancement : ±0,5 s de marge de réaction.
+    // Trajet depuis ma fourmilière, à MA vitesse d'attaque (pas celle de la cible) ;
+    // inconnu (VA ou coordonnées) : null, pas de compte à rebours
+    let secondes = monProfil.getTempsParcours2(this);
+    if (secondes == null) return null;
     let maintenant = Horloge.clic().valueOf(),
-      // trajet depuis ma fourmilière, à MA vitesse d'attaque (pas celle de la cible)
-      trajet = monProfil.getTempsParcours2(this) * 1000,
+      trajet = secondes * 1000,
       arrivee = Math.ceil((maintenant + trajet) / 60000) * 60000,
       lancement = arrivee - trajet + 500;
     if (lancement - maintenant < 2000) lancement += 60000;
@@ -1164,9 +1211,12 @@ class Joueur {
       content: "NC",
       open: (e, ui) => {
         if (radar.joueurs.hasOwnProperty(this._pseudo)) {
+          // null sans coordonnées ou sans Vitesse d'attaque
+          let trajet = monProfil.getTempsParcours2(radar.joueurs[this._pseudo]),
+            inconnu = `? (${Utils.echapper(monProfil.raisonSansTemps())})`;
           $(e.currentTarget).tooltip({
             position: { my: "left+10 center", at: "right center" },
-            content: `<table><tr><td>Temps de trajet</td><td class="right">${Utils.intToTime(monProfil.getTempsParcours2(radar.joueurs[this._pseudo]))}</td></tr><td>Retour le</td><td class="right">${Horloge.clic().add(monProfil.getTempsParcours2(radar.joueurs[this._pseudo]), "s").format("D MMM à HH[h]mm[m]ss[s]")}</td><tr></tr></table>`,
+            content: `<table><tr><td>Temps de trajet</td><td class="right">${trajet == null ? inconnu : Utils.intToTime(trajet)}</td></tr><tr><td>Retour le</td><td class="right">${trajet == null ? "?" : Horloge.clic().add(trajet, "s").format("D MMM à HH[h]mm[m]ss[s]")}</td></tr></table>`,
             hide: { effect: "fade", duration: 10 },
             tooltipClass: "warning-tooltip ui-tooltip-right",
           });

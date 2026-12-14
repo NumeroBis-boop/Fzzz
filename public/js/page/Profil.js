@@ -47,31 +47,26 @@ class PageProfil {
     // Fzzz : chasses partagées par ce joueur (forum de l'alliance) ; temps de
     // trajet des lignes « Retour le » et « Rapport »
     let soi = this._profil.estJoueurCourant(),
-      connu = this._profil.x !== -1 && this._profil.y !== -1 && monProfil.niveauRecherche[6] >= 0;
+      // null sans coordonnées ou sans Vitesse d'attaque
+      trajet = monProfil.getTempsParcours2(this._profil);
     PartageChasses.afficherProfil(
       this._profil.pseudo,
       this._profil.terrain,
-      soi
-        ? null
-        : {
-            secondes: connu ? monProfil.getTempsParcours2(this._profil) : null,
-            depart: Horloge.clic(),
-          },
+      soi ? null : { secondes: trajet, depart: Horloge.clic() },
     );
     // si on consulte un profil différent du sien
     if (!this._profil.estJoueurCourant()) {
       // si on a pas de compte+ on affiche le temps de trajet
-      if (!Utils.comptePlus && Utils.affichage("profilTrajet")) this.plus();
+      if (!Utils.comptePlus && Utils.affichage("profilTrajet")) this.plus(trajet);
       // Affichage du retour dynamique
       if (Utils.affichage("profilRetour")) {
+        let inconnu = `<td title='${Utils.echapper(monProfil.raisonSansTemps())}'>?</td>`;
         $(".boite_membre:first div:first table").append(
-          `<tr><td class='right'>Retour le :</td><td id='o_tempsRetour'>${Horloge.clic().add(monProfil.getTempsParcours2(this._profil), "s").format("D MMM à HH[h]mm[m]ss[s]")}</td></tr><tr><td class='right'>Rapport :</td><td id='o_tempsRetourRapport'>${Utils.roundMinute(monProfil.getTempsParcours2(this._profil), Horloge.clic()).format("D MMM à HH[h]mm")}</td></tr>`,
+          trajet == null
+            ? `<tr><td class='right'>Retour le :</td>${inconnu}</tr><tr><td class='right'>Rapport :</td>${inconnu}</tr>`
+            : `<tr><td class='right'>Retour le :</td><td id='o_tempsRetour'>${Horloge.clic().add(trajet, "s").format("D MMM à HH[h]mm[m]ss[s]")}</td></tr><tr><td class='right'>Rapport :</td><td id='o_tempsRetourRapport'>${Utils.roundMinute(trajet, Horloge.clic()).format("D MMM à HH[h]mm")}</td></tr>`,
         );
-        Utils.incrementTime(
-          monProfil.getTempsParcours2(this._profil),
-          "o_tempsRetour",
-          "o_tempsRetourRapport",
-        );
+        if (trajet != null) Utils.incrementTime(trajet, "o_tempsRetour", "o_tempsRetourRapport");
       }
     }
 
@@ -99,10 +94,12 @@ class PageProfil {
   /**
    *
    */
-  plus() {
+  plus(trajet = monProfil.getTempsParcours2(this._profil)) {
     // Affichage du temps de trajet
     $(".boite_membre:first div:first table").append(
-      `<tr><td style='text-align:right'>Temps de trajet :</td><td>${Utils.intToTime(monProfil.getTempsParcours2(this._profil))}</td></tr>`,
+      trajet == null
+        ? `<tr><td style='text-align:right'>Temps de trajet :</td><td title='${Utils.echapper(monProfil.raisonSansTemps())}'>?</td></tr>`
+        : `<tr><td style='text-align:right'>Temps de trajet :</td><td>${Utils.intToTime(trajet)}</td></tr>`,
     );
     return this;
   }

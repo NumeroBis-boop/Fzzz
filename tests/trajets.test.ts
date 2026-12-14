@@ -57,12 +57,12 @@ describe("temps de trajet : formule du jeu", () => {
     expect(temps(5, 9, 14)).toBe(4226);
   });
   test("symétrique en distance, à la VA de celui qui envoie", () => {
-    expect(lire(`Joueur.tempsTrajet({ x: 63, y: 16 }, { x: 68, y: 25 }, 14)`)).toBe(
-      lire(`Joueur.tempsTrajet({ x: 68, y: 25 }, { x: 63, y: 16 }, 14)`),
+    expect(lire(`Joueur.tempsTrajet({ x: 20, y: 30 }, { x: 25, y: 39 }, 14)`)).toBe(
+      lire(`Joueur.tempsTrajet({ x: 25, y: 39 }, { x: 20, y: 30 }, 14)`),
     );
     expect(
-      lire(`new Joueur({ pseudo: "Envoie", x: 0, y: 0,
-        niveauRecherche: [0, 0, 0, 0, 0, 0, 14, 0, 0, 0] }).getTempsParcours2({ x: 5, y: 9 })`),
+      lire(`new Joueur({ pseudo: "Envoie", x: 20, y: 30,
+        niveauRecherche: [0, 0, 0, 0, 0, 0, 14, 0, 0, 0] }).getTempsParcours2({ x: 25, y: 39 })`),
     ).toBe(4226);
   });
   test("chaîne de la carte : temps en VA 0, la même formule", () => {
@@ -106,7 +106,7 @@ describe("une seule formule de temps de trajet", () => {
   const ATTENDUS: Record<string, number> = {
     "class/Joueur.js": 6, // la définition (constantes et Joueur.tempsTrajet)
     "page/Alliance.js": 5, // formule Excel de l'export des trajets et son explication écrite
-    "boite/Combat.js": 6, // trajet maximal (distance infinie) ; estimateur de VA, la formule inversée
+    "boite/Combat.js": 4, // trajet maximal (distance infinie) ; estimateur de VA, la formule inversée
   };
   test("pas de formule de trajet écrite ailleurs", () => {
     const vus: Record<string, number> = {};
@@ -155,23 +155,48 @@ describe("boîte Combat : trajet maximal et estimateur de VA", () => {
       "1J 16h 29m 31s",
     );
   });
-  // vérifie seulement que la formule inversée reste celle de Joueur.tempsTrajet ;
-  // son hypothèse d'un trajet de retour depuis la 1re cible n'est pas vérifiée en jeu
-  test("estimateur : retrouve la VA d'écarts construits avec la même formule", async () => {
-    const va = await lireC<Promise<number>>(`(() => {
-      let pos = { E: { x: 0, y: 0 }, C1: { x: 5, y: 9 }, C2: { x: 30, y: 40 } };
-      Joueur.prototype.getProfil = function () { return Promise.resolve(this.pseudo); };
+  // pas de trajet de retour : T2 − T1 = temps en loge + t(VA, d2), d1 n'y entre pas
+  const estimer = (pos: Record<string, { x: number; y: number }>, ecart: string, loge = 120) =>
+    lireC<Promise<any>>(`(() => {
+      let pos = ${JSON.stringify(pos)}, lus = [];
+      Joueur.prototype.getProfil = function () { lus.push(this.pseudo); return Promise.resolve(this.pseudo); };
       Joueur.prototype.chargerProfil = function (p) { this.x = pos[p].x; this.y = pos[p].y; };
-      let t = (c) => Joueur.tempsTrajet(pos.E, pos[c], 14),
+      let t = (c, va) => Joueur.tempsTrajet(pos.E, pos[c], va),
         t1 = moment("2026-12-14T10:00:00"),
-        t2 = t1.clone().add(t("C1") + 120 + t("C2"), "s").startOf("minute");
+        t2 = t1.clone().add(${ecart}, "s");
       return new Promise((ok) => {
         let b = Object.create(BoiteCombat.prototype);
-        b._afficherResultatVa = (v, arrondi) => ok(arrondi);
-        b.estimerVitesseAttaque("E", "C1", "C2", t1.format("DD-MM-YYYY HH:mm"), t2.format("DD-MM-YYYY HH:mm"), 120);
+        b._afficherResultatVa = (va, arrondi, erreur) => ok({ va, arrondi, erreur, lus });
+        b.estimerVitesseAttaque("E", "C2", t1.format("DD-MM-YYYY HH:mm"), t2.format("DD-MM-YYYY HH:mm"), ${loge});
       });
     })()`);
-    expect(va).toBe(14);
+  test("estimateur : sans trajet de retour, retrouve la VA de l'écart loge + t(VA, d2)", async () => {
+    for (const va of [0, 9, 14, 22]) {
+      // écart à la seconde : les heures saisies sont à la minute, d'où T1 et T2 sur une minute pleine
+      const pos = { E: { x: 10, y: 10 }, C2: { x: 40, y: 50 } };
+      const t2 = 120 + Math.round(brut(30, 40, va));
+      for (const ecart of [Math.floor(t2 / 60) * 60, Math.ceil(t2 / 60) * 60]) {
+        const r = await estimer(pos, String(ecart));
+        expect([r.arrondi, r.erreur]).toEqual([va, null]);
+        expect(r.lus).toEqual(["E", "C2"]);
+      }
+    }
+  });
+  test("estimateur : un trajet de retour ajouté à l'écart ne donne plus la même VA", async () => {
+    // l'ancienne hypothèse (T2 − T1 = t(d1) + loge + t(d2)) donnait 14 sur cet écart
+    const pos = { E: { x: 10, y: 10 }, C2: { x: 40, y: 50 } };
+    const r = await estimer(pos, `120 + ${temps(5, 9, 14)} + ${temps(30, 40, 14)}`);
+    expect(r.arrondi).toBeLessThan(14);
+  });
+  test("estimateur : coordonnées inconnues, pas d'estimation", async () => {
+    for (const inconnue of [
+      { x: 0, y: 0 },
+      { x: -1, y: -1 },
+    ]) {
+      const r = await estimer({ E: { x: 0, y: 7 }, C2: inconnue }, "3600");
+      expect(r.arrondi).toBeNull();
+      expect(r.erreur).toContain("coordonnées");
+    }
   });
   test("onglet Multi-flood : sans coordonnées, pas de temps de trajet, la cible en dernier", () => {
     const r = lireC<any>(`(() => {

@@ -534,8 +534,9 @@ class OuafSuivi {
     );
   }
   /**
-   * Temps de trajet (s) d'un convoi vers un membre, d'après ses coordonnées
-   * (cache de Alliance → Membres → Temps de trajet) ; null si inconnues.
+   * Temps de trajet (s) d'un convoi que j'envoie à un membre, à ma Vitesse
+   * d'attaque, d'après ses coordonnées (cache de Alliance → Membres → Temps de
+   * trajet) ; null si elles ou ma VA sont inconnues.
    *
    * @static
    * @method trajet
@@ -543,7 +544,7 @@ class OuafSuivi {
   static trajet(pseudo) {
     let cache = Utils.lireStockage(`outiiil_carteAlliance_${Utils.serveur}_${Utils.alliance}`, {}),
       m = (cache.members || []).find((x) => x.pseudo == pseudo);
-    return m && m.x != null && m.y != null && (m.x || m.y) ? monProfil.getTempsParcours2(m) : null;
+    return m ? monProfil.getTempsParcours2(m) : null;
   }
   /**
    * @private

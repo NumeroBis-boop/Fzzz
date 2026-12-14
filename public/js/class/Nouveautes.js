@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.184.3",
+    notes: [
+      "Sans vitesse d'attaque connue (page Laboratoire jamais lue), les temps de trajet, retours et heures de synchro sont marqués inconnus au lieu d'être trop longs. L'estimateur de vitesse d'attaque de la boîte Combat ne compte plus de trajet retour, et la vérification des convois n'utilise plus ta vitesse d'attaque pour ceux que tu reçois (c'est celle de l'expéditeur qui compte).",
+    ],
+  },
+  {
     version: "1.184.2",
     notes: [
       "Page Ennemis : la colonne « Temps » est calculée sur les coordonnées des joueurs, et non plus sur la distance arrondie au-dessus par le jeu, qui l'allongeait de quelques minutes. Dans de rares cas, l'heure copiée d'une attaque, celle des renforts et l'arrivée attendue des convois en route étaient décalées : c'est corrigé, et l'onglet Multi-flood de la boîte Combat n'invente plus de temps de trajet sans coordonnées.",

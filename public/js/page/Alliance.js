@@ -227,16 +227,17 @@ class PageAlliance {
       $("#tabMembresAlliance tr:gt(0):lt(-1)").each((i, elt) => {
         const pseudo = $(elt).find("td:eq(3)").text();
         const j = this._alliance.joueurs[pseudo];
-        const has = j && j.x !== -1 && j.y !== -1;
+        // null sans coordonnées ou sans Vitesse d'attaque
+        const tdt = j ? monProfil.getTempsParcours2(j) : null;
         let tdHtml;
-        if (has) {
-          const tdt = monProfil.getTempsParcours2(j);
+        if (tdt != null) {
           const retour = Utils.roundMinute(tdt, Horloge.clic());
           // data-order : DataTable trie sur l'attribut (entier brut) plutôt que sur
           // le texte affiché ("22h 31m" sinon trié en alphabétique).
           tdHtml = `<td data-order='${tdt}'>${Utils.intToTime(tdt)}</td><td data-order='${retour.unix()}'>${retour.format("D MMM à HH[h]mm")}</td>`;
         } else {
-          tdHtml = `<td data-order='-1'>N/C</td><td data-order='-1'>N/C</td>`;
+          const pourquoi = Utils.echapper(monProfil.raisonSansTemps());
+          tdHtml = `<td data-order='-1' title='${pourquoi}'>N/C</td><td data-order='-1' title='${pourquoi}'>N/C</td>`;
         }
         $(elt).find("td:eq(8)").after(tdHtml);
       });
@@ -280,9 +281,7 @@ class PageAlliance {
         const j = Object.values(this._alliance.joueurs).find(
           (m) => String(m.pseudo).trim() == pseudo,
         );
-        return j && j.x !== -1 && j.y !== -1 && monProfil.niveauRecherche[6] >= 0
-          ? monProfil.getTempsParcours2(j)
-          : null;
+        return j ? monProfil.getTempsParcours2(j) : null;
       },
     );
     return this;
@@ -2134,7 +2133,7 @@ class PageAlliance {
    * @method trajetsDepuis
    * @param {{pseudo: String, x: Number, y: Number}} depart
    * @param {Array<{pseudo: String, x: Number, y: Number}>} cibles
-   * @param {Number} va Vitesse d'attaque de l'attaquant
+   * @param {?Number} va Vitesse d'attaque de l'attaquant, null : temps inconnus
    * @return {Array<any>} les cibles avec leur `temps` en secondes
    */
   static trajetsDepuis(depart, cibles, va) {
@@ -2175,7 +2174,9 @@ class PageAlliance {
         groupe("Joueurs et alliances ajoutés", ajoutes),
       )
       .val(depart.pseudo);
-    let va = PageAlliance.vaTrajets($("#o_trajetsVa").val()),
+    let saisie = $("#o_trajetsVa").val(),
+      // champ vide (ma VA inconnue, rien saisi) : pas de temps
+      va = String(saisie ?? "").trim() === "" ? null : PageAlliance.vaTrajets(saisie),
       lignes = PageAlliance.trajetsDepuis(depart, p.cibles, va);
     if (!lignes.length) {
       $("#o_trajetsListe").html(
@@ -2188,10 +2189,10 @@ class PageAlliance {
       <tbody>${lignes
         .map(
           (c) =>
-            `<tr><td><a href='Membre.php?Pseudo=${encodeURIComponent(c.pseudo)}'>${echapper(c.pseudo)}</a>${c.moi ? " <em>(toi)</em>" : ""}</td><td>${c.alliance ? echapper(c.alliance) : "—"}</td><td>${Utils.intToTime(c.temps)}</td></tr>`,
+            `<tr><td><a href='Membre.php?Pseudo=${encodeURIComponent(c.pseudo)}'>${echapper(c.pseudo)}</a>${c.moi ? " <em>(toi)</em>" : ""}</td><td>${c.alliance ? echapper(c.alliance) : "—"}</td><td>${c.temps == null ? "?" : Utils.intToTime(c.temps)}</td></tr>`,
         )
         .join("")}
-        <tr class='reduce'><td colspan='3'><em>Depuis ${echapper(depart.pseudo)} (${depart.x} / ${depart.y}), Vitesse d'attaque ${va} · ${lignes.length} joueur${lignes.length > 1 ? "s" : ""}</em></td></tr>
+        <tr class='reduce'><td colspan='3'><em>Depuis ${echapper(depart.pseudo)} (${depart.x} / ${depart.y}), ${va == null ? "Vitesse d'attaque à saisir" : `Vitesse d'attaque ${va}`} · ${lignes.length} joueur${lignes.length > 1 ? "s" : ""}</em></td></tr>
       </tbody>`,
     );
     $("#o_trajetsListe tbody tr:even").css(
@@ -2233,7 +2234,9 @@ class PageAlliance {
     // sont pas monotonement croissants. Le rendu marche, c'est juste un warning console.
     Highcharts.seriesTypes.line.prototype.requireSorting = false;
     const K_NEIGHBORS = 3; // chaque case reliée à ses K cases les plus proches
-    const niveauVitesseAttaque = monProfil.niveauRecherche[6] || 0;
+    const niveauVitesseAttaque = Joueur.vaConnue(monProfil.niveauRecherche[6])
+      ? Number(monProfil.niveauRecherche[6])
+      : null;
     members.forEach((m) => {
       m.isMe = m.pseudo === monProfil.pseudo;
     });
@@ -2284,7 +2287,8 @@ class PageAlliance {
     };
     // ma Vitesse d'attaque proposée au premier dessin, puis celle saisie
     if (!this._vaTrajetsPosee) {
-      $("#o_trajetsVa").val(niveauVitesseAttaque);
+      // VA inconnue : champ vide, temps « ? » jusqu'à une saisie
+      $("#o_trajetsVa").val(niveauVitesseAttaque ?? "");
       this._vaTrajetsPosee = true;
     }
     $("#o_carteTrajets").show();
@@ -2358,7 +2362,9 @@ class PageAlliance {
       const tAvec = tempsParcours(cible, niveauVitesseAttaque);
       return (
         `&nbsp;&nbsp;Sans amélioration : ${Utils.intToTime(tSans)}<br/>` +
-        `&nbsp;&nbsp;Avec ton bonus (Vit. att. ${niveauVitesseAttaque}) : ${Utils.intToTime(tAvec)}`
+        (tAvec == null
+          ? `&nbsp;&nbsp;Avec ton bonus : ? (${TEXTE_VA_INCONNUE})`
+          : `&nbsp;&nbsp;Avec ton bonus (Vit. att. ${niveauVitesseAttaque}) : ${Utils.intToTime(tAvec)}`)
       );
     };
     // joueur ajouté : alliance, TdC de l'export (à l'heure près) et portée

@@ -187,8 +187,8 @@ describe("Joueur.tempsTrajet : la formule des temps de trajet", () => {
     const attendu = Math.round(Math.pow(0.9, 7) * 637200 * (1 - Math.exp(-5 / 350)));
     expect(lire("Joueur.tempsTrajet({ x: 0, y: 0 }, { x: 3, y: 4 }, 7)")).toBe(attendu);
     const joueur = "new Joueur({ x: 3, y: 4, niveauRecherche: [0, 0, 0, 0, 0, 0, 7] })";
-    expect(lire(`${joueur}.getTempsParcours2({ x: 0, y: 0 })`)).toBe(attendu);
-    expect(lire(`${joueur}.getTempsParcours(0, 0)`)).toBe(attendu);
+    expect(lire(`${joueur}.getTempsParcours2({ x: 6, y: 8 })`)).toBe(attendu);
+    expect(lire(`${joueur}.getTempsParcours(6, 8)`)).toBe(attendu);
   });
 });
 

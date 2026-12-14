@@ -1053,15 +1053,15 @@ class BoiteCombat extends Boite {
       });
       return;
     }
-    // 0 / 0 : coordonnées inconnues (_mfFetchProfil), pas de temps inventé
-    cible.tempsParcours = cible.x > 0 || cible.y > 0 ? monProfil.getTempsParcours2(cible) : null;
+    // null sans coordonnées (0 / 0 de _mfFetchProfil) ou sans Vitesse d'attaque
+    cible.tempsParcours = monProfil.getTempsParcours2(cible);
     this._mfCibles.push(cible);
     this._mfRenderForm();
     this.simulerMultiFlood();
   }
   /**
    * Cibles de la plus proche à la plus lointaine, celles sans temps de trajet
-   * (coordonnées inconnues) en dernier.
+   * (coordonnées ou Vitesse d'attaque inconnues) en dernier.
    *
    * @private
    * @method _mfParDistance
@@ -1537,9 +1537,10 @@ class BoiteCombat extends Boite {
             <table id="o_estimateurVa" class="centre">
             <thead><tr><th colspan="4">Estimer la vitesse d'attaque (via 2 attaques consécutives)</th></tr></thead>
             <tr><td>Ennemi</td><td><input type="text" id="o_estVaEnnemi" placeholder="Pseudo"/></td><td></td><td></td></tr>
-            <tr><td>1ère cible touchée</td><td><input type="text" id="o_estVaCible1" placeholder="Pseudo"/></td><td>à</td><td><input id="o_estVaHeure1" placeholder="JJ-MM-AAAA HH:mm"/></td></tr>
+            <tr><td>1ère attaque arrivée</td><td></td><td>à</td><td><input id="o_estVaHeure1" placeholder="JJ-MM-AAAA HH:mm"/></td></tr>
             <tr><td>2ème cible touchée</td><td><input type="text" id="o_estVaCible2" placeholder="Pseudo"/></td><td>à</td><td><input id="o_estVaHeure2" placeholder="JJ-MM-AAAA HH:mm"/></td></tr>
             <tr><td>Temps en loge (s)</td><td><input id="o_estVaLoge" value="0" size="5"/></td><td></td><td><button type="button" id="o_estVaEstimer" class="o_button">Estimer</button></td></tr>
+            <tr class="reduce"><td colspan="4"><em>Pas de trajet de retour : ses troupes sont rentrées à l'arrivée de la 1ère attaque, puis repartent vers la 2ème cible après le temps en loge.</em></td></tr>
             <tr id="o_estVaResultatRow" class="reduce" style="display:none;"><td colspan="4" class="centre"><span id="o_estVaResultatText"></span> <button type="button" id="o_estVaUtiliser" class="o_button" style="display:none;">Utiliser cette va</button></td></tr>
             </table>`;
     $("#o_tabsCombat4").append(html);
@@ -1556,9 +1557,11 @@ class BoiteCombat extends Boite {
         $("#o_vaTemps").spinner("value", 0);
         $("#o_indicationTemps").text(this.calculerLimiteTemps(0));
       } else {
+        // ma VA inconnue : champ vide, pas de temps
+        let va = Joueur.vaConnue(monProfil.niveauRecherche[6]) ? monProfil.niveauRecherche[6] : "";
         $("#o_pseudoTemps").val(monProfil.pseudo);
-        $("#o_vaTemps").spinner("value", monProfil.niveauRecherche[6]);
-        $("#o_indicationTemps").text(this.calculerLimiteTemps(monProfil.niveauRecherche[6]));
+        $("#o_vaTemps").spinner("value", va);
+        $("#o_indicationTemps").text(this.calculerLimiteTemps(va));
       }
     });
     $("#o_pseudoTemps").autocomplete({
@@ -1635,7 +1638,7 @@ class BoiteCombat extends Boite {
       return false;
     });
     // Estimateur de vitesse d'attaque
-    for (let id of ["#o_estVaEnnemi", "#o_estVaCible1", "#o_estVaCible2"]) {
+    for (let id of ["#o_estVaEnnemi", "#o_estVaCible2"]) {
       $(id).autocomplete({
         source: (request, response) => {
           Joueur.rechercher(request.term).then((data) => {
@@ -1659,20 +1662,19 @@ class BoiteCombat extends Boite {
     $("#o_estVaLoge").spinner({ min: 0, max: 600 });
     $("#o_estVaEstimer").click(() => {
       let pseudoEnn = $("#o_estVaEnnemi").val();
-      let pseudoC1 = $("#o_estVaCible1").val();
       let pseudoC2 = $("#o_estVaCible2").val();
       let t1 = $("#o_estVaHeure1").val();
       let t2 = $("#o_estVaHeure2").val();
       let tempsLoge = parseInt($("#o_estVaLoge").val(), 10);
       if (isNaN(tempsLoge) || tempsLoge < 0) tempsLoge = 0;
-      if (!pseudoEnn || !pseudoC1 || !pseudoC2 || !t1 || !t2) {
+      if (!pseudoEnn || !pseudoC2 || !t1 || !t2) {
         $.toast({
           ...TOAST_ERROR,
-          text: "Pseudo de l'ennemi, des 2 cibles et leurs heures de touche sont requis.",
+          text: "Pseudo de l'ennemi, de la 2ème cible et les heures des 2 attaques sont requis.",
         });
         return false;
       }
-      this.estimerVitesseAttaque(pseudoEnn, pseudoC1, pseudoC2, t1, t2, tempsLoge);
+      this.estimerVitesseAttaque(pseudoEnn, pseudoC2, t1, t2, tempsLoge);
       return false;
     });
     $("#o_estVaUtiliser").click(() => {
@@ -1690,32 +1692,38 @@ class BoiteCombat extends Boite {
    *
    */
   calculerLimiteTemps(va) {
+    if (!Joueur.vaConnue(va)) return "?";
     return Utils.intToTime(Math.round(Math.pow(0.9, va) * TRAJET_MAX));
   }
   /**
-   * Estime la vitesse d'attaque d'un joueur via 2 attaques successives.
-   * Hypothèse : entre l'arrivée sur cible 1 et l'arrivée sur cible 2, le joueur fait
-   * le retour cible1→loge puis loge→cible2, soit T2−T1 = t(va,d1) + tempsLoge + t(va,d2).
+   * Estime la vitesse d'attaque d'un joueur via 2 attaques successives. Pas de
+   * trajet de retour (règle du jeu) : ses troupes sont rentrées à l'arrivée de
+   * la 1re, il relance après tempsLoge, donc T2 − T1 = tempsLoge + t(va, d2).
    */
-  estimerVitesseAttaque(pseudoEnn, pseudoC1, pseudoC2, t1, t2, tempsLoge) {
+  estimerVitesseAttaque(pseudoEnn, pseudoC2, t1, t2, tempsLoge) {
     let ennemi = new Joueur({ pseudo: pseudoEnn });
-    let c1 = new Joueur({ pseudo: pseudoC1 });
     let c2 = new Joueur({ pseudo: pseudoC2 });
-    Promise.all([ennemi.getProfil(), c1.getProfil(), c2.getProfil()]).then((values) => {
+    Promise.all([ennemi.getProfil(), c2.getProfil()]).then((values) => {
       ennemi.chargerProfil(values[0]);
-      c1.chargerProfil(values[1]);
-      c2.chargerProfil(values[2]);
+      c2.chargerProfil(values[1]);
       let dt =
         moment(t2, "DD-MM-YYYY HH:mm").diff(moment(t1, "DD-MM-YYYY HH:mm"), "seconds") - tempsLoge;
       if (dt <= 0) {
         this._afficherResultatVa(null, null, "L'écart entre les 2 attaques doit être positif.");
         return;
       }
-      let d1 = Math.sqrt(Math.pow(ennemi.x - c1.x, 2) + Math.pow(ennemi.y - c1.y, 2));
+      if (!Joueur.positionConnue(ennemi) || !Joueur.positionConnue(c2)) {
+        this._afficherResultatVa(
+          null,
+          null,
+          "Estimation impossible : coordonnées de l'ennemi ou de la 2ème cible inconnues.",
+        );
+        return;
+      }
       let d2 = Math.sqrt(Math.pow(ennemi.x - c2.x, 2) + Math.pow(ennemi.y - c2.y, 2));
-      let facteur = 1 - Math.exp(-d1 / TRAJET_DISTANCE) + (1 - Math.exp(-d2 / TRAJET_DISTANCE));
+      let facteur = 1 - Math.exp(-d2 / TRAJET_DISTANCE);
       let k = dt / (TRAJET_MAX * facteur);
-      if (k <= 0 || k > 1) {
+      if (!(k > 0 && Number.isFinite(k))) {
         this._afficherResultatVa(
           null,
           null,
@@ -1724,8 +1732,9 @@ class BoiteCombat extends Boite {
         return;
       }
       let va = Math.log(k) / Math.log(0.9);
-      let arrondi = Math.round(va);
-      let hors = va < 0 || va > 50;
+      // heures à la minute : une VA 0 peut sortir à −0,01
+      let arrondi = Math.round(va) || 0;
+      let hors = arrondi < 0 || arrondi > 50;
       this._afficherResultatVa(
         va,
         hors ? null : arrondi,
@@ -1774,12 +1783,16 @@ class BoiteCombat extends Boite {
       // heure serveur + latence : « Lancer à » se lit directement sur l'horloge Fzzz
       const maintenant = Horloge.clic();
       for (let joueur of joueurs.filter((j) => !introuvables.includes(j))) {
+        // null sans coordonnées ou sans Vitesse d'attaque (champ vide)
         let tempsP = ref.getTempsParcours2(joueur);
-        let retour = dernierMvt ? moment(dernierMvt, "DD-MM-YYYY HH:mm").add(tempsP, "s") : null;
-        let cellRetour = retour ? retour.format("D MMM à HH[h]mm[m]ss[s]") : "";
-        let cellLancer = "";
+        let retour =
+          dernierMvt && tempsP != null
+            ? moment(dernierMvt, "DD-MM-YYYY HH:mm").add(tempsP, "s")
+            : null;
+        let cellRetour = retour ? retour.format("D MMM à HH[h]mm[m]ss[s]") : dernierMvt ? "?" : "";
+        let cellLancer = capturePossible && tempsMoiVersRef == null ? "?" : "";
         let rowClass = "";
-        if (capturePossible && retour) {
+        if (capturePossible && retour && tempsMoiVersRef != null) {
           let lancerLe = retour.clone().add(delaiCaptureSec, "s").subtract(tempsMoiVersRef, "s");
           let faisable = lancerLe.isAfter(maintenant);
           cellLancer = lancerLe.format("D MMM à HH[h]mm[m]ss[s]");
@@ -1787,7 +1800,7 @@ class BoiteCombat extends Boite {
         }
         rows.push(
           $(
-            `<tr${rowClass ? ` class="${rowClass}"` : ""}><td>${Utils.echapper(joueur.pseudo)}</td><td>${numeral(joueur.terrain).format()}</td><td>${Utils.intToTime(tempsP)}</td><td>${cellRetour}</td><td>${cellLancer}</td></tr>`,
+            `<tr${rowClass ? ` class="${rowClass}"` : ""}><td>${Utils.echapper(joueur.pseudo)}</td><td>${numeral(joueur.terrain).format()}</td><td>${tempsP == null ? "?" : Utils.intToTime(tempsP)}</td><td>${cellRetour}</td><td>${cellLancer}</td></tr>`,
           )[0],
         );
       }

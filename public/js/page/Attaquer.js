@@ -151,8 +151,8 @@ class PageAttaquer {
         cible = moi ? position($cellules.eq(1).text().trim()) : null,
         distance = parseInt($cellules.eq(5).text());
       if (!$temps.length) return;
-      if (!(va >= 0)) {
-        $temps.text("?").attr("title", "Vitesse d'attaque inconnue : ouvre la page Laboratoire.");
+      if (!Joueur.vaConnue(va)) {
+        $temps.text("?").attr("title", TEXTE_VA_INCONNUE);
         return;
       }
       if (cible) {
@@ -425,16 +425,18 @@ class PageAttaquer {
     $("#o_synchro").on("click", (e) => {
       e.preventDefault();
       $("#o_synchro").prop("disabled", true);
-      this.lancerSynchro(this._cible.attenteSynchro());
+      let attente = this._cible.attenteSynchro();
+      if (attente != null) this.lancerSynchro(attente);
       return false;
     });
     $("#o_sonder").on("click", (e) => {
       if (!e.currentTarget.disabled) this.sonder();
     });
     $("#o_synchroSonde").on("click", (e) => {
-      if (e.currentTarget.disabled || !this.preparerSonde()) return;
+      let attente = this._cible.attenteSynchro();
+      if (e.currentTarget.disabled || attente == null || !this.preparerSonde()) return;
       $("#o_synchro, #o_synchroSonde").prop("disabled", true);
-      this.lancerSynchro(this._cible.attenteSynchro(), $("#o_sonder"), "Sonder");
+      this.lancerSynchro(attente, $("#o_sonder"), "Sonder");
     });
   }
   /**
@@ -669,11 +671,20 @@ class PageAttaquer {
    * @method activerBoutons
    */
   activerBoutons() {
+    // null sans coordonnées ou sans Vitesse d'attaque : « ? » et pas de synchro
     let trajet = monProfil.getTempsParcours2(this._cible);
-    $("#o_tempsTrajet").text(Utils.duree(trajet));
-    $("#o_retourArmee").text(Horloge.clic().add(trajet, "s").format("D MMM à HH[h]mm[m]ss[s]"));
-    $("#o_retourArmeeRC").text(Utils.roundMinute(trajet, Horloge.clic()).format("D MMM à HH[h]mm"));
-    Utils.incrementTime(trajet, "o_retourArmee", "o_retourArmeeRC");
+    if (trajet == null)
+      $("#o_tempsTrajet, #o_retourArmee, #o_retourArmeeRC")
+        .text("?")
+        .attr("title", monProfil.raisonSansTemps());
+    else {
+      $("#o_tempsTrajet").text(Utils.duree(trajet));
+      $("#o_retourArmee").text(Horloge.clic().add(trajet, "s").format("D MMM à HH[h]mm[m]ss[s]"));
+      $("#o_retourArmeeRC").text(
+        Utils.roundMinute(trajet, Horloge.clic()).format("D MMM à HH[h]mm"),
+      );
+      Utils.incrementTime(trajet, "o_retourArmee", "o_retourArmeeRC");
+    }
     // Capture de l'attaque au moment de l'envoi pour le récapitulatif par
     // cible : bouton du jeu, « Lancer + partager » et touche Entrée.
     $("input[name='ChoixArmee']")
@@ -688,6 +699,10 @@ class PageAttaquer {
       });
     this._pret = true;
     $("#o_btnLancer button").prop("disabled", false);
+    if (trajet == null)
+      $("#o_synchro, #o_synchroSonde")
+        .prop("disabled", true)
+        .attr("title", monProfil.raisonSansTemps());
   }
   /**
    * @param {Number} attente secondes avant de cliquer
@@ -734,7 +749,8 @@ class PageAttaquer {
   formulaireFlood() {
     let methode = monProfil.parametre["methodeFlood"].valeur,
       // créneaux d'attaques simultanées encore libres (VA + 1 au total)
-      creneaux = Math.max(0, this._nbAttaque);
+      creneaux = Math.max(0, this._nbAttaque),
+      trajet = monProfil.getTempsParcours2(this._cible);
     this._unitesGardees = new UnitesGardees("o_floodGardees", () => this.actualiserFlood(), {
       resultat: false,
       autresACocher: true,
@@ -742,7 +758,7 @@ class PageAttaquer {
     $(".simulateur:not(.o_blocAttaques):first")
       .append(`<fieldset id='o_prepaFlood' class='centre'><legend><span class='titre'>Lanceur de Flood</span> <span class='reduce'>(${creneaux} créneau${creneaux > 1 ? "x" : ""} libre${creneaux > 1 ? "s" : ""} sur ${monProfil.niveauRecherche[6] + 1})</span></legend>
             <table id='o_simulationFlood' class='o_maxWidth' cellspacing=0>
-			<tr class='gras'><td>Etape</td><td>Troupes</td><td>Reste</td><td>Mon Terrain</td><td>${this._cible.pseudo} (${Utils.intToTime(monProfil.getTempsParcours2(this._cible))})</td></tr>
+			<tr class='gras'><td>Etape</td><td>Troupes</td><td>Reste</td><td>Mon Terrain</td><td>${this._cible.pseudo} (${trajet == null ? "?" : Utils.intToTime(trajet)})</td></tr>
 			<tr><td><select id='o_methodeFlood'><option value='0' ${methode == 0 ? "selected" : ""}>${METHODE_FLOOD[0]}</option><option value='1' ${methode == 1 ? "selected" : ""}>${METHODE_FLOOD[1]}</option><option value='2' ${methode == 2 ? "selected" : ""}>${METHODE_FLOOD[2]}</option><option value='3' ${methode == 3 ? "selected" : ""}>${METHODE_FLOOD[3]}</option></select></td><td colspan="2" class="o_floodPortee"></td><td><input value='${Utils.terrain}' size='12' id='o_floodTDCA'/></td><td><input value='${this._cible.terrain}' size='12' id='o_floodTDCB'/></td></tr>
 			<tr><td>Antisonde (<span id="o_pourcentAttaque0">0</span>%)</td><td><input value='0' size='12' id='o_floodAntiSonde'/></td><td></td><td>${numeral(Utils.terrain).format()}</td><td>${numeral(this._cible.terrain).format()}</td></tr>
             <tr id="o_floodActions" class="gras reduce"><td colspan="3"></td><td><span id="o_supprimeAttaque" class="souligne cursor">Supprimer une attaque</span></td><td><span id="o_ajouteAttaque" class="souligne cursor">Ajouter une attaque</span></td></tr>
@@ -1035,7 +1051,21 @@ class PageAttaquer {
    */
   afficherImpact() {
     if (!this._simImpact) return;
-    let minute = Utils.roundMinute(monProfil.getTempsParcours2(this._cible), Horloge.clic()),
+    let trajet = monProfil.getTempsParcours2(this._cible);
+    // sans Vitesse d'attaque ou sans coordonnées, pas de minute d'impact
+    if (trajet == null) {
+      if (this._minuteImpact == "?") return;
+      this._minuteImpact = "?";
+      $("#o_simulationFlood .o_floodImpact").remove();
+      $("#o_simulationFlood .o_floodImpactLigne:first").append(
+        "<td class='o_floodImpact'>?</td><td class='o_floodImpact'>?</td>",
+      );
+      $("#o_simulationFlood .o_floodImpactInfo").html(
+        `TdC à l'impact : ${Utils.echapper(monProfil.raisonSansTemps())} · <span class='souligne cursor o_floodImpactLire'>Relire</span>`,
+      );
+      return;
+    }
+    let minute = Utils.roundMinute(trajet, Horloge.clic()),
       cle = minute.format("YYYY-MM-DD HH:mm");
     if (cle == this._minuteImpact) return;
     this._minuteImpact = cle;

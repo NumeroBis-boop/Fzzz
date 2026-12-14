@@ -1492,7 +1492,9 @@ class AttaqueLancee {
               cible: l.cible,
               lieu: l.lieuNatif,
               unite: AttaqueLancee.uniteNatif(l.troupesNatif),
-              lancee: l.arrivee.valueOf() - (j ? monProfil.getTempsParcours2(j) * 1000 : 0),
+              // trajet inconnu (VA, coordonnées) : à l'arrivée, ne sert qu'à l'ordre
+              lancee:
+                l.arrivee.valueOf() - ((j ? monProfil.getTempsParcours2(j) : null) ?? 0) * 1000,
               arrivee: l.arrivee.valueOf(),
               terrainDepart: null,
               terrainCible: null,

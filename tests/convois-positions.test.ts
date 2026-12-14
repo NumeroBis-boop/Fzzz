@@ -126,6 +126,23 @@ describe("Récapitulatif : « Actualiser les positions »", () => {
     expect(lienAffiche()).toBe(false);
   });
 
+  test("ma Vitesse d'attaque inconnue : « ? » sans heure de retour, et pas de lien pour une position connue", async () => {
+    ouvrir();
+    lire(`(() => {
+      localStorage.setItem("fzzz_convoisMembres", JSON.stringify(["Alpha"]));
+      monProfil.niveauRecherche[6] = -1;
+      $("#o_convoisMembres").remove();
+      CommerceFzzz.membresSuivis();
+    })()`);
+    await attendre();
+    expect(ligne("Alpha").slice(2, 4)).toEqual(["?", "—"]);
+    expect(lire(`$("#o_convoisMembres tr[data-pseudo='Alpha'] td:eq(2) span").attr("title")`)).toBe(
+      "Vitesse d'attaque inconnue : ouvre la page Laboratoire.",
+    );
+    // sa position est connue : relire les positions n'y changerait rien
+    expect(lienAffiche()).toBe(false);
+  });
+
   test("membre suivi introuvable après la lecture : il est nommé, le lien reste", async () => {
     ouvrir();
     lire(`(() => {

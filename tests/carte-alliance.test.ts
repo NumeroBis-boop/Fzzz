@@ -953,6 +953,39 @@ describe("autres joueurs et alliances ajoutés", () => {
   });
 });
 
+describe("page Membres : colonnes Tdt et Retour (positions de la Carte)", () => {
+  const colonnes = (va: number) =>
+    lire<string[][]>(`(() => {
+      window.monProfil = new Joueur({ pseudo: "Alpha", x: 10, y: 10, niveauRecherche: [0, 0, 0, 0, 0, 0, ${va}, 0, 0, 0] });
+      window.Horloge = { clic: () => moment("2026-12-14T09:00:00"), serveur: () => moment("2026-12-14T09:00:00") };
+      window.AllianceFzzz = { colonnes() {}, installer() {} };
+      $.fn.DataTable = function () { return this; };
+      let td = (n, pseudo) => Array.from({ length: n }, (_, i) => "<td>" + (i == 3 ? pseudo : "") + "</td>").join("");
+      document.querySelector("#alliance").innerHTML = "<table id='tabMembresAlliance'><tr>" + "<th></th>".repeat(11) + "</tr>" +
+        "<tr>" + td(11, "Bravo") + "</tr><tr>" + td(11, "Zulu") + "</tr><tr><td colspan='11'></td></tr><tfoot><tr><td></td></tr></tfoot></table>";
+      let p = Object.create(PageAlliance.prototype);
+      p._alliance = { joueurs: { Bravo: { pseudo: "Bravo", x: -1, y: -1 }, Zulu: { pseudo: "Zulu", x: -1, y: -1 } } };
+      p.tableauAvecCarteCache();
+      return $("#tabMembresAlliance tr:gt(0)").slice(0, 2).map((i, tr) => [$(tr).find("td:eq(9), td:eq(10)").map((j, c) => [c.textContent, c.title || ""]).get()]).get();
+    })()`);
+  test("VA connue : temps de Bravo ; Zulu sans position : N/C", () => {
+    garderPositions();
+    const r = colonnes(5);
+    expect(r[0]![0]).toBe(
+      lire(`Utils.intToTime(Joueur.tempsTrajet({ x: 10, y: 10 }, { x: 30, y: 12 }, 5))`),
+    );
+    expect(r[1]).toEqual(["N/C", "Coordonnées inconnues.", "N/C", "Coordonnées inconnues."]);
+  });
+  test("VA inconnue : N/C partout, avec la raison", () => {
+    garderPositions();
+    const raison = "Vitesse d'attaque inconnue : ouvre la page Laboratoire.";
+    expect(colonnes(-1)).toEqual([
+      ["N/C", raison, "N/C", raison],
+      ["N/C", raison, "N/C", raison],
+    ]);
+  });
+});
+
 describe("temps de trajet depuis un joueur", () => {
   const temps = (de: string, vers: string, va: number) =>
     lire<string>(`Utils.intToTime(Joueur.tempsTrajet(${de}, ${vers}, ${va}))`);
@@ -1045,6 +1078,29 @@ describe("temps de trajet depuis un joueur", () => {
     ouvrirPage();
     afficherCarte();
     expect(lire(`[$("#o_trajetsDepart").val(), $("#o_trajetsVa").val()]`)).toEqual(["Echo", "5"]);
+  });
+
+  test("ma Vitesse d'attaque inconnue (-1) : champ vide, « ? » partout, aucun temps à la VA −1", () => {
+    lire(`monProfil.niveauRecherche[6] = -1`);
+    preparer();
+    expect(lire(`$("#o_trajetsVa").val()`)).toBe("");
+    expect(lignes().map((l) => l[2])).toEqual(["?", "?", "?", "?", "?"]);
+    expect(lire(`$("#o_trajetsListe tr.reduce").text()`)).toBe(
+      "Depuis Alpha (10 / 10), Vitesse d'attaque à saisir · 5 joueurs",
+    );
+    const bulle = lire<string>(`(() => {
+      let d = CARTES.at(-1).series.find((s) => s.name == "Membres").data.find((d) => d.name == "Bravo");
+      return CARTES.at(-1).tooltip.formatter.call({ point: d });
+    })()`);
+    // VA 0 (« sans amélioration ») reste juste ; « avec ton bonus » n'a pas de temps
+    expect(bulle).toContain(
+      `Sans amélioration : ${temps("{ x: 10, y: 10 }", "{ x: 30, y: 12 }", 0)}`,
+    );
+    expect(bulle).toContain("Avec ton bonus : ? (Vitesse d'attaque inconnue");
+    expect(bulle).not.toContain("Vit. att. -1");
+    // une VA saisie donne de nouveau les temps
+    lire(`$("#o_trajetsVa").val("4").trigger("input")`);
+    expect(lignes()[0]).toEqual(["Bravo", "TAG", temps("{ x: 10, y: 10 }", "{ x: 30, y: 12 }", 4)]);
   });
 
   test("départ qui n'est plus sur la carte : depuis moi ; aucun autre joueur affiché : une phrase", () => {

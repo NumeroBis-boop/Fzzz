@@ -381,8 +381,10 @@ class VerifConvois {
         );
         return;
       }
+      // un convoi va à la Vitesse d'attaque de l'expéditeur (mainteneur, 14/12/2026) :
+      // ma VA ne vaut que pour les miens ; reçu, seul le délai des convois de la paire
       let vus = ecarts[VerifConvois.paire(x)],
-        trajet = d.trajet ? d.trajet(x.de.toLowerCase() == moi ? x.vers : x.de) : null,
+        trajet = d.trajet && x.de.toLowerCase() == moi ? d.trajet(x.vers) : null,
         duree = vus ? mediane(vus) : trajet;
       if (duree == null)
         lignes.push(

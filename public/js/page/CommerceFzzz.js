@@ -1528,7 +1528,9 @@ class CommerceFzzz {
       deux = (n) => String(n).padStart(2, "0"),
       hms = (s) =>
         `${deux(Math.floor(s / 3600))}:${deux(Math.floor((s % 3600) / 60))}:${deux(s % 60)}`,
+      // null sans position ou sans Vitesse d'attaque
       trajet = (p) => (connus[p] ? OuafSuivi.trajet(p) : null),
+      sansPosition = (p) => !Joueur.positionConnue(connus[p]),
       // clic : ce joueur en destinataire (voir plus bas) ; Ctrl+clic ou clic
       // du milieu : sa page, par le lien
       lien = (p) =>
@@ -1661,7 +1663,7 @@ class CommerceFzzz {
         return `<tr data-pseudo='${Utils.echapper(p)}'${classes.length ? ` class='${classes.join(" ")}'` : ""}${refuseTout && (barree || rouge) ? ` title='${TITRE_SANS_RECEPTION}'` : ""}><td>${lien(p)}</td>
           <td class='o_convoisAFaire'>${lignes ? cellule(lignes, "montant") : provisoire()}</td>
           ${colonneStatut ? `<td class='o_convoisMembreStatut'>${lignes ? cellule(lignes, "statut") : provisoire()}</td>` : ""}
-          <td>${t == null ? "<span class='small' title='Position inconnue : « Actualiser les positions » en bas de ce tableau'>?</span>" : hms(t)}</td>
+          <td>${t == null ? `<span class='small' title='${sansPosition(p) ? "Position inconnue : « Actualiser les positions » en bas de ce tableau" : Utils.echapper(TEXTE_VA_INCONNUE)}'>?</span>` : hms(t)}</td>
           <td class='o_convoisMembreRetour'>${t == null ? "—" : Horloge.clic().add(t, "s").format("DD/MM HH:mm")}</td>
           <td><span class='o_convoisMembreRetirer' title='Ne plus suivre ce membre'>✕</span></td></tr>`;
       },
@@ -1722,7 +1724,7 @@ class CommerceFzzz {
       // « Actualiser les positions » seulement quand un temps de trajet est
       // inconnu faute de position (demande du mainteneur)
       majPositions = () => {
-        let inconnus = suivis.some((p) => trajet(p) == null);
+        let inconnus = suivis.some(sansPosition);
         $bloc.find(".o_convoisPositions:not(.o_enCours)").toggle(inconnus);
         $bloc.find(".o_convoisPositionsInconnues").toggle(inconnus);
       },

@@ -399,6 +399,29 @@ describe("rapprochement", () => {
     ).toEqual(["route route Convoi + avance Bravo 2050", "route route Convoi Alpha 1000"]);
   });
 
+  test("convoi reçu : pas de temps de trajet à ma VA, c'est celle de l'expéditeur qui compte", () => {
+    // trajet() donne le temps à MA Vitesse d'attaque : il ne vaut que pour mes envois
+    preparer();
+    const vus: string[] = [];
+    expect(
+      rapprocher(
+        [
+          {
+            action: "convoi",
+            de: "Bravo",
+            vers: "Moi",
+            montant: 700,
+            quand: "2026-12-02 06:00:00",
+          },
+        ],
+        [],
+        `, trajet: (p) => (window.__vus = (window.__vus || []).concat(p), 60000)`,
+      ),
+    ).toEqual(["attention inconnu Convoi Bravo 700"]);
+    vus.push(...(page.lire<string[] | undefined>("window.__vus") || []));
+    expect(vus).toEqual([]);
+  });
+
   test("déclaration des 24 h d'avant la période dont le message a disparu : elle ne prend pas celui d'une suivante", () => {
     // le jeu supprime les conversations lues au bout de 7 jours : le message de l'avance du 24/11
     // n'est plus dans la Messagerie (cas du 04/12/2026, chiffres inventés)

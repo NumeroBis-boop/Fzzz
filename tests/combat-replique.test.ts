@@ -16,13 +16,21 @@ const page = creerPage(
     "js/class/Parametre.js",
     "js/class/Joueur.js",
     "js/class/Armee.js",
+    "js/class/ConseilRecherche.js",
     "js/class/Combat.js",
+    "js/page/StatsMembres.js",
     "js/content.js",
   ],
   `var chrome = { runtime: { getManifest: () => ({ version: "0" }), getURL: (p) => p } };
    document.body.innerHTML = "<div class='boite_connexion_titre'>Connexion</div>";
-   // la boîte du rapport simulé : son contenu est gardé pour les tests
-   var BoiteRapport = class { constructor(id, contenu) { window.contenuRapport = contenu; } afficher() {} };`,
+   // la boîte du rapport simulé, posée dans la page comme Boite : son contenu est gardé pour les tests
+   var BoiteRapport = class {
+     constructor(id, contenu) { window.contenuRapport = contenu; this.id = id; }
+     afficher() {
+       $("[id^='o_boiteRapport']").remove();
+       $("body").append("<div id='o_boiteRapport" + this.id + "'><div class='o_contentRapport'>" + window.contenuRapport + "</div></div>");
+     }
+   };`,
 );
 const lire = <T = any>(e: string) => page.lire<T>(e);
 
@@ -124,14 +132,36 @@ describe("Combat.simuler : réplique au premier tour", () => {
   });
 });
 
+/** Page Reine : champ de quantité des unités débloquées, prérequis manquant des autres. */
+const reine = (debloquees: string[], bloquees: string[] = []) =>
+  `<div class="icones_unite"></div><table>` +
+  [...debloquees.map((n) => [n, true] as const), ...bloquees.map((n) => [n, false] as const)]
+    .map(
+      ([nom, ok], i) =>
+        `<tr class="ligneAmelioration"><td><h2>${nom}</h2>${ok ? "" : `<a class="verificationNonOK">Caserne niveau 9</a>`}</td>` +
+        `<td>${ok ? `<input type="tel" id="input_cout_nombre${i}"/>` : ""}</td></tr>`,
+    )
+    .join("") +
+  `</table>`;
+
 describe("boîte Combat : paliers de FdF et réplique sous le rapport simulé", () => {
-  /** Lignes du bloc ajouté sous le rapport, et le rapport lui-même. */
-  const rapport = (
+  /** Lignes du bloc ajouté sous le rapport, avant et après l'équivalent en unités, et le rapport. */
+  const rapport = async (
     js: number,
     sn: number,
-    o: { armes?: number; bouclier?: number; lieu?: number; niveauLieu?: number; vue?: number } = {},
-  ) =>
-    lire<{ lignes: string[]; rc: string; contenu: string }>(`(() => {
+    o: {
+      armes?: number;
+      bouclier?: number;
+      lieu?: number;
+      niveauLieu?: number;
+      vue?: number;
+      reine?: string;
+    } = {},
+  ) => {
+    const pageReine = o.reine ?? reine(["Jeune Soldate", "Artilleuse", "Tank"]);
+    const r = lire<{ lignes: string[]; rc: string; contenu: string }>(`(() => {
+      window.LECTURES = 0; Utils._pageReine = null;
+      $.get = () => { LECTURES++; return Promise.resolve(${JSON.stringify(pageReine)}); };
       let c = new Combat({ lieu: ${o.lieu || 0}, pointDeVue: ${o.vue || 0} });
       c.armee1.unite[${JS}] = ${js};
       c.armee2.unite[${SN}] = ${sn};
@@ -139,7 +169,7 @@ describe("boîte Combat : paliers de FdF et réplique sous le rapport simulé", 
       c.defenseur.niveauRecherche[1] = ${o.bouclier || 0}; c.defenseur.niveauRecherche[2] = 0;
       c.defenseur.niveauConstruction[9] = ${o.niveauLieu || 0};
       c.defenseur.niveauConstruction[10] = ${o.niveauLieu || 0};
-      c.simuler().genererRC();
+      window.combatTeste = c.simuler().genererRC();
       let d = $("<div>").html(window.contenuRapport);
       return {
         lignes: d.find(".o_simuReplique > div").get().map((e) => e.textContent.replace(/\u00a0/g, " ")),
@@ -147,97 +177,153 @@ describe("boîte Combat : paliers de FdF et réplique sous le rapport simulé", 
         contenu: window.contenuRapport,
       };
     })()`);
+    await lire(`combatTeste._equivalents`);
+    return {
+      ...r,
+      complets: lire<string[]>(
+        `$("[id^='o_boiteRapport'] .o_simuReplique > div[data-palier]").get().map((e) => e.textContent.replace(/\u00a0/g, " "))`,
+      ),
+      lectures: lire<number>(`LECTURES`),
+    };
+  };
 
-  test("essai du mainteneur à 1,5 fois tout juste : 100 %, et 1 Tank pour 50 %", () => {
-    const r = rapport(150000, 100000);
+  test("essai du mainteneur à 1,5 fois tout juste : 100 %, et 1 Tank pour 50 %", async () => {
+    const r = await rapport(150000, 100000);
     expect(r.lignes).toEqual([
-      "Réplique à 10 % : FdF à partir de 3 000 001 (il manque 1 500 001 de FdF, soit 27 273 Tanks avec Armes 0)",
-      "Réplique à 30 % : FdF de 2 000 001 à 3 000 000 (il manque 500 001 de FdF, soit 9 091 Tanks avec Armes 0)",
-      "Réplique à 50 % : FdF de 1 500 001 à 2 000 000 (il manque 1 de FdF, soit 1 Tank avec Armes 0)",
+      "Réplique à 10 % : manque 1,5 M FdF",
+      "Réplique à 30 % : manque 500 k FdF",
+      "Réplique à 50 % : manque 1 FdF",
       "Réplique du défenseur : 100 %",
       "L'attaque tue toute la défense au 1er tour, mais ses dégâts (bonus d'armes compris) ne dépassent pas " +
         "1,5 fois la vie de la défense hors bonus (sans bouclier, dôme ni loge) : 1 500 000 ≤ 1 500 000.",
     ]);
+    // une lecture de la page Reine, puis l'équivalent dans la boîte du rapport
+    expect(r.complets).toEqual([
+      "Réplique à 10 % : manque 1,5 M FdF (27 273 Tk)",
+      "Réplique à 30 % : manque 500 k FdF (9 091 Tk)",
+      "Réplique à 50 % : manque 1 FdF (1 Tk)",
+    ]);
+    expect(r.lectures).toBe(1);
     // le bloc suit le rapport sans en faire partie (copie du rapport inchangée)
     expect(r.contenu.startsWith(r.rc)).toBe(true);
     expect(r.rc).not.toContain("o_simuReplique");
   });
 
-  test("Armes 1 : 50 % atteint, un Tank apporte 60,5 de FdF", () => {
-    expect(rapport(150000, 100000, { armes: 1 }).lignes.slice(0, 4)).toEqual([
-      "Réplique à 10 % : FdF à partir de 3 000 001 (il manque 1 350 001 de FdF, soit 22 315 Tanks avec Armes 1)",
-      "Réplique à 30 % : FdF de 2 000 001 à 3 000 000 (il manque 350 001 de FdF, soit 5 786 Tanks avec Armes 1)",
-      "Réplique à 50 % : FdF de 1 500 001 à 2 000 000 (atteint)",
-      "Réplique du défenseur : 50 %",
+  test("Armes 1 : 50 % atteint, un Tank apporte 60,5 de FdF ; Artilleuses quand les Tanks sont bloqués", async () => {
+    expect((await rapport(150000, 100000, { armes: 1 })).complets).toEqual([
+      "Réplique à 10 % : manque 1,35 M FdF (22 315 Tk)",
+      "Réplique à 30 % : manque 350 k FdF (5 786 Tk)",
+      "Réplique à 50 % : Atteint",
     ]);
+    // 1 350 001 / 33 = 40 909,1 Artilleuses ; / 11 = 122 727,4 Jeunes Soldates
+    expect(
+      (await rapport(150000, 100000, { armes: 1, reine: reine(["Artilleuse"], ["Tank"]) }))
+        .complets[0],
+    ).toBe("Réplique à 10 % : manque 1,35 M FdF (40 910 A)");
+    expect(
+      (
+        await rapport(150000, 100000, {
+          armes: 1,
+          reine: reine([], ["Jeune Soldate", "Artilleuse", "Tank"]),
+        })
+      ).complets[0],
+    ).toBe("Réplique à 10 % : manque 1,35 M FdF (122 728 JS)");
   });
 
-  test("10 % : les deux autres paliers dépassés ; message du défenseur, même bloc", () => {
+  test("10 % : les trois paliers atteints, sans lecture de la page Reine ; message du défenseur, même bloc", async () => {
     const lignes = [
-      "Réplique à 10 % : FdF à partir de 3 000 001 (atteint)",
-      "Réplique à 30 % : FdF de 2 000 001 à 3 000 000 (dépassé)",
-      "Réplique à 50 % : FdF de 1 500 001 à 2 000 000 (dépassé)",
+      "Réplique à 10 % : Atteint",
+      "Réplique à 30 % : Atteint",
+      "Réplique à 50 % : Atteint",
       "Réplique du défenseur : 10 %",
     ];
-    expect(rapport(300001, 100000).lignes.slice(0, 4)).toEqual(lignes);
-    expect(rapport(300001, 100000, { vue: 1 }).lignes.slice(0, 4)).toEqual(lignes);
+    const r = await rapport(300001, 100000);
+    expect(r.lignes.slice(0, 4)).toEqual(lignes);
+    expect(r.lectures).toBe(0);
+    expect((await rapport(300001, 100000, { vue: 1 })).lignes.slice(0, 4)).toEqual(lignes);
   });
 
-  test("loge 22 (+360 %) : pas de one-shot à 3 000 010, seule la réplique à 10 % est possible", () => {
-    expect(rapport(300001, 100000, { lieu: 2, niveauLieu: 22 }).lignes).toEqual([
-      "Réplique à 10 % : FdF à partir de 4 600 000 (il manque 1 599 990 de FdF, soit 29 091 Tanks avec Armes 0)",
-      "Réplique à 30 % : impossible (tuer toute la défense demande 4 600 000 de FdF, plus que 3 000 000)",
-      "Réplique à 50 % : impossible (tuer toute la défense demande 4 600 000 de FdF, plus que 2 000 000)",
+  test("loge 22 (+360 %) : pas de one-shot à 3 000 010, seule la réplique à 10 % est possible", async () => {
+    const r = await rapport(300001, 100000, { lieu: 2, niveauLieu: 22 });
+    expect(r.lignes).toEqual([
+      "Réplique à 10 % : manque 1,59 M FdF",
+      "Réplique à 30 % : Impossible",
+      "Réplique à 50 % : Impossible",
       "Réplique du défenseur, à chaque tour : 100 %",
       "L'attaque ne tue pas toute la défense au 1er tour (65 217 sur 100 000) : pas de réduction.",
     ]);
+    expect(r.complets[0]).toBe("Réplique à 10 % : manque 1,59 M FdF (29 091 Tk)");
   });
 });
 
-describe("Combat.paliersReplique", () => {
-  const paliers = (attaque: number, vieHB: number, vie: number | null, armes: number) =>
-    lire<
-      Array<{ taux: number; min: number; max: number; etat: string; manque: number; tanks: number }>
-    >(`Combat.paliersReplique(${attaque}, ${vieHB}, ${vie}, ${armes})`).map((p) => [
-      p.taux,
-      p.etat,
-      p.min,
-      p.max,
-      p.etat == "manque" ? p.tanks : null,
-    ]);
+describe("Combat.paliersReplique et l'équivalent en unités", () => {
+  const paliers = (attaque: number, vieHB: number, vie: number | null, tuee?: boolean) =>
+    lire<Array<{ taux: number; min: number; max: number; etat: string; manque: number | null }>>(
+      `Combat.paliersReplique(${attaque}, ${vieHB}, ${vie}${tuee === undefined ? "" : `, ${tuee}`})`,
+    ).map((p) => [p.taux, p.etat, p.min, p.max, p.manque]);
 
   test("seuils stricts sur la vie hors bonus, et vie avec bonus pour tuer toute la défense", () => {
-    expect(paliers(1000000, 1000000, 1000000, 10)).toEqual([
-      // 110 de FdF par Tank avec Armes 10
-      [0.1, "manque", 3000001, Infinity, 18182],
-      [0.3, "manque", 2000001, 3000000, 9091],
-      [0.5, "manque", 1500001, 2000000, 4546],
+    expect(paliers(1000000, 1000000, 1000000)).toEqual([
+      [0.1, "manque", 3000001, Infinity, 2000001],
+      [0.3, "manque", 2000001, 3000000, 1000001],
+      [0.5, "manque", 1500001, 2000000, 500001],
     ]);
     // vie hors bonus impaire : 1,5 fois = 1 500 001,5
-    expect(paliers(1500002, 1000001, 1000001, 0)[2]).toEqual([
-      0.5,
-      "atteint",
-      1500002,
-      2000002,
-      null,
-    ]);
-    expect(paliers(1500001, 1000001, 1000001, 0)[2]).toEqual([0.5, "manque", 1500002, 2000002, 1]);
+    expect(paliers(1500002, 1000001, 1000001)[2]).toEqual([0.5, "atteint", 1500002, 2000002, null]);
+    expect(paliers(1500001, 1000001, 1000001)[2]).toEqual([0.5, "manque", 1500002, 2000002, 1]);
   });
 
   test("dégâts avec décimales (bonus d'armes de la boîte) : la règle décide du palier atteint", () => {
-    expect(paliers(1500000.5, 1000000, 1000000, 1)[2]?.[1]).toBe("atteint");
-    expect(paliers(2000000.5, 1000000, 1000000, 1).map((p) => p[1])).toEqual([
+    expect(paliers(1500000.5, 1000000, 1000000)[2]?.[1]).toBe("atteint");
+    // 30 % obtenu : 50 % atteint aussi (réplique plus basse)
+    expect(paliers(2000000.5, 1000000, 1000000).map((p) => p[1])).toEqual([
       "manque",
       "atteint",
-      "depasse",
+      "atteint",
     ]);
   });
 
-  test("vie avec bonus au-dessus de 2 et 3 fois la vie hors bonus : paliers impossibles", () => {
-    expect(paliers(0, 1000000, 3000001, 0)).toEqual([
-      [0.1, "manque", 3000001, Infinity, 54546],
+  test("vie avec bonus au-dessus de 2 et 3 fois la vie hors bonus : paliers impossibles tant qu'elle n'est pas tuée", () => {
+    expect(paliers(0, 1000000, 3000001)).toEqual([
+      [0.1, "manque", 3000001, Infinity, 3000001],
       [0.3, "impossible", 3000001, 3000000, null],
       [0.5, "impossible", 3000001, 2000000, null],
+    ]);
+    // tuée : la réplique à 10 % est obtenue, les trois sont atteints
+    expect(paliers(3000001, 1000000, 3000001).map((p) => p[1])).toEqual([
+      "atteint",
+      "atteint",
+      "atteint",
+    ]);
+  });
+
+  test("vie avec bonus inconnue et défense pas toute tuée au-delà du multiple : manque inconnu", () => {
+    expect(paliers(1600000, 1000000, null, false)).toEqual([
+      [0.1, "manque", 3000001, Infinity, 1400001],
+      [0.3, "manque", 2000001, 3000000, 400001],
+      [0.5, "manque", 1500001, 2000000, null],
+    ]);
+    // tuée selon le rapport : 50 % atteint
+    expect(paliers(1600000, 1000000, null, true)[2]?.[1]).toBe("atteint");
+  });
+
+  test("unité de l'équivalent : Tank, sinon Artilleuse, sinon Jeune Soldate ; FdF par unité avec les Armes", () => {
+    const unite = (d: number[]) => lire<number>(`Combat.uniteEquivalente(${JSON.stringify(d)})`);
+    expect([unite([1, 4, 8, 11]), unite([4, 8, 12]), unite([1, 9, 12]), unite([])]).toEqual([
+      11, 8, 4, 4,
+    ]);
+    // 1 000 000 avec Armes 10 : 110 par Tank (9 091), 60 par Artilleuse (16 667), 20 par Jeune Soldate
+    const ecrire = (d: number[] | null) =>
+      lire<string>(`(() => {
+        let e = $("<div><span data-equivalent='1000000' data-armes='10'></span></div>");
+        Combat.equivalents(e[0], ${JSON.stringify(d)});
+        return e.text().replace(/\u00a0/g, " ");
+      })()`);
+    expect([ecrire([11]), ecrire([8]), ecrire([]), ecrire(null)]).toEqual([
+      " (9 091 Tk)",
+      " (16 667 A)",
+      " (50 000 JS)",
+      "",
     ]);
   });
 });

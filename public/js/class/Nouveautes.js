@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.183.0",
+    notes: [
+      "Simulateurs de combat : paliers de réplique plus courts, « Atteint » en vert ou ce qui manque en rouge, avec son équivalent en Tanks, sinon en Artilleuses, sinon en Jeunes Soldates selon tes unités débloquées.",
+    ],
+  },
+  {
     version: "1.182.0",
     notes: [
       "Simulateurs de combat (page du jeu et boîte Combat) : avant la réplique du défenseur, la FdF qui donne une réplique de 10, 30 et 50 %, avec la FdF qui manque et son équivalent en Tanks selon le niveau d'Armes de l'attaquant.",

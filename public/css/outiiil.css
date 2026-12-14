@@ -4458,3 +4458,10 @@ html:not(.o_desactivee):not(.o_originePage)
 .o_simuReplique > [data-palier] + div:not([data-palier]) {
   margin-top: 0.4em;
 }
+/* palier atteint en vert, ce qui manque en rouge (le mainteneur, 14/12/2026) */
+.o_simuReplique [data-etat="atteint"] {
+  color: var(--fzzz-succes);
+}
+.o_simuReplique [data-etat="manque"] {
+  color: var(--fzzz-erreur);
+}

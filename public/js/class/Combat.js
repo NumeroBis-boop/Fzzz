@@ -3,8 +3,11 @@
  * Hraesvelg
  **********************************************************************/
 
-// unité de l'équivalent des paliers de FdF de la réplique : le Tank (le mainteneur, 14/12/2026)
-const RANG_UNITE_PALIERS = 11;
+// équivalent de la FdF qui manque à un palier de la réplique : Tanks s'ils sont
+// débloqués, sinon Artilleuses, sinon Jeunes Soldates même non débloquées
+// (le mainteneur, 14/12/2026)
+const UNITES_EQUIVALENT_FDF = [11, 8];
+const UNITE_EQUIVALENT_DEFAUT = 4;
 
 /**
  * Classe de fonction pour l'analyse d'un rapport de combat, herite des fonctions de la classe Rapport.
@@ -85,6 +88,10 @@ class Combat {
      * premier tour de la simulation : dégâts de l'attaque, vie de la défense avec bonus, réplique
      */
     this._premierTour = null;
+    /**
+     * équivalent en unités des FdF manquantes sous le rapport, écrit une fois la page Reine lue
+     */
+    this._equivalents = Promise.resolve();
   }
   /**
    *
@@ -788,34 +795,54 @@ class Combat {
   /**
    * Paliers de FdF de la réplique (PALIERS_REPLIQUE, 10 % puis 30 % puis 50 %) :
    * la FdF qui donne chacun (tuer toute la défense, vie avec bonus, et dépasser
-   * strictement le multiple de sa vie hors bonus, sans atteindre le suivant),
-   * ce qu'il manque à l'attaque et le nombre de Tanks qui l'apportent avec les
-   * Armes de l'attaquant.
+   * strictement le multiple de sa vie hors bonus, sans atteindre le suivant) et
+   * ce qu'il manque à l'attaque. Atteint : l'attaque donne cette réplique ou une
+   * plus basse ; impossible : tuer toute la défense donne déjà une réplique plus
+   * basse (bonus de vie).
    *
    * @param {Number} attaque FdF de l'attaque au premier tour, bonus d'armes compris
    * @param {Number} vieHorsBonus vie de la défense sans bouclier, dôme ni loge
    * @param {Number|null} vie vie de la défense avec bouclier et lieu, null si inconnue
-   * @param {Number} armes niveau d'Armes de l'attaquant
-   * @return {Array<{taux: Number, min: Number, max: Number, etat: String, manque: Number, tanks: Number}>}
-   *   etat : « impossible », « atteint », « depasse » ou « manque »
+   * @param {Boolean} [tuee] l'attaque tue toute la défense au premier tour
+   *   (par défaut : attaque ≥ vie, oui quand la vie est inconnue)
+   * @return {Array<{taux: Number, min: Number, max: Number, etat: String, manque: Number|null}>}
+   *   etat : « atteint », « impossible » ou « manque » ; manque null quand il
+   *   dépend de la vie avec bonus inconnue
    */
-  static paliersReplique(attaque, vieHorsBonus, vie, armes) {
-    let parTank = ATT_UNITE[RANG_UNITE_PALIERS] * (1 + Math.max(0, armes || 0) / 10),
-      tueTout = vie == null || attaque >= vie;
+  static paliersReplique(attaque, vieHorsBonus, vie, tuee = vie == null || attaque >= vie) {
     return PALIERS_REPLIQUE.map(([multiple, taux], i) => {
       let min = Math.max(Math.floor(multiple * vieHorsBonus) + 1, vie == null ? 0 : Math.ceil(vie)),
         max = i ? PALIERS_REPLIQUE[i - 1][0] * vieHorsBonus : Infinity,
-        manque = Math.max(1, Math.ceil(min - attaque)),
-        etat =
-          min > max
-            ? "impossible"
-            : attaque > max
-              ? "depasse"
-              : tueTout && attaque > multiple * vieHorsBonus
-                ? "atteint"
-                : "manque";
-      return { taux, min, max, etat, manque, tanks: Math.ceil(manque / parTank - 1e-9) };
+        depasse = attaque > multiple * vieHorsBonus,
+        etat = tuee && depasse ? "atteint" : min > max ? "impossible" : "manque",
+        manque =
+          etat != "manque" || (vie == null && depasse)
+            ? null
+            : Math.max(1, Math.ceil(min - attaque));
+      return { taux, min, max, etat, manque };
     });
+  }
+  /**
+   * Unité de l'équivalent d'une FdF manquante : Tank, sinon Artilleuse, la
+   * première débloquée, sinon Jeune Soldate.
+   *
+   * @param {Array<Number>} debloquees rangs dans NOM_UNITE (page Reine)
+   * @return {Number} rang dans NOM_UNITE
+   */
+  static uniteEquivalente(debloquees) {
+    return UNITES_EQUIVALENT_FDF.find((u) => debloquees.includes(u)) || UNITE_EQUIVALENT_DEFAUT;
+  }
+  /**
+   * Unités que le joueur peut pondre, lues sur la page Reine (une lecture par
+   * page, partagée avec l'alerte de ponte) ; null si elle n'est pas lisible.
+   *
+   * @return {Promise<Array<Number>|null>}
+   */
+  static unitesDebloquees() {
+    return Utils.pageReine().then(
+      ($page) => (Utils.estPageReine($page) ? ConseilRecherche.pondables($page) : null),
+      () => null,
+    );
   }
   /**
    * Nombre à la française, sans retour à la ligne entre ses chiffres (téléphone).
@@ -827,7 +854,9 @@ class Combat {
     return Utils.decimal(n, 1, true).replace(/ /g, "\u00a0");
   }
   /**
-   * Lignes des paliers de FdF de la réplique, posées avant « Réplique du défenseur ».
+   * Lignes des paliers de FdF de la réplique, posées avant « Réplique du
+   * défenseur » : « Atteint » ou ce qui manque, son équivalent en unités posé
+   * ensuite par completerEquivalents (il dépend des unités débloquées).
    *
    * @param {RepliqueSimulee} r
    * @return {String} HTML
@@ -835,28 +864,62 @@ class Combat {
   static lignesPaliers(r) {
     let nb = Combat.nombreInsecable,
       armes = Math.max(0, r.armes || 0),
-      lignes = Combat.paliersReplique(r.attaque, r.vie, r.vieBonus, armes).map((p) => {
-        let plage =
-            p.max == Infinity ? `à partir de ${nb(p.min)}` : `de ${nb(p.min)} à ${nb(p.max)}`,
-          tanks = `${nb(p.tanks)} ${p.tanks > 1 ? NOM_UNITES[RANG_UNITE_PALIERS] : NOM_UNITE[RANG_UNITE_PALIERS]}`,
+      lignes = Combat.paliersReplique(r.attaque, r.vie, r.vieBonus, r.tuee).map((p) => {
+        let pourcent = Math.round(100 * p.taux),
+          plage =
+            p.max == Infinity
+              ? `FdF à partir de ${nb(p.min)}`
+              : `FdF de ${nb(p.min)} à ${nb(p.max)}`,
           texte =
-            p.etat == "impossible"
-              ? `impossible (tuer toute la défense demande ${nb(p.min)} de FdF, plus que ${nb(p.max)})`
-              : `FdF ${plage} (${
-                  p.etat == "atteint"
-                    ? "atteint"
-                    : p.etat == "depasse"
-                      ? "dépassé"
-                      : `il manque ${nb(p.manque)} de FdF, soit ${tanks} avec Armes ${armes}`
-                })`;
-        let pourcent = Math.round(100 * p.taux);
-        return `<div data-palier='${pourcent}'>Réplique à ${pourcent} % : ${texte}</div>`;
+            p.etat == "atteint"
+              ? `<span data-etat="atteint">Atteint</span>`
+              : p.etat == "impossible"
+                ? `<span data-etat="impossible" title="Tuer toute la défense demande ${nb(p.min)} de FdF et donne déjà une réplique plus basse (bonus de vie de la défense).">Impossible</span>`
+                : p.manque == null
+                  ? `<span data-etat="manque" title="${plage}. L'attaque doit aussi tuer toute la défense au 1er tour : bouclier et lieu non lus.">manque ? FdF</span>`
+                  : `<span data-etat="manque" title="${plage} : il manque ${nb(p.manque)} de FdF.">manque ${StatsMembres.abreger(p.manque)} FdF<span data-equivalent="${p.manque}" data-armes="${armes}"></span></span>`;
+        return `<div data-palier="${pourcent}">Réplique à ${pourcent} % : ${texte}</div>`;
       });
     if (r.vieBonus == null)
       lignes.push(
-        `<div data-palier='note'>Bouclier et lieu de la défense non lus : paliers comptés sans eux, l'attaque doit aussi tuer toute la défense au 1er tour.</div>`,
+        `<div data-palier="note">Bouclier et lieu de la défense non lus : paliers comptés sans eux, l'attaque doit aussi tuer toute la défense au 1er tour.</div>`,
       );
     return lignes.join("");
+  }
+  /**
+   * Écrit l'équivalent en unités de chaque FdF manquante des paliers (attaque
+   * de base de l'unité × bonus des Armes de l'attaquant) ; rien sans unités connues.
+   *
+   * @param {Element} racine bloc des paliers
+   * @param {Array<Number>|null} debloquees rangs dans NOM_UNITE, null si inconnues
+   */
+  static equivalents(racine, debloquees) {
+    if (!debloquees) return;
+    let u = Combat.uniteEquivalente(debloquees);
+    $(racine)
+      .find("[data-equivalent]")
+      .each((i, e) => {
+        let armes = Number($(e).attr("data-armes")) || 0,
+          n = Math.ceil(
+            Number($(e).attr("data-equivalent")) / (ATT_UNITE[u] * (1 + armes / 10)) - 1e-9,
+          );
+        $(e)
+          .text(` (${Combat.nombreInsecable(n)} ${NOM_RAC_UNITE[u]})`)
+          .attr(
+            "title",
+            `${Combat.nombreInsecable(n)} ${n > 1 ? NOM_UNITES[u] : NOM_UNITE[u]} avec Armes ${armes}`,
+          );
+      });
+  }
+  /**
+   * Lit les unités débloquées quand un palier a un équivalent à écrire, puis l'écrit.
+   *
+   * @param {Element|null} racine bloc des paliers
+   * @return {Promise<void>}
+   */
+  static completerEquivalents(racine) {
+    if (!racine || !$(racine).find("[data-equivalent]").length) return Promise.resolve();
+    return Combat.unitesDebloquees().then((d) => Combat.equivalents(racine, d));
   }
   /**
    * Paliers de FdF, réplique du défenseur et sa raison ; quand les dégâts rendus
@@ -980,6 +1043,11 @@ class Combat {
           (r ? `<div class='o_simuReplique'>${Combat.libelleReplique(r)}</div>` : ""),
       );
     boiteRC.afficher();
+    this._equivalents = Combat.completerEquivalents(
+      $("#o_boiteRapport" + this._id)
+        .find(".o_simuReplique")
+        .get(0) || null,
+    );
     return this;
   }
   /**

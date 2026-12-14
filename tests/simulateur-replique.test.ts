@@ -48,7 +48,23 @@ const niveaux = (
     .join("") +
   `<input id="dome" value="${o.dome || 0}"><input id="loge" value="${o.loge || 0}"></form>`;
 
-function ouvrir(html: string, formulaire = "") {
+/**
+ * Page Reine : une ligne par unité, son champ de quantité quand elle est
+ * débloquée, un prérequis manquant sinon (balisage de ConseilRecherche.pondables).
+ */
+const reine = (debloquees: string[], bloquees: string[] = []) =>
+  `<div class="icones_unite"></div><table>` +
+  [...debloquees.map((n) => [n, true] as const), ...bloquees.map((n) => [n, false] as const)]
+    .map(
+      ([nom, ok], i) =>
+        `<tr class="ligneAmelioration"><td><h2>${nom}</h2>${ok ? "" : `<a class="verificationNonOK">Caserne niveau 9</a>`}</td>` +
+        `<td>${ok ? `<input type="tel" id="input_cout_nombre${i}"/>` : ""}</td></tr>`,
+    )
+    .join("") +
+  `</table>`;
+const REINE_TANKS = reine(["Jeune Soldate", "Artilleuse", "Tank"]);
+
+function ouvrir(html: string, formulaire = "", pageReine: string | null = REINE_TANKS) {
   const page = creerPage(
     [
       "js/class/Utils.js",
@@ -58,7 +74,9 @@ function ouvrir(html: string, formulaire = "") {
       // constantes des unités ; l'encart « Connexion » empêche le démarrage
       "js/content.js",
       "js/class/ExportRapports.js",
+      "js/class/ConseilRecherche.js",
       "js/class/Combat.js",
+      "js/page/StatsMembres.js",
       "js/page/Simulateur.js",
     ],
     `var chrome = { runtime: { getManifest: () => ({ version: "0" }), getURL: (p) => p } };
@@ -66,10 +84,23 @@ function ouvrir(html: string, formulaire = "") {
   );
   const lire = <T = any>(e: string) => page.lire<T>(e);
   lire(`localStorage.removeItem("fzzz_journal"); Journal.installer()`);
+  // la page Reine (unités débloquées) : comptée, illisible quand null
+  lire(`(() => { window.LECTURES = 0; Utils._pageReine = null;
+    $.get = () => { LECTURES++; return ${pageReine == null ? `Promise.reject({ status: 0 })` : `Promise.resolve(${JSON.stringify(pageReine)})`}; }; })()`);
   const ajoutee = lire<boolean>(`PageSimulateur.executer()`);
+  const texte = () =>
+    lire<string[]>(
+      `$(".o_simuReplique > div[data-palier]").get().map((d) => d.textContent.replace(/\u00a0/g, " "))`,
+    );
   return {
     lire,
     ajoutee,
+    /** Paliers une fois l'équivalent en unités écrit (page Reine lue). */
+    complets: async () => {
+      await lire(`PageSimulateur.equivalents`);
+      return texte();
+    },
+    lectures: () => lire<number>(`LECTURES`),
     lignes: lire<string[]>(
       `$(".o_simuReplique > div:not([data-palier])").get().map((d) => d.textContent.replace(/\u00a0/g, " "))`,
     ),
@@ -250,7 +281,7 @@ describe("réplique du défenseur sous le résultat du simulateur", () => {
     expect(aucun.lignes[0]).toBe("Réplique du défenseur : ≈ 47,5 %");
   });
 
-  test("paliers de FdF avant la réplique : FdF manquante et équivalent en Tanks avec les Armes de l'attaquant", () => {
+  test("paliers avant la réplique : ce qui manque en FdF abrégée, puis son équivalent en Tanks débloqués", async () => {
     // essai du mainteneur : 100 000 Jeunes Soldates, Armes 0, au terrain
     const p = ouvrir(
       resultat(ATTAQUANT, "100 000 Jeunes Soldates", SN, [
@@ -258,98 +289,192 @@ describe("réplique du défenseur sous le résultat du simulateur", () => {
       ]),
       niveaux(),
     );
-    // nombres insécables (pas de retour à la ligne au milieu d'un nombre sur téléphone)
-    expect(
-      p.lire(`$(".o_simuReplique > div[data-palier] strong, .o_simuReplique").text()`),
-    ).not.toMatch(/\d \d/);
+    // avant la lecture de la page Reine : sans équivalent
     expect(
       p.lire(`$(".o_simuReplique > div").get().map((d) => d.textContent.replace(/\u00a0/g, " "))`),
     ).toEqual([
-      // 2 000 001 / 55 = 36 363,65 : 36 364 Tanks
-      "Réplique à 10 % : FdF à partir de 3 000 001 (il manque 2 000 001 de FdF, soit 36 364 Tanks avec Armes 0)",
-      "Réplique à 30 % : FdF de 2 000 001 à 3 000 000 (il manque 1 000 001 de FdF, soit 18 182 Tanks avec Armes 0)",
-      "Réplique à 50 % : FdF de 1 500 001 à 2 000 000 (il manque 500 001 de FdF, soit 9 091 Tanks avec Armes 0)",
+      "Réplique à 10 % : manque 2 M FdF",
+      "Réplique à 30 % : manque 1 M FdF",
+      "Réplique à 50 % : manque 500 k FdF",
       "Réplique du défenseur : 100 %",
       tuee("1 000 000", "1,5", "≤", "1 500 000"),
     ]);
+    // 2 000 001 / 55 = 36 363,65 : 36 364 Tanks ; une lecture de la page Reine
+    expect(await p.complets()).toEqual([
+      "Réplique à 10 % : manque 2 M FdF (36 364 Tk)",
+      "Réplique à 30 % : manque 1 M FdF (18 182 Tk)",
+      "Réplique à 50 % : manque 500 k FdF (9 091 Tk)",
+    ]);
+    expect(p.lectures()).toBe(1);
+    // nombres insécables (pas de retour à la ligne au milieu d'un nombre sur téléphone)
+    expect(p.lire(`$(".o_simuReplique").text()`)).not.toMatch(/\d \d|\d [kM]/);
+    // valeurs exactes en info-bulle
+    expect(
+      p.lire<string[]>(
+        `$(".o_simuReplique [data-etat='manque'], .o_simuReplique [data-equivalent]").get().map((e) => e.title.replace(/\u00a0/g, " "))`,
+      ),
+    ).toEqual([
+      "FdF à partir de 3 000 001 : il manque 2 000 001 de FdF.",
+      "36 364 Tanks avec Armes 0",
+      "FdF de 2 000 001 à 3 000 000 : il manque 1 000 001 de FdF.",
+      "18 182 Tanks avec Armes 0",
+      "FdF de 1 500 001 à 2 000 000 : il manque 500 001 de FdF.",
+      "9 091 Tanks avec Armes 0",
+    ]);
     // Armes 1 lu dans le rapport (+ 150 001 sur 1 500 000) : un Tank apporte 60,5
     expect(
-      ouvrir(
+      await ouvrir(
         resultat(ATTAQUANT, "150 000 Jeunes Soldates", SN, [
           [vous("1 500 000", "100 000", "150 001"), ennemie("200 000", "12 500")],
         ]),
         niveaux({ armes: 1 }),
-      ).paliers,
+      ).complets(),
     ).toEqual([
-      "Réplique à 10 % : FdF à partir de 3 000 001 (il manque 1 350 000 de FdF, soit 22 315 Tanks avec Armes 1)",
-      "Réplique à 30 % : FdF de 2 000 001 à 3 000 000 (il manque 350 000 de FdF, soit 5 786 Tanks avec Armes 1)",
-      "Réplique à 50 % : FdF de 1 500 001 à 2 000 000 (atteint)",
+      "Réplique à 10 % : manque 1,35 M FdF (22 315 Tk)",
+      "Réplique à 30 % : manque 350 k FdF (5 786 Tk)",
+      "Réplique à 50 % : Atteint",
     ]);
   });
 
-  test("paliers : 1 Tank au singulier, palier atteint et palier dépassé", () => {
+  test("équivalent : Tanks débloqués, sinon Artilleuses, sinon Jeunes Soldates même bloquées ; rien sans page Reine", async () => {
+    const combat = resultat(ATTAQUANT, "150 000 Jeunes Soldates", SN, [
+      [vous("1 500 000", "100 000", "150 001"), ennemie("200 000", "12 500")],
+    ]);
+    const dix = async (pageReine: string | null) =>
+      (await ouvrir(combat, niveaux({ armes: 1 }), pageReine).complets())[0];
+    // 1 350 000 de FdF avec Armes 1 : Artilleuse 33, Jeune Soldate 11
+    expect(await dix(reine(["Jeune Soldate", "Artilleuse"], ["Tank"]))).toBe(
+      "Réplique à 10 % : manque 1,35 M FdF (40 910 A)",
+    );
+    expect(await dix(reine(["Jeune Soldate Naine"], ["Jeune Soldate", "Artilleuse", "Tank"]))).toBe(
+      "Réplique à 10 % : manque 1,35 M FdF (122 728 JS)",
+    );
+    expect(await dix(reine(["Tank d’élite", "Artilleuse d’élite"]))).toBe(
+      "Réplique à 10 % : manque 1,35 M FdF (122 728 JS)",
+    );
+    // page Reine illisible (connexion perdue, jeu occupé) : pas d'équivalent deviné
+    expect(await dix(null)).toBe("Réplique à 10 % : manque 1,35 M FdF");
+    expect(await dix("<form>Connexion</form>")).toBe("Réplique à 10 % : manque 1,35 M FdF");
+  });
+
+  test("paliers : 1 Tank, et « Atteint » pour la réplique obtenue comme pour les plus hautes", async () => {
     const p = ouvrir(
       resultat(ATTAQUANT, "299 999 Jeunes Soldates", SN, [
         [vous("2 999 990", "100 000"), ennemie("120 000", "7 500")],
       ]),
       niveaux(),
     );
-    expect(p.paliers).toEqual([
-      "Réplique à 10 % : FdF à partir de 3 000 001 (il manque 11 de FdF, soit 1 Tank avec Armes 0)",
-      "Réplique à 30 % : FdF de 2 000 001 à 3 000 000 (atteint)",
-      "Réplique à 50 % : FdF de 1 500 001 à 2 000 000 (dépassé)",
+    expect(await p.complets()).toEqual([
+      "Réplique à 10 % : manque 11 FdF (1 Tk)",
+      "Réplique à 30 % : Atteint",
+      "Réplique à 50 % : Atteint",
     ]);
+    expect(p.lire(`$(".o_simuReplique [data-equivalent]").attr("title")`)).toBe(
+      "1 Tank avec Armes 0",
+    );
   });
 
-  test("paliers : bouclier et loge du formulaire, 50 % impossible au-delà de +100 % de vie", () => {
-    // Bouclier 5 + loge 2 : 1 000 000 + 500 000 + 600 000 = 2 100 000 de vie réelle
+  test("tout atteint : la page Reine n'est pas lue", async () => {
+    const p = ouvrir(
+      resultat(ATTAQUANT, "300 001 Jeunes Soldates", SN, [
+        [vous("3 000 010", "100 000"), ennemie("40 000", "2 500")],
+      ]),
+      niveaux(),
+    );
+    expect(await p.complets()).toEqual([
+      "Réplique à 10 % : Atteint",
+      "Réplique à 30 % : Atteint",
+      "Réplique à 50 % : Atteint",
+    ]);
+    expect(p.lectures()).toBe(0);
+  });
+
+  test("atteint en vert, manque en rouge (couleurs de l'extension)", async () => {
+    const p = ouvrir(
+      resultat(ATTAQUANT, "150 000 Jeunes Soldates", SN, [
+        [vous("1 500 000", "100 000", "150 001"), ennemie("200 000", "12 500")],
+      ]),
+      niveaux({ armes: 1 }),
+    );
+    await p.complets();
+    p.lire(`(() => { let s = document.createElement("style");
+      s.textContent = ${JSON.stringify(readFileSync(join(import.meta.dir, "..", "public", "css", "outiiil.css"), "utf8"))};
+      document.head.appendChild(s); })()`);
+    const couleur = (selecteur: string) =>
+      p.lire<string>(`getComputedStyle($(".o_simuReplique ${selecteur}")[0]).color`);
+    // --fzzz-erreur et --fzzz-succes
+    expect(couleur("[data-palier='10'] > span")).toBe("#b00020");
+    expect(couleur("[data-equivalent]")).toBe("#b00020");
+    expect(couleur("[data-palier='50'] > span")).toBe("#287a36");
+    // « Réplique à 10 % : » garde la couleur du texte du jeu
+    expect(couleur("[data-palier='10']")).not.toMatch(/#b00020|#287a36/);
+  });
+
+  test("paliers : bouclier et loge du formulaire, tout atteint avec la réplique à 10 % ; dôme sous 1,5 fois", async () => {
+    // Bouclier 5 + loge 2 : 1 000 000 + 500 000 + 600 000 = 2 100 000 de vie réelle ;
+    // 50 % est impossible, mais 10 % est obtenu : les trois sont atteints
     const p = ouvrir(
       resultat(ATTAQUANT, "300 001 Jeunes Soldates", SN, [
         [vous("3 000 010", "100 000"), ennemie("40 000", "2 500")],
       ]),
       niveaux({ bouclier: 5, destination: "Loge", loge: 2, dome: 9 }),
     );
-    expect(p.paliers).toEqual([
-      "Réplique à 10 % : FdF à partir de 3 000 001 (atteint)",
-      "Réplique à 30 % : FdF de 2 100 000 à 3 000 000 (dépassé)",
-      "Réplique à 50 % : impossible (tuer toute la défense demande 2 100 000 de FdF, plus que 2 000 000)",
+    expect(await p.complets()).toEqual([
+      "Réplique à 10 % : Atteint",
+      "Réplique à 30 % : Atteint",
+      "Réplique à 50 % : Atteint",
     ]);
     // Bouclier 3 + dôme 1 : 1 450 000, sous 1,5 fois la vie hors bonus : paliers inchangés
     expect(
-      ouvrir(
+      await ouvrir(
         resultat(ATTAQUANT, "150 001 Jeunes Soldates", SN, [
           [vous("1 500 010", "100 000"), ennemie("200 000", "12 500")],
         ]),
         niveaux({ bouclier: 3, destination: "Dome", dome: 1, loge: 30 }),
-      ).paliers,
+      ).complets(),
     ).toEqual([
-      "Réplique à 10 % : FdF à partir de 3 000 001 (il manque 1 499 991 de FdF, soit 27 273 Tanks avec Armes 0)",
-      "Réplique à 30 % : FdF de 2 000 001 à 3 000 000 (il manque 499 991 de FdF, soit 9 091 Tanks avec Armes 0)",
-      "Réplique à 50 % : FdF de 1 500 001 à 2 000 000 (atteint)",
+      // 1 499 991 et 499 991 : tronqués à trois chiffres, comme dans « Stats membres »
+      "Réplique à 10 % : manque 1,49 M FdF (27 273 Tk)",
+      "Réplique à 30 % : manque 499 k FdF (9 091 Tk)",
+      "Réplique à 50 % : Atteint",
     ]);
   });
 
-  test("paliers sans le bouclier ni le lieu (formulaire absent ou contraire au combat) : note", () => {
+  test("paliers sans le bouclier ni le lieu (formulaire absent ou contraire au combat) : note", async () => {
     const NOTE =
       "Bouclier et lieu de la défense non lus : paliers comptés sans eux, l'attaque doit aussi tuer toute la défense au 1er tour.";
     const combat = resultat(ATTAQUANT, "150 001 Jeunes Soldates", SN, [
       [vous("1 500 010", "100 000"), ennemie("200 000", "12 500")],
     ]);
     const sans = ouvrir(combat);
-    expect(sans.paliers.length).toBe(4);
-    expect(sans.paliers[3]).toBe(NOTE);
+    expect((await sans.complets()).length).toBe(4);
+    expect((await sans.complets())[3]).toBe(NOTE);
     // loge 22 et Bouclier 10 : 5 600 000 de vie, que 1 500 010 n'aurait pas tuée
     const contraire = ouvrir(combat, niveaux({ bouclier: 10, destination: "Loge", loge: 22 }));
-    expect(contraire.paliers).toEqual([
-      "Réplique à 10 % : FdF à partir de 3 000 001 (il manque 1 499 991 de FdF, soit 27 273 Tanks avec Armes 0)",
-      "Réplique à 30 % : FdF de 2 000 001 à 3 000 000 (il manque 499 991 de FdF, soit 9 091 Tanks avec Armes 0)",
-      "Réplique à 50 % : FdF de 1 500 001 à 2 000 000 (atteint)",
+    expect(await contraire.complets()).toEqual([
+      "Réplique à 10 % : manque 1,49 M FdF (27 273 Tk)",
+      "Réplique à 30 % : manque 499 k FdF (9 091 Tk)",
+      "Réplique à 50 % : Atteint",
       NOTE,
     ]);
     expect(contraire.lignes[0]).toBe("Réplique du défenseur : 50 %");
+    // défense pas toute tuée au-delà de 1,5 fois sa vie hors bonus, vie avec bonus
+    // inconnue : ce qui manque pour 50 % dépend d'elle
+    const bouclier = ouvrir(
+      resultat(ATTAQUANT, "160 000 Jeunes Soldates", SN, [
+        [vous("1 600 000", "99 000"), ennemie("400 000", "25 000")],
+        [vous("1 600 000", "1 000"), ennemie("4 000", "250")],
+      ]),
+    );
+    expect(await bouclier.complets()).toEqual([
+      "Réplique à 10 % : manque 1,4 M FdF (25 455 Tk)",
+      "Réplique à 30 % : manque 400 k FdF (7 273 Tk)",
+      "Réplique à 50 % : manque ? FdF",
+      NOTE,
+    ]);
   });
 
-  test("paliers sans one-shot : la vie avec bonus relève le minimum de chaque palier", () => {
+  test("paliers sans one-shot : la vie avec bonus relève le minimum, les paliers qu'elle dépasse sont impossibles", async () => {
     // loge 22 : 4 600 000 de vie ; 3 000 010 ne tue pas toute la défense
     const p = ouvrir(
       resultat(ATTAQUANT, "300 001 Jeunes Soldates", SN, [
@@ -358,11 +483,16 @@ describe("réplique du défenseur sous le résultat du simulateur", () => {
       ]),
       niveaux({ destination: "Loge", loge: 22 }),
     );
-    expect(p.paliers).toEqual([
-      "Réplique à 10 % : FdF à partir de 4 600 000 (il manque 1 599 990 de FdF, soit 29 091 Tanks avec Armes 0)",
-      "Réplique à 30 % : impossible (tuer toute la défense demande 4 600 000 de FdF, plus que 3 000 000)",
-      "Réplique à 50 % : impossible (tuer toute la défense demande 4 600 000 de FdF, plus que 2 000 000)",
+    expect(await p.complets()).toEqual([
+      "Réplique à 10 % : manque 1,59 M FdF (29 091 Tk)",
+      "Réplique à 30 % : Impossible",
+      "Réplique à 50 % : Impossible",
     ]);
+    expect(
+      p.lire(`$(".o_simuReplique [data-etat='impossible']").attr("title").replace(/\u00a0/g, " ")`),
+    ).toBe(
+      "Tuer toute la défense demande 4 600 000 de FdF et donne déjà une réplique plus basse (bonus de vie de la défense).",
+    );
     expect(p.lignes[0]).toBe("Réplique du défenseur, à chaque tour : 100 %");
   });
 
@@ -377,12 +507,20 @@ describe("réplique du défenseur sous le résultat du simulateur", () => {
     expect([sansDefense.ajoutee, sansDefense.nombre]).toEqual([false, 0]);
   });
 
-  test("aucune requête, aucun minuteur (règles s5) ; routée sur simulateur.php hors page laissée au jeu", () => {
+  test("aucune requête sauf la page Reine (Combat.unitesDebloquees), aucun minuteur (règles s5) ; routée sur simulateur.php", () => {
     const code = readFileSync(
       join(import.meta.dir, "..", "public", "js", "page", "Simulateur.js"),
       "utf8",
     );
     expect(code).not.toMatch(/\$\.(ajax|get|post)\b|fetch\(|XMLHttpRequest|setTimeout|setInterval/);
+    const combat = readFileSync(
+      join(import.meta.dir, "..", "public", "js", "class", "Combat.js"),
+      "utf8",
+    );
+    expect(combat).not.toMatch(
+      /\$\.(ajax|get|post)\b|fetch\(|XMLHttpRequest|setTimeout|setInterval/,
+    );
+    expect(combat.match(/Utils\.pageReine\(\)/g)?.length).toBe(1);
     const content = readFileSync(join(import.meta.dir, "..", "public", "js", "content.js"), "utf8");
     expect(content).toMatch(/case uri == "\/simulateur\.php":\s*PageSimulateur\.executer\(\);/);
   });

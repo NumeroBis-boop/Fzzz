@@ -50,9 +50,9 @@ class PageSimulateur {
         PageSimulateur.formulaire(),
       );
     if (!r) return false;
-    $(noeuds[noeuds.length - 1]).after(
-      `<div class='o_simuReplique'>${Combat.libelleReplique(r)}</div>`,
-    );
+    let bloc = $(`<div class='o_simuReplique'>${Combat.libelleReplique(r)}</div>`);
+    $(noeuds[noeuds.length - 1]).after(bloc);
+    PageSimulateur.equivalents = Combat.completerEquivalents(bloc.get(0));
     if (r.lu !== r.taux)
       Journal.erreur(
         "Simulateur",
@@ -168,3 +168,5 @@ class PageSimulateur {
     };
   }
 }
+// équivalent en unités des FdF manquantes, écrit une fois la page Reine lue
+PageSimulateur.equivalents = /** @type {Promise<void>} */ (Promise.resolve());

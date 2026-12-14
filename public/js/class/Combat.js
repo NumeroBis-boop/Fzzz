@@ -8,6 +8,10 @@
 // (le mainteneur, 14/12/2026)
 const UNITES_EQUIVALENT_FDF = [11, 8];
 const UNITE_EQUIVALENT_DEFAUT = 4;
+// info-bulle de la raison de la réplique, écrite en abrégé
+const DEFINITIONS_REPLIQUE =
+  "One-shot : toute la défense tuée au 1er tour. FdF : dégâts de l'attaque au 1er tour, " +
+  "bonus d'armes compris. Vie HB : vie de la défense sans bouclier, dôme ni loge.";
 
 /**
  * Classe de fonction pour l'analyse d'un rapport de combat, herite des fonctions de la classe Rapport.
@@ -882,7 +886,7 @@ class Combat {
       });
     if (r.vieBonus == null)
       lignes.push(
-        `<div data-palier="note">Bouclier et lieu de la défense non lus : paliers comptés sans eux, l'attaque doit aussi tuer toute la défense au 1er tour.</div>`,
+        `<div data-palier="note">Bouclier et lieu non lus : paliers comptés sans eux (il faut aussi le one-shot).</div>`,
       );
     return lignes.join("");
   }
@@ -938,26 +942,21 @@ class Combat {
         : r.lu != null
           ? pourcent(r.lu)
           : "≈ " + pourcent(r.mesure),
-      vie = `${nb(r.seuil)} fois la vie de la défense hors bonus (sans bouclier, dôme ni loge)`,
+      seuil = `${nb(r.seuil)} × vie HB`,
       raison;
     if (!accord)
       raison =
-        `Lue dans les dégâts rendus au 1er tour (${nb(r.degats)} pour ${nb(r.defense)} points de défense). ` +
-        `La règle donnait ${pourcent(r.taux)} : écart noté dans le journal de débug.`;
-    else if (!r.tuee)
-      raison = `L'attaque ne tue pas toute la défense au 1er tour (${nb(r.tues)} sur ${nb(r.nombre)}) : pas de réduction.`;
+        `Lue dans les dégâts du jeu (${nb(r.degats)} pour ${nb(r.defense)} de défense) ; ` +
+        `la règle donnait ${pourcent(r.taux)} : écart noté dans le journal.`;
+    else if (!r.tuee) raison = `Pas de one-shot : ${nb(r.tues)} unités tuées sur ${nb(r.nombre)}.`;
     else if (r.taux == 1)
-      raison =
-        `L'attaque tue toute la défense au 1er tour, mais ses dégâts (bonus d'armes compris) ne dépassent pas ` +
-        `${vie} : ${nb(r.attaque)} ≤ ${nb(r.seuil * r.vie)}.`;
-    else
-      raison =
-        `L'attaque tue toute la défense au 1er tour et ses dégâts (bonus d'armes compris) dépassent ` +
-        `${vie} : ${nb(r.attaque)} > ${nb(r.seuil * r.vie)}.`;
+      raison = `One-shot, mais FdF ≤ ${seuil} : ${nb(r.attaque)} ≤ ${nb(r.seuil * r.vie)}.`;
+    else raison = `One-shot et FdF > ${seuil} : ${nb(r.attaque)} > ${nb(r.seuil * r.vie)}.`;
     let chaqueTour = accord && !r.tuee && r.tours > 1 ? ", à chaque tour" : "";
     return (
       Combat.lignesPaliers(r) +
-      `<div>Réplique du défenseur${chaqueTour} : <strong>${valeur}</strong></div><div>${raison}</div>`
+      `<div>Réplique du défenseur${chaqueTour} : <strong>${valeur}</strong></div>` +
+      `<div title="${DEFINITIONS_REPLIQUE}">${raison}</div>`
     );
   }
   /**

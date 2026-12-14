@@ -194,8 +194,7 @@ describe("boîte Combat : paliers de FdF et réplique sous le rapport simulé", 
       "Réplique à 30 % : manque 500 k FdF",
       "Réplique à 50 % : manque 1 FdF",
       "Réplique du défenseur : 100 %",
-      "L'attaque tue toute la défense au 1er tour, mais ses dégâts (bonus d'armes compris) ne dépassent pas " +
-        "1,5 fois la vie de la défense hors bonus (sans bouclier, dôme ni loge) : 1 500 000 ≤ 1 500 000.",
+      "One-shot, mais FdF ≤ 1,5 × vie HB : 1 500 000 ≤ 1 500 000.",
     ]);
     // une lecture de la page Reine, puis l'équivalent dans la boîte du rapport
     expect(r.complets).toEqual([
@@ -250,7 +249,7 @@ describe("boîte Combat : paliers de FdF et réplique sous le rapport simulé", 
       "Réplique à 30 % : Impossible",
       "Réplique à 50 % : Impossible",
       "Réplique du défenseur, à chaque tour : 100 %",
-      "L'attaque ne tue pas toute la défense au 1er tour (65 217 sur 100 000) : pas de réduction.",
+      "Pas de one-shot : 65 217 unités tuées sur 100 000.",
     ]);
     expect(r.complets[0]).toBe("Réplique à 10 % : manque 1,59 M FdF (29 091 Tk)");
   });

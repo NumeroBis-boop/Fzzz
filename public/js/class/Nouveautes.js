@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.184.0",
+    notes: [
+      "Simulateurs de combat : l'explication de la réplique du défenseur tient en une courte ligne (one-shot, FdF et vie HB), le détail des termes dans son info-bulle.",
+    ],
+  },
+  {
     version: "1.183.0",
     notes: [
       "Simulateurs de combat : paliers de réplique plus courts, « Atteint » en vert ou ce qui manque en rouge, avec son équivalent en Tanks, sinon en Artilleuses, sinon en Jeunes Soldates selon tes unités débloquées.",

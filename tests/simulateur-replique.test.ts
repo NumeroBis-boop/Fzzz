@@ -31,8 +31,7 @@ const ennemie = (base: string, tues: string, bonus = "0") =>
 const ATTAQUANT = "Message que recevrait l'attaquant:";
 const SN = "100 000 Soldates Naines";
 const tuee = (attaque: string, seuil: string, signe: string, limite: string) =>
-  `L'attaque tue toute la défense au 1er tour${signe == ">" ? " et ses dégâts (bonus d'armes compris) dépassent" : ", mais ses dégâts (bonus d'armes compris) ne dépassent pas"} ` +
-  `${seuil} fois la vie de la défense hors bonus (sans bouclier, dôme ni loge) : ${attaque} ${signe} ${limite}.`;
+  `One-shot${signe == ">" ? " et" : ", mais"} FdF ${signe} ${seuil} × vie HB : ${attaque} ${signe} ${limite}.`;
 
 /** Champs de niveaux du formulaire du jeu (noms et ids de la page enregistrée). */
 const niveaux = (
@@ -131,6 +130,11 @@ describe("réplique du défenseur sous le résultat du simulateur", () => {
       "Réplique du défenseur : 100 %",
       tuee("1 000 000", "1,5", "≤", "1 500 000"),
     ]);
+    // les abréviations de la raison expliquées dans son info-bulle
+    expect(p.lire(`$(".o_simuReplique > div:not([data-palier])").last().attr("title")`)).toBe(
+      "One-shot : toute la défense tuée au 1er tour. FdF : dégâts de l'attaque au 1er tour, " +
+        "bonus d'armes compris. Vie HB : vie de la défense sans bouclier, dôme ni loge.",
+    );
     expect(p.journal).toEqual([]);
   });
 
@@ -214,7 +218,7 @@ describe("réplique du défenseur sous le résultat du simulateur", () => {
     );
     expect(p.lignes).toEqual([
       "Réplique du défenseur, à chaque tour : 100 %",
-      "L'attaque ne tue pas toute la défense au 1er tour (99 000 sur 100 000) : pas de réduction.",
+      "Pas de one-shot : 99 000 unités tuées sur 100 000.",
     ]);
   });
 
@@ -265,7 +269,7 @@ describe("réplique du défenseur sous le résultat du simulateur", () => {
     );
     expect(p.lignes).toEqual([
       "Réplique du défenseur : 30 %",
-      "Lue dans les dégâts rendus au 1er tour (120 000 pour 400 000 points de défense). La règle donnait 50 % : écart noté dans le journal de débug.",
+      "Lue dans les dégâts du jeu (120 000 pour 400 000 de défense) ; la règle donnait 50 % : écart noté dans le journal.",
     ]);
     expect(p.journal.map((e) => [e.n, e.m])).toEqual([
       ["erreur", "réplique du défenseur différente de la règle"],
@@ -441,8 +445,7 @@ describe("réplique du défenseur sous le résultat du simulateur", () => {
   });
 
   test("paliers sans le bouclier ni le lieu (formulaire absent ou contraire au combat) : note", async () => {
-    const NOTE =
-      "Bouclier et lieu de la défense non lus : paliers comptés sans eux, l'attaque doit aussi tuer toute la défense au 1er tour.";
+    const NOTE = "Bouclier et lieu non lus : paliers comptés sans eux (il faut aussi le one-shot).";
     const combat = resultat(ATTAQUANT, "150 001 Jeunes Soldates", SN, [
       [vous("1 500 010", "100 000"), ennemie("200 000", "12 500")],
     ]);
@@ -494,6 +497,26 @@ describe("réplique du défenseur sous le résultat du simulateur", () => {
       "Tuer toute la défense demande 4 600 000 de FdF et donne déjà une réplique plus basse (bonus de vie de la défense).",
     );
     expect(p.lignes[0]).toBe("Réplique du défenseur, à chaque tour : 100 %");
+  });
+
+  test("Bouclier 5 + loge 3 (+125 % de vie) : réplique à 50 % impossible, 30 % au mieux", async () => {
+    // 1 000 000 × 2,25 = 2 250 000 de vie : tuer toute la défense dépasse déjà 2 fois sa vie hors bonus
+    const p = ouvrir(
+      resultat(ATTAQUANT, "180 000 Jeunes Soldates", SN, [
+        [vous("1 800 000", "80 000"), ennemie("400 000", "25 000")],
+        [vous("1 800 000", "20 000"), ennemie("80 000", "5 000")],
+      ]),
+      niveaux({ bouclier: 5, destination: "Loge", loge: 3 }),
+    );
+    expect(await p.complets()).toEqual([
+      "Réplique à 10 % : manque 1,2 M FdF (21 819 Tk)",
+      "Réplique à 30 % : manque 450 k FdF (8 182 Tk)",
+      "Réplique à 50 % : Impossible",
+    ]);
+    expect(p.lignes).toEqual([
+      "Réplique du défenseur, à chaque tour : 100 %",
+      "Pas de one-shot : 80 000 unités tuées sur 100 000.",
+    ]);
   });
 
   test("rien sans résultat (page ouverte sans simulation), ni sans troupes en défense", () => {

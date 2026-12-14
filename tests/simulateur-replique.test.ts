@@ -131,6 +131,29 @@ describe("réplique du défenseur sous le résultat du simulateur", () => {
     ).toEqual(["Réplique du défenseur : 10 %", tuee("3 000 010", "3", ">", "3 000 000")]);
   });
 
+  test("2 et 3 fois la vie tout juste : seuils stricts, 50 % et 30 % (le mainteneur, 14/12/2026)", () => {
+    const deux = ouvrir(
+      resultat(ATTAQUANT, "200 000 Jeunes Soldates", SN, [
+        [vous("2 000 000", "100 000"), ennemie("200 000", "12 500")],
+      ]),
+    );
+    expect(deux.lignes).toEqual([
+      "Réplique du défenseur : 50 %",
+      tuee("2 000 000", "1,5", ">", "1 500 000"),
+    ]);
+    expect(deux.journal).toEqual([]);
+    const trois = ouvrir(
+      resultat(ATTAQUANT, "300 000 Jeunes Soldates", SN, [
+        [vous("3 000 000", "100 000"), ennemie("120 000", "7 500")],
+      ]),
+    );
+    expect(trois.lignes).toEqual([
+      "Réplique du défenseur : 30 %",
+      tuee("3 000 000", "2", ">", "2 000 000"),
+    ]);
+    expect(trois.journal).toEqual([]);
+  });
+
   test("défense pas tuée au premier tour : 100 % à chaque tour, même tuée au second avec 74 fois sa vie", () => {
     const p = ouvrir(
       resultat(ATTAQUANT, "99 000 Jeunes Soldates", SN, [
@@ -182,7 +205,8 @@ describe("réplique du défenseur sous le résultat du simulateur", () => {
   });
 
   test("dégâts rendus contraires à la règle : ils sont affichés, l'écart va au journal sans armée", () => {
-    // 2 fois la vie tout juste (non essayé) : la règle dit 50 %, un jeu à seuil inclusif rendrait 30 %
+    // 2 fois la vie tout juste : 50 % (seuil strict, le mainteneur le 14/12/2026) ;
+    // des dégâts rendus à 30 % contrediraient la règle
     const p = ouvrir(
       resultat(ATTAQUANT, "200 000 Jeunes Soldates", SN, [
         [vous("2 000 000", "100 000"), ennemie("120 000", "7 500")],

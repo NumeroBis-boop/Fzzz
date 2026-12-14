@@ -44,11 +44,13 @@ describe("ModeleChasse : règles", () => {
     );
   });
 
-  test("palier de réplique : seuils inclusifs 3, 2, 1,5", () => {
-    expect(lire(`ModeleChasse.palier(300, 100)`)).toBe(0.1);
-    expect(lire(`ModeleChasse.palier(299, 100)`)).toBe(0.3);
-    expect(lire(`ModeleChasse.palier(200, 100)`)).toBe(0.3);
-    expect(lire(`ModeleChasse.palier(150, 100)`)).toBe(0.5);
+  test("palier de réplique : seuils stricts 3, 2, 1,5 (essais du mainteneur, 14/12/2026)", () => {
+    expect(lire(`ModeleChasse.palier(301, 100)`)).toBe(0.1);
+    expect(lire(`ModeleChasse.palier(300, 100)`)).toBe(0.3);
+    expect(lire(`ModeleChasse.palier(201, 100)`)).toBe(0.3);
+    expect(lire(`ModeleChasse.palier(200, 100)`)).toBe(0.5);
+    expect(lire(`ModeleChasse.palier(151, 100)`)).toBe(0.5);
+    expect(lire(`ModeleChasse.palier(150, 100)`)).toBe(1);
     expect(lire(`ModeleChasse.palier(149, 100)`)).toBe(1);
   });
 

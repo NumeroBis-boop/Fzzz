@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.181.2",
+    notes: [
+      "Boîte Combat : le simulateur applique la réplique exacte du jeu (100, 50, 30 ou 10 % selon la vie hors bonus, seulement quand toute la défense meurt au 1er tour) au lieu de 10 % dès que l'attaque dépassait la vie. L'analyse de sonde demande une FdF strictement au-dessus de 3 fois la vie hors bonus pour la réplique à 10 %.",
+    ],
+  },
+  {
     version: "1.181.1",
     notes: [
       "Simulateur de combat : la réplique du défenseur (100, 50, 30 ou 10 %) passe en bas du rapport, avec la règle du jeu qui la donne (toute la défense tuée au 1er tour, dégâts comparés à 1,5, 2 ou 3 fois sa vie hors bonus).",

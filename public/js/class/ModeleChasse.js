@@ -58,16 +58,10 @@ class ModeleChasse {
     return [0.25, 0.75];
   }
   /**
-   * Palier de réplique subi selon attaque / vie des prédateurs (seuils
-   * inclusifs, dans l'ordre).
+   * Paliers de réplique (PALIERS_REPLIQUE, seuils stricts), puis 100 %.
    */
   static get PALIERS() {
-    return [
-      [3, 0.1],
-      [2, 0.3],
-      [1.5, 0.5],
-      [0, 1],
-    ];
+    return [...PALIERS_REPLIQUE, [0, 1]];
   }
   /**
    * Prédateurs par réplique croissante (ordre de mort) : {nom, replique, vie, puissance}.
@@ -166,11 +160,12 @@ class ModeleChasse {
     return { nombres, replique, vie, puissance };
   }
   /**
-   * Fraction de la réplique subie.
+   * Fraction de la réplique subie. Les prédateurs n'ont pas de bonus de vie :
+   * une attaque au-dessus de 1,5 fois leur vie les tue tous au premier tour.
    */
   static palier(attaque, vie) {
-    for (let [seuil, palier] of ModeleChasse.PALIERS) if (attaque >= seuil * vie) return palier;
-    return 1;
+    let palier = PALIERS_REPLIQUE.find(([multiple]) => attaque > multiple * vie);
+    return palier ? palier[1] : 1;
   }
   /**
    * Prédateurs tués, par réplique croissante, chacun coûtant sa vie à l'attaque.

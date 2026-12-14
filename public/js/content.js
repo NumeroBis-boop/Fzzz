@@ -105,6 +105,17 @@ const COUT_UNITE = [5, 16, 20, 26, 30, 36, 70, 70, 30, 34, 44, 100, 100, 80, 90]
 const VIE_UNITE = [-1, 8, 10, 13, 16, 20, 30, 40, 10, 12, 27, 35, 50, 50, 55];
 const ATT_UNITE = [-1, 3, 5, 7, 10, 15, 1, 1, 30, 35, 24, 55, 80, 50, 55];
 const DEF_UNITE = [-1, 2, 4, 6, 9, 14, 25, 35, 15, 18, 23, 1, 1, 50, 55];
+// Réplique du défenseur, [multiple, taux] (aide du jeu « Les Combats », essais
+// du mainteneur du 14/12/2026) : réduite seulement quand l'attaque tue toute la
+// défense au premier tour, et seulement si ses dégâts (bonus d'armes compris)
+// dépassent strictement ce multiple de la vie hors bonus (sans bouclier, dôme
+// ni loge) ; sinon 100 %. Seule définition : simulateur du jeu, boîte Combat,
+// modèle de chasse.
+const PALIERS_REPLIQUE = [
+  [3, 0.1],
+  [2, 0.3],
+  [1.5, 0.5],
+];
 // Ratios de référence : la liste déroulante du lanceur (ceux des tables de Calystène)
 const RATIO_CHASSE = [1, 2, 3, 4, 5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 10];
 // Ordre d'envoi en chasse (indices d'Armee.unite, soit NOM_UNITE moins un) :

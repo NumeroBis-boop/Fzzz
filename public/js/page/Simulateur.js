@@ -5,17 +5,8 @@
  * la réplique du défenseur et ce qui la décide.
  **********************************************************************/
 
-// Réplique du défenseur (aide du jeu « Les Combats », essais du mainteneur au
-// simulateur du 14/12/2026) : réduite seulement quand l'attaque tue toute la
-// défense au premier tour, selon ses dégâts (bonus d'armes compris) rapportés à
-// la vie de la défense hors bonus (sans bouclier, dôme ni loge). Au-dessus du
-// seuil, strictement : 1,5 fois tout juste a donné 100 % ; 2 et 3 non essayés
-// tout juste, les dégâts rendus tranchent alors (libelle).
-const PALIERS_REPLIQUE = [
-  [3, 0.1],
-  [2, 0.3],
-  [1.5, 0.5],
-];
+// La règle est PALIERS_REPLIQUE (content.js) ; les dégâts rendus au premier tour
+// la contrôlent, un écart est affiché et noté (libelle).
 // écart toléré entre les dégâts rendus et défense × réplique (arrondis du jeu)
 const ECART_REPLIQUE = 0.02;
 

@@ -451,7 +451,9 @@ class Combat {
       vieHB = this._armeeEnnemieAv.getBaseVie(),
       vieHBx3 = vieHB * 3,
       vieAB = vieHB * multiplicateur,
-      fdfNecessaire = Math.max(vieHBx3, vieAB);
+      // 10 % : tuer toute la défense (vie avec bonus) avec des dégâts
+      // strictement au-dessus de 3 fois sa vie hors bonus (PALIERS_REPLIQUE)
+      fdfNecessaire = Math.max(vieHBx3 + 1, vieAB);
     let tmp2 = this._rc.split("ennemie inflige")[1].split("dégâts")[0],
       defBase = parseInt(tmp2.split("(")[0].replace(/ /g, "")),
       defBonus = parseInt(tmp2.split("+")[1].split(")")[0].replace(/ /g, "")),
@@ -661,13 +663,8 @@ class Combat {
             : this._defenseur.niveauConstruction[10],
       );
     });
-    // on repique à 10% si l'attaque est strictement supérieur à la vie en def
-    // (vie totale : vieDefenseur est par unité, un tableau comparé à un
-    // nombre vaut NaN et la réplique restait toujours à 100 %)
-    let replique = this.calculerReplique(
-      this._armeeAv.getTotalAtt(this._attaquant.niveauRecherche[2]),
-      vieDefenseur.reduce((acc, val) => acc + val, 0),
-    );
+    let replique = 1,
+      premierTour = true;
     // tant qu'il rete de la vie sur la defense ou l'attaque on enchaine les tours
     // (au plus 1 000 : des dégâts nuls ou non numériques, niveau inconnu par
     // exemple, faisaient tourner la boucle sans fin et figeaient l'onglet)
@@ -684,7 +681,15 @@ class Combat {
         ? this._armeeAp.getBaseAtt()
         : Math.ceil(this._armeeAp.getBaseAtt());
       bonusDegatAtt = (baseDegatAtt * this._attaquant.niveauRecherche[2]) / 10;
-      // le defenseur replique à 10% si l'attauant inglige suffisament de degat
+      // la réplique n'est réduite qu'au premier tour (règle du jeu)
+      replique = premierTour
+        ? this.calculerReplique(
+            baseDegatAtt + bonusDegatAtt,
+            vieDefenseur.reduce((acc, val) => acc + val, 0),
+            this._armeeEnnemieAv.getBaseVie(),
+          )
+        : 1;
+      premierTour = false;
       baseDegatDef = this._defenseur.niveauRecherche[2]
         ? this._armeeEnnemieAp.getBaseDef() * replique
         : Math.ceil(this._armeeEnnemieAp.getBaseDef() * replique);
@@ -723,11 +728,19 @@ class Combat {
     return this;
   }
   /**
+   * Réplique du défenseur au premier tour : 100 % sauf si l'attaque tue toute
+   * la défense (dégâts au moins égaux à sa vie avec bonus, comme retirerVie),
+   * puis selon PALIERS_REPLIQUE contre sa vie hors bonus.
    *
+   * @param {Number} degats dégâts de l'attaque au premier tour, bonus d'armes compris
+   * @param {Number} vieTotale vie de la défense avec bouclier, dôme ou loge
+   * @param {Number} vieHorsBonus vie de la défense sans aucun bonus
+   * @return {Number} 1, 0,5, 0,3 ou 0,1
    */
-  calculerReplique(pointAtt, pointVie) {
-    if (pointAtt > pointVie) return 0.1;
-    return 1;
+  calculerReplique(degats, vieTotale, vieHorsBonus) {
+    if (!(degats >= vieTotale)) return 1;
+    let palier = PALIERS_REPLIQUE.find(([multiple]) => degats > multiple * vieHorsBonus);
+    return palier ? palier[1] : 1;
   }
   /**
    *

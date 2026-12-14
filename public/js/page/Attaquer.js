@@ -164,12 +164,7 @@ class PageAttaquer {
         .text(
           isNaN(distance)
             ? ""
-            : "≤ " +
-                Utils.intToTime(
-                  Math.round(
-                    Math.pow(0.9, va) * TRAJET_MAX * (1 - Math.exp(-distance / TRAJET_DISTANCE)),
-                  ),
-                ),
+            : "≤ " + Utils.intToTime(Joueur.tempsTrajet({ x: 0, y: 0 }, { x: distance, y: 0 }, va)),
         )
         .attr(
           "title",

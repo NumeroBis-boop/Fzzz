@@ -474,11 +474,11 @@ class AttaqueLancee {
     AttaqueLancee.sauvegarder(liste);
   }
   /**
-   * Heure d'arrivée arrondie à la minute, avec la date si ce n'est pas
-   * aujourd'hui (rendu calqué sur le natif C+).
+   * Minute du RC d'une ligne du jeu, avec la date si ce n'est pas aujourd'hui,
+   * tirée de son arrivée à la seconde (production de la page + compte à rebours).
    */
-  static formatArrivee(secondes) {
-    return AttaqueLancee.formatMinute(Utils.roundMinute(secondes));
+  static formatArrivee(ligne) {
+    return AttaqueLancee.formatMinute(Utils.minuteRC(ligne.arrivee));
   }
   /**
    * @static
@@ -536,9 +536,7 @@ class AttaqueLancee {
       $(ligne.elt)
         .nextAll("script")
         .first()
-        .after(
-          `<br/><small><em>Arrivée ${AttaqueLancee.formatArrivee(ligne.secondes)}</em></small>`,
-        );
+        .after(`<br/><small><em>Arrivée ${AttaqueLancee.formatArrivee(ligne)}</em></small>`);
     });
     return listeAttaque;
   }
@@ -1709,7 +1707,7 @@ class AttaqueLancee {
               `- Vous allez attaquer ${cible}${lieu ? ` (${lieu})` : ""} dans ${Utils.intToTime(secondes)}`,
             ];
           if (troupes) lignes.push(`Troupes en attaques : ${troupes}`);
-          lignes.push(`Arrivée ${AttaqueLancee.formatArrivee(secondes)}`);
+          lignes.push(`Arrivée ${AttaqueLancee.formatArrivee(a.ligne)}`);
           return lignes.join("\n");
         })
         .join("\n\n"),

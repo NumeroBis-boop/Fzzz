@@ -84,6 +84,20 @@ describe("page Convois : état de suivi dans sa colonne", () => {
     ).toEqual(["✅", "📤"]);
   });
 
+  test("arrivée d'un convoi : compte à rebours écrit une fois par le jeu, compté depuis l'ouverture de la page", async () => {
+    ouvrir();
+    await attendre();
+    const ecarts = page.lire(`(() => {
+      let ouverture = CommerceFzzz.ouverture, serveur = Horloge.serveur, t0 = 1800000000000;
+      CommerceFzzz.ouverture = () => t0;
+      // « Vérifier » cliqué dix minutes après l'ouverture : le texte « dans 8H 55m 20s » n'a pas bougé
+      Horloge.serveur = () => moment(t0 + 600000);
+      try { return OuafSuivi.convoisJeu().map((c) => c.arrivee - t0); }
+      finally { CommerceFzzz.ouverture = ouverture; Horloge.serveur = serveur; }
+    })()`);
+    expect(ecarts).toEqual([32120000, 32120000]);
+  });
+
   test("les convois se relisent pareil une fois rangés ; un second passage ne change rien", async () => {
     ouvrir();
     await attendre();

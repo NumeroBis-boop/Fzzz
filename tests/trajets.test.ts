@@ -107,7 +107,6 @@ describe("une seule formule de temps de trajet", () => {
     "class/Joueur.js": 6, // la définition (constantes et Joueur.tempsTrajet)
     "page/Alliance.js": 5, // formule Excel de l'export des trajets et son explication écrite
     "boite/Combat.js": 6, // trajet maximal (distance infinie) ; estimateur de VA, la formule inversée
-    "page/Attaquer.js": 3, // page Ennemis : temps maximal « ≤ » sur la distance arrondie du jeu, sans coordonnées
   };
   test("pas de formule de trajet écrite ailleurs", () => {
     const vus: Record<string, number> = {};
@@ -173,5 +172,28 @@ describe("boîte Combat : trajet maximal et estimateur de VA", () => {
       });
     })()`);
     expect(va).toBe(14);
+  });
+  test("onglet Multi-flood : sans coordonnées, pas de temps de trajet, la cible en dernier", () => {
+    const r = lireC<any>(`(() => {
+      window.monProfil = new Joueur({ pseudo: "Moi", x: 10, y: 10, niveauRecherche: [0, 0, 0, 0, 0, 0, 14, 0, 0, 0] });
+      let b = Object.create(BoiteCombat.prototype);
+      b._mfCibles = [];
+      b._mfRenderForm = () => {};
+      b.simulerMultiFlood = () => {};
+      // _mfFetchProfil donne 0 / 0 quand la page du membre n'a pas de coordonnées
+      b.ajouterCibleMultiFlood({ pseudo: "Inconnue", terrain: 1000, x: 0, y: 0 });
+      b.ajouterCibleMultiFlood({ pseudo: "Proche", terrain: 1000, x: 10, y: 20 });
+      document.body.innerHTML = "<div id='o_mfResultats'></div>";
+      b.afficherResultatsMultiFlood(b._mfParDistance().map((cible) => ({ cible, tropBasse: true, tdcAttDebut: 1000, tdcAttFin: 1000 })));
+      return {
+        ordre: b._mfParDistance().map((c) => [c.pseudo, c.tempsParcours]),
+        titres: $(".o_mfResultatCible thead th:first-child").map((i, e) => $(e).text().trim()).get(),
+      };
+    })()`);
+    expect(r.ordre).toEqual([
+      ["Proche", 4106],
+      ["Inconnue", null],
+    ]);
+    expect(r.titres).toEqual(["Proche (1h 8m 26s)", "Inconnue (?)"]);
   });
 });

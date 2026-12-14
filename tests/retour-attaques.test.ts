@@ -13,6 +13,7 @@ import { creerPage } from "./harnais";
  */
 const page = creerPage(
   [
+    "js/lib/moment-duration-format.js",
     "js/class/Utils.js",
     "js/page/PartageChasses.js",
     "js/class/AttaqueLancee.js",
@@ -123,5 +124,29 @@ describe("retour des attaques sur la page d'attaque", () => {
       `<h3>Attaque(s) en cours</h3>${ligne(7, 1800, true)}<br />${ligne(8, 1830, true)}<br />`,
     );
     expect(cp.retours).toEqual([]);
+  });
+});
+
+describe("minute du RC des textes de la liste : arrivée à la seconde, arrondie à la minute au-dessus", () => {
+  test("« Copier » d'une attaque : arrivée à hh:mm:01, copiée une fraction de seconde après la production de la page", () => {
+    // page produite à 23:00:00 ; arrivée 23:05:01, RC 23h06
+    const texte = page.lire<string>(`(() => {
+      document.body.innerHTML = "<div id='liste'><h3>Attaque(s) en cours</h3>" + ${JSON.stringify(ligne(7, 301, false))} + "</div>";
+      let l = AttaqueLancee.extraireLignes($("#liste"))[0];
+      heure += 700;
+      try { return AttaqueLancee.formatForum("Cible7", [{ ligne: l }]); } finally { heure -= 700; }
+    })()`);
+    expect(texte).toContain("Arrivée à 23h06");
+  });
+  test("renfort sans Compte+ : compté depuis la production de la page, pas depuis l'exécution du script", () => {
+    // page produite à 23:00:00, script exécuté à 23:00:02 ; arrivée 23:04:59, RC 23h05
+    const texte = page.lire<string>(`(() => {
+      document.body.innerHTML = '<h3>Attaque(s) en cours</h3>- Des renforts arrivent dans <span class="gras" id="attaque_9">x</span><script>reste(299, "attaque_9");</script><br />';
+      let serveurA = Horloge.serveurA;
+      heure += 2000;
+      Horloge.serveurA = () => moment(heure - 2000);
+      try { AttaqueLancee.enrichirLignes(); return $("small em").text(); } finally { heure -= 2000; Horloge.serveurA = serveurA; }
+    })()`);
+    expect(texte).toBe("Arrivée à 23h05");
   });
 });

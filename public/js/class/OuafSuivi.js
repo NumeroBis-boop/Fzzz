@@ -467,7 +467,8 @@ class OuafSuivi {
         let nombre = (t) => parseInt(String(t).replace(/\D/g, "")) || 0,
           vers = $(elt).find("a[href*='Pseudo=']").first().text().trim() || m[3].trim(),
           montant = nombre(m[1]) + nombre(m[2]),
-          arrivee = Horloge.serveur().valueOf() + Utils.timeToInt(m[4]) * 1000,
+          // compte à rebours écrit une fois par le jeu, à la production de la page
+          arrivee = CommerceFzzz.ouverture() + Utils.timeToInt(m[4]) * 1000,
           annuler = OuafSuivi._lienAnnuler(elt);
         return {
           elt,

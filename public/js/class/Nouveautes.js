@@ -11,7 +11,7 @@ const NOUVEAUTES = [
   {
     version: "1.184.2",
     notes: [
-      "Page Ennemis : la colonne « Temps » est calculée sur les coordonnées des joueurs, et non plus sur la distance arrondie au-dessus par le jeu, qui l'allongeait de quelques minutes.",
+      "Page Ennemis : la colonne « Temps » est calculée sur les coordonnées des joueurs, et non plus sur la distance arrondie au-dessus par le jeu, qui l'allongeait de quelques minutes. Dans de rares cas, l'heure copiée d'une attaque, celle des renforts et l'arrivée attendue des convois en route étaient décalées : c'est corrigé, et l'onglet Multi-flood de la boîte Combat n'invente plus de temps de trajet sans coordonnées.",
     ],
   },
   {

@@ -808,7 +808,7 @@ class BoiteCombat extends Boite {
    * @method _mfRenderForm
    */
   _mfRenderForm() {
-    let cibles = [...this._mfCibles].sort((a, b) => a.tempsParcours - b.tempsParcours),
+    let cibles = this._mfParDistance(),
       arrondirOptions = [0, 5, 10, 100, 1000],
       // Toujours 3 slots cibles : rempli / autocomplete (1er vide) / placeholder.
       slot = (i, render) =>
@@ -1053,10 +1053,23 @@ class BoiteCombat extends Boite {
       });
       return;
     }
-    cible.tempsParcours = monProfil.getTempsParcours2(cible);
+    // 0 / 0 : coordonnées inconnues (_mfFetchProfil), pas de temps inventé
+    cible.tempsParcours = cible.x > 0 || cible.y > 0 ? monProfil.getTempsParcours2(cible) : null;
     this._mfCibles.push(cible);
     this._mfRenderForm();
     this.simulerMultiFlood();
+  }
+  /**
+   * Cibles de la plus proche à la plus lointaine, celles sans temps de trajet
+   * (coordonnées inconnues) en dernier.
+   *
+   * @private
+   * @method _mfParDistance
+   * @return {Array}
+   */
+  _mfParDistance() {
+    let temps = (c) => (c.tempsParcours == null ? Infinity : c.tempsParcours);
+    return [...this._mfCibles].sort((a, b) => temps(a) - temps(b));
   }
   /**
    * Orchestre la simulation multi-cibles : chaîne `Armee.optimiserFlood`
@@ -1072,7 +1085,7 @@ class BoiteCombat extends Boite {
     if (this._mfUnitesGardees) this._mfUnitesGardees.activer(true);
     const MAX_ATTAQUES_PAR_CIBLE = 10;
     const UNITE_INFINIE = 1e9; // simu purement terrain — la contrainte d'armée est appliquée globalement (recap) pas par cible
-    let cibles = [...this._mfCibles].sort((a, b) => a.tempsParcours - b.tempsParcours),
+    let cibles = this._mfParDistance(),
       mfTerrain = Utils.terrain,
       // map des états cochés précédents (par pseudo+i) pour préserver les choix utilisateur
       previous = {};
@@ -1176,7 +1189,7 @@ class BoiteCombat extends Boite {
     resultats.forEach((r) => {
       html += `<table class="o_mfResultatCible o_maxWidth o_marginT15 centre" cellspacing="0">
                 <thead>
-                    <tr><th>${r.cible.pseudo} <span class="reduce">(${Utils.intToTime(r.cible.tempsParcours)})</span></th><th class="right">Mon Terrain</th><th class="right">Terrain de ${r.cible.pseudo}</th><th class="right">Prise</th></tr>
+                    <tr><th>${r.cible.pseudo} <span class="reduce">(${r.cible.tempsParcours == null ? "?" : Utils.intToTime(r.cible.tempsParcours)})</span></th><th class="right">Mon Terrain</th><th class="right">Terrain de ${r.cible.pseudo}</th><th class="right">Prise</th></tr>
                 </thead>
                 <tbody>`;
       if (r.tropHaute) {

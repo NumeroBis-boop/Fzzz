@@ -34,7 +34,7 @@
  * la taille (« GIF » du chat plus grand qu'« Envoyer », téléphone, 06/12/2026).
  * Les messages du chat (et leur « citer ») et ses boutons de mise en forme sans
  * Compte+ sont parmi ceux du jeu : grossis comme lui, comme la réplique du
- * défenseur posée dans le résultat du simulateur de combat. */
+ * défenseur posée sous le résultat du simulateur de combat. */
 :is([class^="o_"], [class*=" o_"], [id^="o_"]):not(html):not(input):not(button):not(select):not(
     textarea
   ):not(.o_parsed):not([id^="o_cite"]):not(.o_group_bouton_chat):not([id^="o_msg"]):not(
@@ -4448,7 +4448,9 @@ html:not(.o_desactivee):not(.o_originePage)
   gap: 6px;
 }
 
-/* Simulateur de combat : réplique du défenseur, dans le texte du résultat du jeu */
+/* Simulateur de combat : réplique du défenseur, sous le résultat du jeu et séparée de lui */
 .o_simuReplique {
-  margin: 0.3em 0;
+  margin: 0.8em 0 0.4em;
+  padding-top: 0.5em;
+  border-top: 1px solid var(--fzzz-secondaire);
 }

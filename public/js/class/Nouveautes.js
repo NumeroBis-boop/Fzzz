@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.181.1",
+    notes: [
+      "Simulateur de combat : la réplique du défenseur (100, 50, 30 ou 10 %) passe en bas du rapport, avec la règle du jeu qui la donne (toute la défense tuée au 1er tour, dégâts comparés à 1,5, 2 ou 3 fois sa vie hors bonus).",
+    ],
+  },
+  {
     version: "1.181.0",
     notes: [
       "Simulateur de combat : sous le résultat, la réplique du défenseur (100 %, 30 % ou 10 %), lue dans les dégâts qu'il rend au premier tour.",

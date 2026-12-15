@@ -3338,6 +3338,12 @@ html:not(.o_desactivee):not(.o_originePage)
   margin: 0 0 6px;
   text-align: left;
 }
+/* temps de lecture du site de suivi, sous le titre du Récapitulatif */
+.o_convoisChargement {
+  margin: 0 0 6px;
+  text-align: left;
+  color: var(--fzzz-secondaire);
+}
 .o_convoisDemande {
   margin: 0 0 6px;
   text-align: left;

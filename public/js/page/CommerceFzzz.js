@@ -1670,6 +1670,7 @@ class CommerceFzzz {
       // encadré à part, comme « Organiser un convoi » : bien distinct des convois en cours
       $bloc = $(`<div id='o_convoisMembres' class='boite_amelioration simulateur centre'>
           <div class='o_convoisMembresTitre'><span class='titre'>Récapitulatif</span></div>
+          <p class='small o_convoisChargement' title='Temps de lecture du site de suivi'>Chargement du site de suivi…</p>
           <p class='o_convoisMoi'><label title='Case « Je ne souhaite pas recevoir de convois » de ton profil sur le site de suivi : les autres membres la voient'><input type='checkbox' id='o_convoisSansReceptionMoi' disabled> Je ne souhaite pas recevoir de convois</label> <span class='small o_convoisMoiEtat'>…</span></p>
           <p class='o_convoisDemande'><span title='Comme « Demander une avance » de la page Avances du site de suivi : une indication pour les livreurs, sans effet sur les soldes ni sur les convois calculés'>Demande d&#39;avance :</span> <input type='text' inputmode='numeric' class='o_convoisDemandeMontant' placeholder='montant' size='11' disabled> <input type='button' class='o_convoisDemander' value='Demander' disabled> <input type='button' class='o_convoisRetirerDemande' value='Retirer ma demande' disabled> <span class='small o_convoisDemandeEtat'>…</span></p>
           <div class='o_convoisMembresDefile'><table class='o_convoisMembres o_maxWidth centre' cellspacing='0'>
@@ -2035,72 +2036,112 @@ class CommerceFzzz {
             .text(Horloge.clic().add(t, "s").format("DD/MM HH:mm"));
       });
     }, 30000);
-    // reste à livrer et demandes d'avance : une lecture du site à l'ouverture de
-    // la page, puis après chaque convoi que le joueur y enregistre
-    // (EVENEMENT_CONVOI_ENREGISTRE) ; sans les demandes, le reste s'affiche quand même
+    // le site est lu à l'ouverture de la page, puis après chaque convoi que le
+    // joueur y enregistre (EVENEMENT_CONVOI_ENREGISTRE) ; ses lectures partent
+    // ensemble et le bloc ne s'affiche qu'une fois toutes revenues, avec le temps
+    // de chargement (mainteneur, 15/12/2026 : « tout afficher quand tout est prêt »)
     let lue = false,
+      derniere = 0,
+      minuteur = null,
+      $chargement = $bloc.find(".o_convoisChargement"),
+      secondes = (/** @type {Number} */ ms) => Utils.decimal(ms / 1000, 1),
       lireSite = () =>
         OuafSuivi.lireCode().then((code) => {
           if (!code) {
             ouaf.etat = "code";
+            clearInterval(minuteur);
+            $chargement.hide();
             etatMoi("—", "", erreurSite({ name: "code" }));
             etatDemande("—", "", erreurSite({ name: "code" }));
             return afficher();
           }
-          if (!lue) {
-            lue = true;
-            ProfilConvois.sansReception().then(
-              (v) => {
-                $moi.prop({ checked: v, disabled: false });
+          let premiere = !lue,
+            numero = ++derniere,
+            debut = performance.now(),
+            durees = [],
+            // résultat et durée de chaque lecture, réussie ou non
+            mesurer = (/** @type {String} */ nom, /** @type {Promise<any>} */ p) =>
+              p.then(
+                (v) => (durees.push([nom, performance.now() - debut]), { ok: true, v }),
+                (e) => (durees.push([nom, performance.now() - debut]), { ok: false, e }),
+              ),
+            lectures = {
+              connexion: mesurer("Connexion", OuafSuivi.connecter()),
+              mes: mesurer("Mes convois", OuafSuivi.mesConvois()),
+              avances: mesurer("Avances", OuafSuivi.lireAvances()),
+              // un choix ne change pas avec un convoi : lus une fois, à l'ouverture
+              moi: premiere ? mesurer("Mon profil", ProfilConvois.sansReception()) : null,
+              soldes: premiere && refusSignale ? mesurer("Soldes", OuafSuivi.lireSoldes()) : null,
+            },
+            cles = Object.keys(lectures).filter((k) => lectures[k]),
+            attente = () =>
+              `${premiere ? "Chargement" : "Actualisation"} du site de suivi… ${Math.floor((performance.now() - debut) / 1000)} s`;
+          lue = true;
+          clearInterval(minuteur);
+          $chargement.attr("title", "").text(attente()).show();
+          // compteur affiché seulement : aucune requête
+          minuteur = setInterval(() => $chargement.text(attente()), 1000);
+          return Promise.all(cles.map((k) => lectures[k])).then((resultats) => {
+            let r = Object.fromEntries(cles.map((k, i) => [k, resultats[i]])),
+              aJour = numero == derniere;
+            if (r.soldes) {
+              // soldes pas encore calculés sur le site : « Mes convois » seul
+              if (r.soldes.ok) ouaf.soldes = r.soldes.v.size ? r.soldes.v : null;
+              else
+                Journal.info(
+                  "Convois",
+                  "page Soldes du site non lue : choix « ne veut pas de convois » d'après « Mes convois »",
+                  r.soldes.e && r.soldes.e.message,
+                );
+            }
+            if (r.moi) {
+              if (r.moi.ok) {
+                $moi.prop({ checked: r.moi.v, disabled: false });
                 etatMoi("");
-              },
-              (e) => etatMoi("?", "", erreurSite(e)),
-            );
-            // un choix ne change pas avec un convoi : lu une fois, seulement pour une marque cochée
-            if (refusSignale)
-              OuafSuivi.lireSoldes().then(
-                (s) => {
-                  // soldes pas encore calculés sur le site : « Mes convois » seul
-                  ouaf.soldes = s.size ? s : null;
-                  afficher();
-                },
-                (e) =>
-                  Journal.info(
-                    "Convois",
-                    "page Soldes du site non lue : choix « ne veut pas de convois » d'après « Mes convois »",
-                    e && e.message,
-                  ),
-              );
-          }
-          OuafSuivi.lireAvances().then(
-            (r) => {
-              ouaf.avances = r.demandes;
-              afficher();
-              majDemande(r.maDemande);
-            },
-            (e) => {
-              Journal.info("Convois", "demandes d'avance du site non lues", e && e.message);
-              etatDemande("?", "", erreurSite(e));
-            },
-          );
-          return OuafSuivi.mesConvois().then(
-            (r) => {
-              Object.assign(ouaf, {
-                etat: "ok",
-                restes: r.restes,
-                receptions: r.receptions,
-                total: r.total,
-                membres: r.membres,
-                sansReception: r.sansReception,
-              });
-              afficher();
-            },
-            (e) => {
-              Object.assign(ouaf, { etat: "erreur", erreur: erreurSite(e) });
-              afficher();
-              CommerceFzzz.signalerSuiviOuaf(ouaf.erreur);
-            },
-          );
+              } else etatMoi("?", "", erreurSite(r.moi.e));
+            }
+            // une lecture plus récente est partie (convoi enregistré entre-temps) : elle l'emporte
+            if (aJour) {
+              if (r.avances.ok) {
+                ouaf.avances = r.avances.v.demandes;
+                majDemande(r.avances.v.maDemande);
+              } else {
+                Journal.info(
+                  "Convois",
+                  "demandes d'avance du site non lues",
+                  r.avances.e && r.avances.e.message,
+                );
+                etatDemande("?", "", erreurSite(r.avances.e));
+              }
+              if (r.mes.ok)
+                Object.assign(ouaf, {
+                  etat: "ok",
+                  restes: r.mes.v.restes,
+                  receptions: r.mes.v.receptions,
+                  total: r.mes.v.total,
+                  membres: r.mes.v.membres,
+                  sansReception: r.mes.v.sansReception,
+                });
+              else Object.assign(ouaf, { etat: "erreur", erreur: erreurSite(r.mes.e) });
+              clearInterval(minuteur);
+              let duree = Math.max(0, ...durees.map((d) => d[1]));
+              $chargement
+                .text(
+                  r.mes.ok
+                    ? `Site de suivi lu en ${secondes(duree)} s`
+                    : `Site de suivi : échec après ${secondes(duree)} s`,
+                )
+                .attr(
+                  "title",
+                  `${durees
+                    .sort((a, b) => a[1] - b[1])
+                    .map(([nom, ms]) => `${nom} : ${secondes(ms)} s`)
+                    .join(" · ")} (depuis le début du chargement ; tout s'affiche à la dernière)`,
+                );
+            }
+            afficher();
+            if (aJour && !r.mes.ok) CommerceFzzz.signalerSuiviOuaf(ouaf.erreur);
+          });
         });
     lireSite();
     $(document).on(EVENEMENT_CONVOI_ENREGISTRE, () => lireSite());

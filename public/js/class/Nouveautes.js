@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.184.4",
+    notes: [
+      "Le Récapitulatif de la page Convois s'affiche en une fois, quand toutes les informations du site de suivi sont arrivées, au lieu de se remplir par morceaux. Une ligne sous son titre donne le temps de chargement.",
+    ],
+  },
+  {
     version: "1.184.3",
     notes: [
       "Sans vitesse d'attaque connue (page Laboratoire jamais lue), les temps de trajet, retours et heures de synchro sont marqués inconnus au lieu d'être trop longs. L'estimateur de vitesse d'attaque de la boîte Combat ne compte plus de trajet retour, et la vérification des convois n'utilise plus ta vitesse d'attaque pour ceux que tu reçois (c'est celle de l'expéditeur qui compte).",

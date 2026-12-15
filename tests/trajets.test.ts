@@ -198,6 +198,37 @@ describe("boîte Combat : trajet maximal et estimateur de VA", () => {
       expect(r.erreur).toContain("coordonnées");
     }
   });
+  // « Dernier mouvement » = heure du RC de sa dernière attaque (mainteneur, 15/12/2026) ;
+  // ses troupes sont rentrées à ce RC, il relance aussitôt vers une cible possible,
+  // et rentre à l'arrivée de cette attaque (pas de trajet de retour)
+  test("calculatrice : « Retour le » = RC + t(sa VA, cible), « Lancer à » = retour + délai − t(ma VA, lui)", async () => {
+    const r = await lireC<Promise<any>>(`(() => {
+      window.Horloge = { clic: () => moment("14-12-2026 07:00", "DD-MM-YYYY HH:mm") };
+      window.monProfil = new Joueur({ pseudo: "Moi", x: 10, y: 10, niveauRecherche: [0, 0, 0, 0, 0, 0, 5, 0, 0, 0] });
+      monProfil.parametre = { couleur2: { valeur: "#eee" } };
+      let pos = { Ennemi: { x: 20, y: 20 }, Cible: { x: 40, y: 50 } };
+      window.ExportJoueurs = { completer: (js) => { js.forEach((j) => Object.assign(j, pos[j.pseudo])); return Promise.resolve([]); } };
+      let lignes = null;
+      $.fn.DataTable = function () {
+        return { clear() { return this; }, rows: { add(r) { lignes = r; return { draw() {} }; } } };
+      };
+      let ref = new Joueur({ pseudo: "Ennemi" });
+      // le spinner de la calculatrice donne du texte
+      ref.niveauRecherche[6] = "9";
+      Object.create(BoiteCombat.prototype).calculerTemps(ref, [new Joueur({ pseudo: "Cible" })], "14-12-2026 08:00", 120);
+      let rc = moment("14-12-2026 08:00", "DD-MM-YYYY HH:mm"),
+        retour = rc.clone().add(Joueur.tempsTrajet(pos.Ennemi, pos.Cible, 9), "s"),
+        lancer = retour.clone().add(120, "s").subtract(Joueur.tempsTrajet(monProfil, pos.Ennemi, 5), "s"),
+        f = "D MMM à HH[h]mm[m]ss[s]";
+      return new Promise((ok) => setTimeout(() => ok({
+        cellules: lignes.map((tr) => $(tr).find("td").map((i, td) => $(td).text()).get()),
+        classe: $(lignes[0]).attr("class"),
+        attendu: ["Cible", "-1", Utils.intToTime(Joueur.tempsTrajet(pos.Ennemi, pos.Cible, 9)), retour.format(f), lancer.format(f)],
+      }), 0));
+    })()`);
+    expect(r.cellules).toEqual([r.attendu]);
+    expect(r.classe).toBe("o_capFaisable");
+  });
   test("onglet Multi-flood : sans coordonnées, pas de temps de trajet, la cible en dernier", () => {
     const r = lireC<any>(`(() => {
       window.monProfil = new Joueur({ pseudo: "Moi", x: 10, y: 10, niveauRecherche: [0, 0, 0, 0, 0, 0, 14, 0, 0, 0] });

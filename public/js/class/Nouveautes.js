@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.185.0",
+    notes: [
+      "Le Récapitulatif de la page Convois montre en bleu la place libre en stock que chaque membre indique sur le site de suivi. Tu peux indiquer ou retirer la tienne sous la demande d'avance, sans passer par le site.",
+    ],
+  },
+  {
     version: "1.184.4",
     notes: [
       "Le Récapitulatif de la page Convois s'affiche en une fois, quand toutes les informations du site de suivi sont arrivées, au lieu de se remplir par morceaux. Une ligne sous son titre donne le temps de chargement.",

@@ -129,7 +129,9 @@ beforeEach(() => {
         SITE.corps.push(m.corps);
         SITE.profil = { ...SITE.profil, etable_puceron: Number(m.corps.etable_puceron),
           champi: Math.min(Number(m.corps.champi), SITE.profil.champi_max), ouvriere: Number(m.corps.ouvriere),
-          sans_reception: m.corps.sans_reception };
+          sans_reception: m.corps.sans_reception,
+          // comme sa page, qui envoie toujours la place en stock : absente, elle est effacée
+          ...("place_stock" in SITE.profil ? { place_stock: Number(m.corps.place_stock) || 0 } : {}) };
         return ok({ ...SITE.profil });
       }
       return Promise.resolve({ ok: false, statut: 404, donnees: { detail: "Not Found" } });
@@ -197,6 +199,18 @@ describe("une fois par jour, avec le relevé des stats membres", () => {
     expect(await resume()).toBe(
       "Profil du site vérifié, déjà à jour, le 20/11 à 09h33 : étable 2, champi 17, ouvrières 70 481.",
     );
+  });
+
+  test("place libre en stock du profil (16/12/2026) : renvoyée telle que le site la donne, jamais effacée", async () => {
+    lire(`SITE.profil.place_stock = 300000000`);
+    await ouvrirPage();
+    expect(corps()).toEqual([{ ...PROFIL, place_stock: "300000000" }]);
+    expect(lire(`SITE.profil.place_stock`)).toBe(300000000);
+    // sans place : 0, comme le champ vide de la page du site
+    lire(`SITE.profil.place_stock = 0; SITE.profil.ouvriere = 1; SITE.corps.length = 0`);
+    avancer(24 * 60);
+    await ouvrirPage();
+    expect(corps()).toEqual([{ ...PROFIL, place_stock: 0 }]);
   });
 
   test("case « Je ne souhaite pas recevoir de convois » décochée sur le site : renvoyée décochée", async () => {

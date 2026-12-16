@@ -1520,6 +1520,7 @@ class CommerceFzzz {
         // choix de chaque membre d'après la page Soldes du site (null : pas lue)
         soldes: null,
         avances: null,
+        places: null,
       },
       barree = Utils.affichage("convoisSansReceptionBarree"),
       rouge = Utils.affichage("convoisSansReceptionRouge"),
@@ -1563,6 +1564,13 @@ class CommerceFzzz {
         `<span class='o_convoisAvanceStatut' title='A demandé une avance de ${numeral(a).format()} sur le site de suivi (page Avances)'>(+avance)</span>`,
       // 0 sans demande (site pas encore lu : provisoire() l'emporte dans chaque cellule)
       avance = (p) => (ouaf.avances ? ouaf.avances.get(p.toLowerCase()) || 0 : 0),
+      // l : place libre en stock indiquée par p dans son profil du site (format choisi par le
+      // mainteneur le 13/12/2026 : en bleu, une ligne comme l'avance)
+      montantPlace = (p, l) =>
+        `<span class='o_convoisPlaceLibre' title='Place libre en stock indiquée par ${Utils.echapper(p)} sur le site de suivi (page Mon profil) : ${numeral(l).format()}'>(+${numeral(l).format()})</span>`,
+      motPlace = (l) =>
+        `<span class='o_convoisPlaceLibreStatut' title='Place libre en stock : ${numeral(l).format()} (indication du site de suivi, sans effet sur les convois calculés)'>(Place libre)</span>`,
+      place = (p) => (ouaf.places ? ouaf.places.get(p.toLowerCase()) || 0 : 0),
       // convoi à faire (null : aucun convoi prévu vers lui)
       aFaire = (p) => (provisoire() ? null : ouaf.restes.get(p.toLowerCase())),
       // ce que p doit encore me livrer (null : aucun convoi prévu de lui vers moi)
@@ -1614,11 +1622,14 @@ class CommerceFzzz {
           ? statuts
           : [{ type: "convoi", montant: convoi, statut: plein || choixSite(r) }, ...statuts];
       },
-      lignesJoueur = (p, a) =>
+      lignesJoueur = (p, a, l) =>
         composer(
           montantConvoi(p),
           refuse(p),
-          a ? [{ type: "avance", montant: montantAvance(p, a), statut: motAvance(a) }] : [],
+          [
+            a && { type: "avance", montant: montantAvance(p, a), statut: motAvance(a) },
+            l && { type: "libre", montant: montantPlace(p, l), statut: motPlace(l) },
+          ].filter(Boolean),
         ),
       // une seule ligne : son contenu tel quel ; plusieurs : une par statut, alignées d'une
       // colonne à l'autre
@@ -1653,7 +1664,7 @@ class CommerceFzzz {
         if (!p)
           return `<tr class='o_convoisMembreVide'><td>${choix()}</td><td>—</td>${colonneStatut ? "<td>—</td>" : ""}<td>—</td><td>—</td><td></td></tr>`;
         let t = trajet(p),
-          lignes = provisoire() ? null : lignesJoueur(p, avance(p)),
+          lignes = provisoire() ? null : lignesJoueur(p, avance(p), place(p)),
           refuseTout = refuse(p) === true,
           classes = [
             refuseTout && barree && "o_convoisBarree",
@@ -1673,8 +1684,9 @@ class CommerceFzzz {
           <p class='small o_convoisChargement' title='Temps de lecture du site de suivi'>Chargement du site de suivi…</p>
           <p class='o_convoisMoi'><label title='Case « Je ne souhaite pas recevoir de convois » de ton profil sur le site de suivi : les autres membres la voient'><input type='checkbox' id='o_convoisSansReceptionMoi' disabled> Je ne souhaite pas recevoir de convois</label> <span class='small o_convoisMoiEtat'>…</span></p>
           <p class='o_convoisDemande'><span title='Comme « Demander une avance » de la page Avances du site de suivi : une indication pour les livreurs, sans effet sur les soldes ni sur les convois calculés'>Demande d&#39;avance :</span> <input type='text' inputmode='numeric' class='o_convoisDemandeMontant' placeholder='montant' size='11' disabled> <input type='button' class='o_convoisDemander' value='Demander' disabled> <input type='button' class='o_convoisRetirerDemande' value='Retirer ma demande' disabled> <span class='small o_convoisDemandeEtat'>…</span></p>
+          <p class='o_convoisPlace'><span title='Comme « Place libre en stock » de la page Mon profil du site de suivi : une indication pour les autres, sans effet sur les convois calculés'>Place libre en stock :</span> <input type='text' inputmode='numeric' class='o_convoisPlaceMontant' placeholder='montant' size='11' disabled> <input type='button' class='o_convoisIndiquerPlace' value='Enregistrer' disabled> <input type='button' class='o_convoisRetirerPlace' value='Retirer' disabled> <span class='small o_convoisPlaceEtat'>…</span></p>
           <div class='o_convoisMembresDefile'><table class='o_convoisMembres o_maxWidth centre' cellspacing='0'>
-            <thead><tr><th data-tri='joueur'>Joueur&nbsp;<span class='o_triIcone'></span></th><th data-tri='reste' title='Convoi restant à livrer (site de suivi) ; en négatif, ce que ce joueur doit encore te livrer'>Convoi à faire&nbsp;<span class='o_triIcone'></span></th>${colonneStatut ? "<th class='o_convoisStatutTete' title='⚠️ Plein ⚠️ : ne veut pas de convois (case du site de suivi) ; ✅ : en accepte ; (+avance) : a demandé une avance sur le site ; — : le site ne le dit pas'>Statut des stocks</th>" : ""}<th data-tri='trajet'>Temps de trajet&nbsp;<span class='o_triIcone'></span></th><th data-tri='retour' title='Horaire de retour d&#39;un convoi lancé maintenant'>Horaire de retour&nbsp;<span class='o_triIcone'></span></th><th></th></tr></thead>
+            <thead><tr><th data-tri='joueur'>Joueur&nbsp;<span class='o_triIcone'></span></th><th data-tri='reste' title='Convoi restant à livrer (site de suivi) ; en négatif, ce que ce joueur doit encore te livrer'>Convoi à faire&nbsp;<span class='o_triIcone'></span></th>${colonneStatut ? "<th class='o_convoisStatutTete' title='⚠️ Plein ⚠️ : ne veut pas de convois (case du site de suivi) ; ✅ : en accepte ; (+avance) : a demandé une avance sur le site ; (Place libre) : a indiqué de la place en stock sur le site ; — : le site ne le dit pas'>Statut des stocks</th>" : ""}<th data-tri='trajet'>Temps de trajet&nbsp;<span class='o_triIcone'></span></th><th data-tri='retour' title='Horaire de retour d&#39;un convoi lancé maintenant'>Horaire de retour&nbsp;<span class='o_triIcone'></span></th><th></th></tr></thead>
             <tbody></tbody>
             <tfoot><tr class='o_convoisTotal'><td title='Total de « Mes convois » sur le site de suivi, tous les membres : ce qui te reste à livrer, ou à recevoir en négatif ; avances non comprises'>Total</td><td class='o_convoisTotalMontant'></td>${colonneStatut ? "<td></td>" : ""}<td></td><td></td><td></td></tr>
             <tr><td colspan='${colonneStatut ? 6 : 5}'><a href='#' id='o_convoisMembreAjouter'>+ Ajouter un membre à suivre</a><a href='#' id='o_convoisMembresTous' title='Ajoute d&#39;un coup tous les membres de l&#39;alliance (page Membres du jeu, lue au clic)'>+ Ajouter tous les membres</a><a href='#' id='o_convoisMembresRetirer' title='Ne plus suivre aucun membre (après confirmation)'>− Retirer tous les membres</a><a href='#' class='o_convoisPositions' title='Relit les positions des membres de l&#39;alliance, comme « Charger / Actualiser » de la Carte (un nouveau membre, une fourmilière déplacée)'>Actualiser les positions</a></td></tr></tfoot>
@@ -1950,6 +1962,7 @@ class CommerceFzzz {
         OuafSuivi.demanderAvance(montant).then(
           (r) => {
             ouaf.avances = r.demandes;
+            ouaf.places = r.places;
             afficher();
             majDemande(
               r.maDemande,
@@ -1997,6 +2010,75 @@ class CommerceFzzz {
       }
     });
     $demande.on("click", ".o_convoisRetirerDemande", () => envoyerDemande(null));
+    // ma place libre en stock (profil du site) : lue à l'ouverture, écrite au clic
+    let $place = $bloc.find(".o_convoisPlace"),
+      maPlace = 0,
+      etatPlace = (texte, classe = "", titre = "") =>
+        $place
+          .find(".o_convoisPlaceEtat")
+          .text(texte)
+          .attr("title", titre)
+          .removeClass("o_convoisMoiOk o_convoisMoiErreur")
+          .addClass(classe),
+      majPlace = (/** @type {Number} */ montant, message = "", classe = "") => {
+        maPlace = montant;
+        $place.find("input").prop("disabled", false);
+        $place.find(".o_convoisRetirerPlace").prop("disabled", !montant);
+        $place.find(".o_convoisPlaceMontant").val(montant ? numeral(montant).format() : "");
+        etatPlace(
+          message ||
+            (montant ? `indiquée : ${numeral(montant).format()}` : "aucune place indiquée"),
+          classe,
+        );
+      },
+      envoyerPlace = (/** @type {Number} */ montant) => {
+        $place.find("input").prop("disabled", true);
+        etatPlace("enregistrement…");
+        ProfilConvois.choisirPlace(montant).then(
+          (garde) => {
+            majPlace(
+              garde,
+              garde
+                ? `place de ${numeral(garde).format()} enregistrée sur le site`
+                : "place retirée du site",
+              "o_convoisMoiOk",
+            );
+            Journal.info(
+              "Suivi des convois",
+              garde
+                ? `place libre en stock de ${garde} enregistrée`
+                : "place libre en stock retirée",
+            );
+          },
+          (err) => {
+            majPlace(maPlace, `non enregistrée : ${erreurSite(err)}`, "o_convoisMoiErreur");
+            Journal[
+              ["session", "code", "reseau", "permission"].includes(err && err.name)
+                ? "info"
+                : "erreur"
+            ](
+              "Suivi des convois",
+              `place libre en stock non ${montant ? "enregistrée" : "retirée"}`,
+              err && err.message,
+            );
+          },
+        );
+      },
+      indiquerPlace = () => {
+        // \s couvre aussi les espaces insécables (« 1 000 » écrit à la française)
+        let texte = String($place.find(".o_convoisPlaceMontant").val() || "").replace(/\s/g, ""),
+          montant = /^\d+$/.test(texte) ? parseInt(texte, 10) : NaN;
+        if (!(montant > 0)) etatPlace("montant à indiquer (nombre entier)", "o_convoisMoiErreur");
+        else envoyerPlace(montant);
+      };
+    $place.on("click", ".o_convoisIndiquerPlace", indiquerPlace);
+    $place.on("keydown", ".o_convoisPlaceMontant", (e) => {
+      if (e.key == "Enter") {
+        e.preventDefault();
+        indiquerPlace();
+      }
+    });
+    $place.on("click", ".o_convoisRetirerPlace", () => envoyerPlace(0));
     // positions relues au clic seulement (règles s5), comme le bouton de la Carte
     $bloc.on("click", ".o_convoisPositions", (e) => {
       e.preventDefault();
@@ -2053,6 +2135,7 @@ class CommerceFzzz {
             $chargement.hide();
             etatMoi("—", "", erreurSite({ name: "code" }));
             etatDemande("—", "", erreurSite({ name: "code" }));
+            etatPlace("—", "", erreurSite({ name: "code" }));
             return afficher();
           }
           let premiere = !lue,
@@ -2070,7 +2153,7 @@ class CommerceFzzz {
               mes: mesurer("Mes convois", OuafSuivi.mesConvois()),
               avances: mesurer("Avances", OuafSuivi.lireAvances()),
               // un choix ne change pas avec un convoi : lus une fois, à l'ouverture
-              moi: premiere ? mesurer("Mon profil", ProfilConvois.sansReception()) : null,
+              moi: premiere ? mesurer("Mon profil", ProfilConvois.indications()) : null,
               soldes: premiere && refusSignale ? mesurer("Soldes", OuafSuivi.lireSoldes()) : null,
             },
             cles = Object.keys(lectures).filter((k) => lectures[k]),
@@ -2096,14 +2179,21 @@ class CommerceFzzz {
             }
             if (r.moi) {
               if (r.moi.ok) {
-                $moi.prop({ checked: r.moi.v, disabled: false });
+                $moi.prop({ checked: r.moi.v.sansReception, disabled: false });
                 etatMoi("");
-              } else etatMoi("?", "", erreurSite(r.moi.e));
+                if (r.moi.v.place == null)
+                  etatPlace("—", "", "Le site de suivi ne donne pas encore la place en stock");
+                else majPlace(r.moi.v.place);
+              } else {
+                etatMoi("?", "", erreurSite(r.moi.e));
+                etatPlace("?", "", erreurSite(r.moi.e));
+              }
             }
             // une lecture plus récente est partie (convoi enregistré entre-temps) : elle l'emporte
             if (aJour) {
               if (r.avances.ok) {
                 ouaf.avances = r.avances.v.demandes;
+                ouaf.places = r.avances.v.places;
                 majDemande(r.avances.v.maDemande);
               } else {
                 Journal.info(

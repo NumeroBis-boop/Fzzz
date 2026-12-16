@@ -726,25 +726,45 @@ class OuafSuivi {
     return parJoueur;
   }
   /**
-   * Page Avances du site : les demandes d'avance de tous (demandesAvance) et
-   * la mienne (montant, 0 sans montant, null sans demande).
+   * Places libres en stock indiquées sur le site (page Avances, « Place en
+   * stock », renseignées dans « Mon profil ») : montant par joueur, pseudo en
+   * minuscules.
+   *
+   * @static
+   * @method placesStock
+   * @param {Array} [places] champ `places_stock` de /api/avances
+   * @return {Map<string, number>}
+   */
+  static placesStock(places) {
+    let parJoueur = new Map();
+    (Array.isArray(places) ? places : []).forEach((d) => {
+      let montant = Math.round(Number(d && d.place_stock));
+      if (d && d.pseudo && montant > 0) parJoueur.set(String(d.pseudo).toLowerCase(), montant);
+    });
+    return parJoueur;
+  }
+  /**
+   * Page Avances du site : les demandes d'avance de tous (demandesAvance), la
+   * mienne (montant, 0 sans montant, null sans demande) et les places libres
+   * en stock (placesStock).
    *
    * @static
    * @method avances
    * @param {any} av réponse de /api/avances (ou de /api/avances/demande)
-   * @return {{demandes: Map<string, number>, maDemande: Number|null}}
+   * @return {{demandes: Map<string, number>, maDemande: Number|null, places: Map<string, number>}}
    */
   static avances(av) {
     let m = av && av.ma_demande;
     return {
       demandes: OuafSuivi.demandesAvance(av && av.demandes),
       maDemande: m ? Number(m.montant) || 0 : null,
+      places: OuafSuivi.placesStock(av && av.places_stock),
     };
   }
   /**
    * @static
    * @method lireAvances
-   * @return {Promise<{demandes: Map<string, number>, maDemande: Number|null}>} voir avances
+   * @return {Promise<{demandes: Map<string, number>, maDemande: Number|null, places: Map<string, number>}>} voir avances
    */
   static lireAvances() {
     return OuafSuivi.connecter().then(() =>
@@ -760,7 +780,7 @@ class OuafSuivi {
    * @static
    * @method demanderAvance
    * @param {Number|null} montant null : retirer la demande
-   * @return {Promise<{demandes: Map<string, number>, maDemande: Number|null}>} rejetée si le site ne l'a pas gardée
+   * @return {Promise<{demandes: Map<string, number>, maDemande: Number|null, places: Map<string, number>}>} rejetée si le site ne l'a pas gardée
    */
   static demanderAvance(montant) {
     let actif = montant != null;

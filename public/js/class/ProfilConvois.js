@@ -31,9 +31,10 @@ const NOMS_PROFIL_CONVOIS = {
  * d'ouvrières, celles parties en convoi comprises (demande du mainteneur,
  * 19/11/2026). Seulement vers le site des réglages de l'alliance accepté par
  * le joueur, avec le mot de passe enregistré dans ce navigateur, et dans le
- * profil de ce pseudo ; la case « Je ne souhaite pas recevoir de convois » du
- * site est renvoyée telle qu'il la donne : seul le clic du joueur sur la case
- * du Récapitulatif de la page Convois la change (choisirSansReception).
+ * profil de ce pseudo ; la case « Je ne souhaite pas recevoir de convois » et
+ * la « Place libre en stock » du site sont renvoyées telles qu'il les donne :
+ * seuls les clics du joueur dans le Récapitulatif de la page Convois les
+ * changent (choisirSansReception, choisirPlace).
  *
  * Règles s5 : tout part d'une page ouverte par le joueur ; aucune minuterie,
  * aucune requête répétée.
@@ -260,14 +261,64 @@ class ProfilConvois {
       });
   }
   /**
-   * Case « Je ne souhaite pas recevoir de convois » de mon profil sur le site.
+   * Mes indications du profil du site : la case « Je ne souhaite pas recevoir
+   * de convois » et la place libre en stock (null : le site ne la donne pas).
    *
    * @static
-   * @method sansReception
-   * @return {Promise<Boolean>} rejetée comme lireProfil()
+   * @method indications
+   * @return {Promise<{sansReception: Boolean, place: Number|null}>} rejetée comme lireProfil()
    */
-  static sansReception() {
-    return ProfilConvois.lireProfil().then((profil) => Boolean(profil.sans_reception));
+  static indications() {
+    return ProfilConvois.lireProfil().then((profil) => ({
+      sansReception: Boolean(profil.sans_reception),
+      place: "place_stock" in profil ? ProfilConvois.place(profil) : null,
+    }));
+  }
+  /**
+   * @static
+   * @method place
+   * @param {any} profil
+   * @return {Number} place libre en stock du profil, 0 sans indication
+   */
+  static place(profil) {
+    let n = Math.round(Number(profil && profil.place_stock));
+    return n > 0 ? n : 0;
+  }
+  /**
+   * Indications du profil lu, à renvoyer telles quelles : la page « Mon
+   * profil » du site les envoie avec les niveaux à chaque « Enregistrer », et
+   * le site pourrait effacer une indication absente de la requête.
+   *
+   * @private
+   * @static
+   * @param {any} profil lu par lireProfil()
+   * @return {Record<String, any>}
+   */
+  static _indicationsLues(profil) {
+    return {
+      sans_reception: Boolean(profil.sans_reception),
+      // comme le champ de la page du site : le nombre en texte, 0 sans place
+      ...("place_stock" in profil
+        ? { place_stock: ProfilConvois.place(profil) ? String(ProfilConvois.place(profil)) : 0 }
+        : {}),
+    };
+  }
+  /**
+   * Niveaux et ouvrières du profil lu, en texte comme les champs de la page
+   * « Mon profil » du site.
+   *
+   * @private
+   * @static
+   * @param {any} profil lu par lireProfil()
+   * @return {Record<String, String>}
+   */
+  static _niveauxLus(profil) {
+    return Object.fromEntries(
+      Object.keys(CHAMPS_PROFIL_CONVOIS).map((c) => [
+        c,
+        profil[c] == null ? "" : String(profil[c]),
+      ]),
+    );
   }
   /**
    * Coche ou décoche « Je ne souhaite pas recevoir de convois » sur le site,
@@ -283,12 +334,8 @@ class ProfilConvois {
     return ProfilConvois.lireProfil().then((profil) => {
       if (Boolean(profil.sans_reception) == choix) return choix;
       return OuafSuivi.requete("PUT", "/api/profil", {
-        ...Object.fromEntries(
-          Object.keys(CHAMPS_PROFIL_CONVOIS).map((c) => [
-            c,
-            profil[c] == null ? "" : String(profil[c]),
-          ]),
-        ),
+        ...ProfilConvois._niveauxLus(profil),
+        ...ProfilConvois._indicationsLues(profil),
         sans_reception: choix,
       })
         .then((/** @type {any} */ garde) =>
@@ -302,9 +349,40 @@ class ProfilConvois {
     });
   }
   /**
+   * Indique ou retire ma place libre en stock sur le site, comme le champ
+   * « Place libre en stock » puis « Enregistrer » de sa page « Mon profil » :
+   * le profil relu est renvoyé tel quel, cette seule valeur changée, puis
+   * celle gardée par le site est vérifiée.
+   *
+   * @static
+   * @method choisirPlace
+   * @param {Number} montant 0 : retirer l'indication
+   * @return {Promise<Number>} la place gardée par le site ; rejetée sinon
+   */
+  static choisirPlace(montant) {
+    return ProfilConvois.lireProfil().then((profil) => {
+      if (!("place_stock" in profil))
+        throw new Error("le site de suivi ne donne pas la place en stock dans le profil");
+      if (ProfilConvois.place(profil) == montant) return montant;
+      return OuafSuivi.requete("PUT", "/api/profil", {
+        ...ProfilConvois._niveauxLus(profil),
+        ...ProfilConvois._indicationsLues(profil),
+        place_stock: montant > 0 ? String(montant) : 0,
+      })
+        .then((/** @type {any} */ garde) =>
+          garde && "place_stock" in garde ? garde : ProfilConvois.lireProfil(),
+        )
+        .then((/** @type {any} */ garde) => {
+          if (ProfilConvois.place(garde) != montant)
+            throw new Error("le site n'a pas gardé cette place");
+          return montant;
+        });
+    });
+  }
+  /**
    * Écrit les valeurs dans le profil du site, comme « Enregistrer » sur sa
    * page « Mon profil », s'il n'a pas déjà les mêmes : tous les champs, en
-   * texte comme ceux de sa page.
+   * texte comme ceux de sa page, les indications telles que le site les donne.
    *
    * @static
    * @method ecrire
@@ -320,7 +398,7 @@ class ProfilConvois {
     if (!champs.some((c) => different(profil, c))) return Promise.resolve(false);
     return OuafSuivi.requete("PUT", "/api/profil", {
       ...Object.fromEntries(champs.map((c) => [c, String(valeurs[CHAMPS_PROFIL_CONVOIS[c]])])),
-      sans_reception: Boolean(profil.sans_reception),
+      ...ProfilConvois._indicationsLues(profil),
     }).then((/** @type {any} */ garde) => {
       let ecarts = champs.filter((c) => c in garde && different(garde, c));
       if (ecarts.length)

@@ -282,6 +282,8 @@ class OuafSuivi {
         new Promise((r) => setTimeout(() => r({ erreur: "delai" }), delai)),
       ]);
     return envoi.then((r) => {
+      if (r && r.erreur == "reseau") AccesSites.noter("site", false);
+      else if (r && r.statut) AccesSites.noter("site", true);
       if (r && r.redirection && r.redirection != s.origine && r.redirection != redirectionOuaf) {
         redirectionOuaf = r.redirection;
         Journal.erreur(

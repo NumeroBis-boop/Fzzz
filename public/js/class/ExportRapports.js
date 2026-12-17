@@ -1205,6 +1205,8 @@ class ExportRapports {
     return Promise.resolve(chrome.runtime.sendMessage({ type: "fzzz_sheet", url, methode, corps }))
       .catch(() => ({ erreur: "reseau" }))
       .then((/** @type {any} */ r) => {
+        if (!r || (r.erreur == "reseau" && !r.delai)) AccesSites.noter("sheet", false);
+        else if (r.statut) AccesSites.noter("sheet", true);
         if (!r || r.erreur == "reseau") return echec("le script du Google Sheet ne répond pas", r);
         if (r.erreur == "permission")
           return echec("le navigateur n'a pas accordé l'accès à script.google.com", r);

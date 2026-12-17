@@ -245,7 +245,8 @@ var chrome = (function () {
           onload: (r) => resoudre(r),
           // pour le journal : ce que le gestionnaire dit de l'échec
           onerror: (r) => resoudre(echecSheet(detailEchec(r))),
-          ontimeout: () => resoudre(echecSheet("sans réponse après 60 s")),
+          // délai : pas un accès refusé (AccesSites ne le compte pas)
+          ontimeout: () => resoudre({ ...echecSheet("sans réponse après 60 s"), delai: true }),
         });
       });
     return envoyer(m.methode, m.url, m.corps)

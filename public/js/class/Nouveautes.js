@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.186.0",
+    notes: [
+      "Quand le Google Sheet de l'alliance et le site de suivi des convois ne répondent ni l'un ni l'autre, un message propose de vérifier l'accès aux sites de ton gestionnaire de scripts (Violentmonkey, Tampermonkey…).",
+    ],
+  },
+  {
     version: "1.185.1",
     notes: [
       "Le journal de débug précise pourquoi le Google Sheet de l'alliance ne répond pas, pour aider à trouver ce qui bloque l'envoi des statistiques.",

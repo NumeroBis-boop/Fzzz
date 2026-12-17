@@ -586,7 +586,7 @@ describe("export des RC : script du Google Sheet de l'alliance", () => {
     expect(await echec(undefined)).toEqual({ erreur: "reseau" });
     expect(
       await charger({ GM_xmlhttpRequest: (d: any) => d.ontimeout() }).runtime.sendMessage(SHEET),
-    ).toEqual({ erreur: "reseau", detail: "sans réponse après 60 s" });
+    ).toEqual({ erreur: "reseau", detail: "sans réponse après 60 s", delai: true });
     // la page de réponse en GET injoignable : sa cause aussi, sans autre relecture
     const urls: string[] = [];
     const coupe = charger({

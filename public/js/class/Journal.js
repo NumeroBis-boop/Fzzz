@@ -732,3 +732,82 @@ class TraceRecolte {
 /** @type {Set<any>} calculs pas encore terminés (page quittée pendant le calcul) */
 TraceRecolte._ouvertes = new Set();
 TraceRecolte._suivi = false;
+
+const CLE_ACCES_SITES = "fzzz_accesSites";
+
+/**
+ * Le Google Sheet de l'alliance et le site de suivi des convois échouent tous
+ * deux sans réponse dans le gestionnaire de scripts : souvent son « Accès aux
+ * sites » limité au jeu dans Chrome (journal de Kyle, 17/12/2026), parfois un
+ * antivirus ou un réseau filtré, qui donnent le même échec. Le joueur en est
+ * prévenu une fois par jour du serveur, comme d'une piste.
+ *
+ * @class AccesSites
+ */
+class AccesSites {
+  /**
+   * Résultat d'une requête au Sheet ou au site : un échec sans réponse est
+   * gardé pour la journée, une réponse (même une erreur du serveur) l'efface.
+   *
+   * @static
+   * @method noter
+   * @param {"sheet"|"site"} hote
+   * @param {Boolean} joint false : échec sans réponse ; true : une réponse est arrivée
+   */
+  static noter(hote, joint) {
+    try {
+      // extension du navigateur : ses accès sont ses permissions, refusées à part
+      if (typeof GM_info == "undefined") return;
+      let jour = Horloge.serveur().format("YYYY-MM-DD"),
+        etat = JSON.parse(localStorage.getItem(CLE_ACCES_SITES) || "{}") || {},
+        echecs = etat.jour == jour && etat.echecs ? etat.echecs : {};
+      if (joint) {
+        if (!echecs[hote]) return;
+        delete echecs[hote];
+      } else echecs[hote] = 1;
+      let prevenir = !!(echecs.sheet && echecs.site) && etat.prevenu != jour,
+        prevenu = prevenir ? jour : etat.prevenu;
+      localStorage.setItem(
+        CLE_ACCES_SITES,
+        JSON.stringify({ jour, echecs, ...(prevenu ? { prevenu } : {}) }),
+      );
+      if (prevenir) AccesSites._prevenir();
+    } catch (e) {
+      /* stockage refusé ou horloge pas encore lue : pas d'avis */
+    }
+  }
+  /**
+   * @static
+   * @method texte
+   * @return {String} HTML de l'avis
+   */
+  static texte() {
+    let gestionnaire = "";
+    try {
+      gestionnaire = String(GM_info.scriptHandler || "");
+    } catch (e) {
+      /* gestionnaire inconnu */
+    }
+    return `Le Google Sheet de l'alliance et le site de suivi des convois ne répondent pas depuis ce navigateur. Piste probable : ${gestionnaire ? Utils.echapper(gestionnaire) : "ton gestionnaire de scripts"} n'a accès qu'au jeu. Dans Chrome : page des extensions (chrome://extensions) → « Détails » de ${gestionnaire ? Utils.echapper(gestionnaire) : "ce gestionnaire"} → « Accès aux sites » → « Sur tous les sites », puis recharge la page. Sinon, un antivirus ou ton réseau (travail, école) les bloque peut-être : copie ton journal de débug (Préférences → Général) pour le signaler.`;
+  }
+  /**
+   * @private
+   * @static
+   * @method _prevenir
+   */
+  static _prevenir() {
+    let coupee = document.documentElement.classList.contains("o_origineGenerale");
+    Journal.info(
+      "Accès aux sites",
+      `Google Sheet et site de suivi sans réponse le même jour : piste de l'accès aux sites du gestionnaire de scripts${coupee ? " (pas d'avis : extension coupée sur toutes les pages)" : ", joueur prévenu"}`,
+    );
+    if (coupee) return;
+    $.toast({
+      ...TOAST_WARNING,
+      heading: "Google Sheet et site de suivi injoignables",
+      text: AccesSites.texte(),
+      hideAfter: false,
+      allowToastClose: true,
+    });
+  }
+}

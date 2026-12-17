@@ -194,18 +194,29 @@ var chrome = (function () {
           });
         },
         // noté au journal : ce que le gestionnaire dit de l'échec
-        onerror: (r) =>
-          resoudre({
-            erreur: "reseau",
-            detail: r
-              ? [r.status != null ? "statut " + r.status : "", r.statusText, r.error]
-                  .filter(Boolean)
-                  .join(", ")
-              : "",
-          }),
+        onerror: (r) => resoudre({ erreur: "reseau", detail: detailEchec(r) }),
         ontimeout: () => resoudre({ erreur: "delai" }),
       });
     });
+  }
+
+  /**
+   * Échec d'une requête selon le gestionnaire (statut, texte, erreur), pour le journal.
+   *
+   * @param {any} r réponse du gestionnaire à onerror, souvent sans contenu
+   * @return {String}
+   */
+  function detailEchec(r) {
+    return r
+      ? [r.status != null ? "statut " + r.status : "", r.statusText, r.error]
+          .filter(Boolean)
+          .join(", ")
+      : "";
+  }
+
+  /** @param {String} detail */
+  function echecSheet(detail) {
+    return detail ? { erreur: "reseau", detail } : { erreur: "reseau" };
   }
 
   /**
@@ -232,17 +243,19 @@ var chrome = (function () {
           data: corps === undefined ? undefined : JSON.stringify(corps),
           timeout: 60000,
           onload: (r) => resoudre(r),
-          onerror: () => resoudre(null),
-          ontimeout: () => resoudre(null),
+          // pour le journal : ce que le gestionnaire dit de l'échec
+          onerror: (r) => resoudre(echecSheet(detailEchec(r))),
+          ontimeout: () => resoudre(echecSheet("sans réponse après 60 s")),
         });
       });
     return envoyer(m.methode, m.url, m.corps)
       .then((r) => {
-        let reponse = r && pageDeReponse(r);
+        let reponse = r && !r.erreur && pageDeReponse(r);
         return reponse ? envoyer("GET", reponse) : r;
       })
       .then((r) => {
         if (!r) return { erreur: "reseau" };
+        if (r.erreur) return r;
         let donnees = {},
           extrait = "";
         try {

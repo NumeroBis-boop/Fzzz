@@ -9,6 +9,12 @@
 /** Plus récente en premier ; une entrée par version publiée (vérifié par tests/nouveautes.test.ts). */
 const NOUVEAUTES = [
   {
+    version: "1.185.1",
+    notes: [
+      "Le journal de débug précise pourquoi le Google Sheet de l'alliance ne répond pas, pour aider à trouver ce qui bloque l'envoi des statistiques.",
+    ],
+  },
+  {
     version: "1.185.0",
     notes: [
       "Le Récapitulatif de la page Convois montre en bleu la place libre en stock que chaque membre indique sur le site de suivi. Tu peux indiquer ou retirer la tienne sous la demande d'avance, sans passer par le site.",

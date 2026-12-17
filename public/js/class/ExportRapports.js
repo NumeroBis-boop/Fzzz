@@ -1174,23 +1174,31 @@ class ExportRapports {
             ? "envoi du journal de débug"
             : corps && corps.niveaux
               ? "niveaux de champignonnière des colonies"
-              : corps && corps.releves
+              : corps && (corps.releves || corps.relevesAnonymes)
                 ? "stats des membres"
-                : corps && corps.statistiques
-                  ? "statistiques de la synthèse"
-                  : corps && corps.verifier
-                    ? "vérification des RC déjà exportés"
-                    : corps && corps.onglet
-                      ? `envoi de ${(corps.lignes || []).length} ligne(s) à « ${corps.onglet} »`
-                      : corps && corps.cg
-                        ? `export de ${(corps.cg.messages || []).length} message(s) du CG`
-                        : "test du script",
+                : corps && corps.reglages
+                  ? "envoi des réglages de l'extension"
+                  : corps && corps.statistiques
+                    ? "statistiques de la synthèse"
+                    : corps && corps.verifier
+                      ? "vérification des RC déjà exportés"
+                      : corps && corps.onglet
+                        ? `envoi de ${(corps.lignes || []).length} ligne(s) à « ${corps.onglet} »`
+                        : corps && corps.cg
+                          ? `export de ${(corps.cg.messages || []).length} message(s) du CG`
+                          : "test du script",
       echec = (/** @type {String} */ message, /** @type {any} */ r) => {
         // statut, réponse du script, ou texte de la page d'erreur de Google
         Journal.erreur(
           JOURNAL_EXPORT,
           `${quoi} : ${message}`,
-          r && { statut: r.statut, reponse: r.donnees, extrait: r.extrait, erreur: r.erreur },
+          r && {
+            statut: r.statut,
+            reponse: r.donnees,
+            extrait: r.extrait,
+            erreur: r.erreur,
+            detail: r.detail,
+          },
         );
         return Promise.reject(new Error(message));
       };

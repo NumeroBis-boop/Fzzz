@@ -783,6 +783,41 @@ describe("export complet depuis la messagerie", () => {
     expect(refus.d).toContain("Exception: Cannot read properties of null (ligne 120");
   });
 
+  test("journal : script injoignable, la cause donnée par le gestionnaire est gardée", async () => {
+    lire(
+      `Journal.installer(); Journal.vider(); REPONSE = { erreur: "reseau", detail: "statut 0" };`,
+    );
+    await lire(`ExportRapports.exporter("chasse")`);
+    const echec = lire<any[]>(`Journal.entrees()`).find(
+      (x) => x.n == "erreur" && x.s == "Export Google Sheet",
+    );
+    expect(echec.m).toBe(
+      "envoi de 4 ligne(s) à « BDD chasse » : le script du Google Sheet ne répond pas",
+    );
+    expect(echec.d).toBe('{"erreur":"reseau","detail":"statut 0"}');
+  });
+
+  test("journal : chaque requête au script porte son nom (stats des membres sans pseudos, réglages, test)", async () => {
+    lire(`Journal.installer(); Journal.vider(); REPONSE = { erreur: "reseau" };`);
+    const url = "https://script.google.com/macros/s/AKfyc_essai/exec";
+    for (const corps of [
+      `{ relevesAnonymes: { joueur: "DoggyBag" } }`,
+      `{ reglages: { joueur: "DoggyBag", appareil: "x", version: "1", valeurs: [] } }`,
+      `undefined`,
+    ])
+      await lire(`ExportRapports.requete(${JSON.stringify(url)}, "POST", ${corps}).catch(() => 0)`);
+    expect(
+      lire<any[]>(`Journal.entrees()`)
+        .filter((x) => x.s == "Export Google Sheet")
+        .map((x) => x.m)
+        .reverse(),
+    ).toEqual([
+      "stats des membres : le script du Google Sheet ne répond pas",
+      "envoi des réglages de l'extension : le script du Google Sheet ne répond pas",
+      "test du script : le script du Google Sheet ne répond pas",
+    ]);
+  });
+
   test("script injoignable : message clair et rien de marqué (le prochain clic relit tout)", async () => {
     lire(`REPONSE = { erreur: "reseau" };`);
     await lire(`ExportRapports.exporter("chasse")`);

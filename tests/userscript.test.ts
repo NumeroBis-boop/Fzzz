@@ -571,6 +571,39 @@ describe("export des RC : script du Google Sheet de l'alliance", () => {
     ).toEqual({ erreur: "delai" });
   });
 
+  test("script du Google Sheet injoignable : ce que le gestionnaire dit de l'échec est gardé pour le journal", async () => {
+    const SHEET = { type: "fzzz_sheet", url: URL_SCRIPT, methode: "POST", corps: { suivi: {} } };
+    const echec = (r: unknown) =>
+      charger({ GM_xmlhttpRequest: (d: any) => d.onerror(r) }).runtime.sendMessage(SHEET);
+    expect(await echec({ status: 0, statusText: "", error: "" })).toEqual({
+      erreur: "reseau",
+      detail: "statut 0",
+    });
+    expect(await echec({ status: 0, statusText: "", error: "net::ERR_CONNECTION_RESET" })).toEqual({
+      erreur: "reseau",
+      detail: "statut 0, net::ERR_CONNECTION_RESET",
+    });
+    expect(await echec(undefined)).toEqual({ erreur: "reseau" });
+    expect(
+      await charger({ GM_xmlhttpRequest: (d: any) => d.ontimeout() }).runtime.sendMessage(SHEET),
+    ).toEqual({ erreur: "reseau", detail: "sans réponse après 60 s" });
+    // la page de réponse en GET injoignable : sa cause aussi, sans autre relecture
+    const urls: string[] = [];
+    const coupe = charger({
+      GM_xmlhttpRequest: (d: any) => {
+        urls.push(d.method);
+        d.method == "POST"
+          ? d.onload({ status: 405, finalUrl: PAGE_REPONSE })
+          : d.onerror({ status: 0 });
+      },
+    });
+    expect(await coupe.runtime.sendMessage(SHEET)).toEqual({
+      erreur: "reseau",
+      detail: "statut 0",
+    });
+    expect(urls).toEqual(["POST", "GET"]);
+  });
+
   test("Userscripts (Safari iOS) : GM.xmlHttpRequest ; script injoignable : erreur réseau", async () => {
     const chrome = charger({
       GM: { xmlHttpRequest: (d: any) => d.onerror() },

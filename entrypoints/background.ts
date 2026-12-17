@@ -167,6 +167,7 @@ async function requeteSheet(m: RequeteSheet): Promise<{
   donnees?: unknown;
   extrait?: string;
   erreur?: "permission" | "requete" | "reseau";
+  detail?: string;
 }> {
   if (!ADRESSE_SHEET.test(String(m.url)) || !["GET", "POST"].includes(m.methode))
     return { erreur: "requete" };
@@ -193,7 +194,8 @@ async function requeteSheet(m: RequeteSheet): Promise<{
       return { ok: r.ok, statut: r.status, donnees: {}, ...(extrait ? { extrait } : {}) };
     }
   } catch (e) {
-    return { erreur: "reseau" };
+    // pour le journal : l'erreur de fetch (réseau coupé, accès refusé…)
+    return { erreur: "reseau", detail: String((e as Error)?.message || e) };
   }
 }
 
